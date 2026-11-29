@@ -88,6 +88,57 @@ export async function onRequest(context) {
       const data = payload.payload || payload;
       const { id, barcode, productName, tankNo, customer, quantity, flowType, dept, requester, grade, remark } = data;
       await env.DB.prepare("ALTER TABLE QC_Samples ADD COLUMN remark TEXT").run().catch(e=>{});
+
+      // 1. ID 冪等檢查（避免離線佇列重播或雙擊重複寫入同一筆）
+      if (id) {
+        const existingById = await env.DB.prepare("SELECT id FROM QC_Samples WHERE id = ?").bind(id).first();
+        if (existingById) {
+          return new Response(JSON.stringify({ success: true, deduplicated: true }), { headers: h });
+        }
+      }
+
+      // 2. 待驗中單號重複攔截（completed / failed 的二次複驗不阻擋）
+      const splitTokens = (str) => String(str || '')
+        .split(/[,，、\s]+/)
+        .map(t => t.trim().toUpperCase())
+        .filter(t => t && !t.includes('庫存'));
+      const incomingTokens = splitTokens(barcode);
+
+      if (incomingTokens.length > 0) {
+        const { results: pendingRows } = await env.DB.prepare(
+          "SELECT id, barcode, productName, requester, createdAt FROM QC_Samples WHERE status = 'pending'"
+        ).all();
+        for (const row of (pendingRows || [])) {
+          const rowTokens = splitTokens(row.barcode);
+          const matchedToken = incomingTokens.find(t => rowTokens.includes(t));
+          if (matchedToken) {
+            return new Response(JSON.stringify({
+              success: false,
+              duplicate: true,
+              existingId: row.id,
+              error: `重複送樣攔截：單號 ${matchedToken} 目前尚在待驗中（${row.requester || '未知'} 於 ${row.createdAt || ''} 送樣），請勿重複送單！`
+            }), { headers: h, status: 409 });
+          }
+        }
+      } else {
+        // 無單號（自動產生「日期-庫存」）：檢查 5 分鐘內相同品名/槽號/車牌/送樣人的待驗紀錄
+        const dupStock = await env.DB.prepare(`
+          SELECT id, requester, createdAt FROM QC_Samples
+          WHERE status = 'pending'
+            AND productName = ? AND tankNo = ? AND customer = ? AND requester = ?
+            AND createdAt >= datetime('now', '+8 hours', '-5 minutes')
+          LIMIT 1
+        `).bind(productName || '', tankNo || '', customer || '', requester || '').first();
+        if (dupStock) {
+          return new Response(JSON.stringify({
+            success: false,
+            duplicate: true,
+            existingId: dupStock.id,
+            error: `重複送樣攔截：相同品名/槽號/車牌 5 分鐘內已有待驗紀錄（${dupStock.createdAt || ''}），請勿重複送單！`
+          }), { headers: h, status: 409 });
+        }
+      }
+
       const s_status = data.status || 'pending';
       const s_result = data.qcResult || null;
       const s_note = data.qcNote || null;

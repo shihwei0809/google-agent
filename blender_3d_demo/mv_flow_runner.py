@@ -297,8 +297,20 @@ def submit_scene_on_page(
         box = page.locator('[contenteditable="true"], textarea:not([name="g-recaptcha-response"])').locator("visible=true").last
         box.wait_for(state="visible", timeout=15000)
         box.click(force=True)
-        page.keyboard.press("Control+A")
-        page.keyboard.press("Backspace")
+        for _ in range(3):
+            page.keyboard.press("Control+A")
+            page.keyboard.press("Backspace")
+            time.sleep(0.15)
+        try:
+            for _ in range(6):
+                rem = page.locator("button[aria-label*='移除'], button[aria-label*='Remove'], button[aria-label*='刪除素材']").first
+                if rem.is_visible(timeout=250):
+                    rem.click(force=True)
+                    time.sleep(0.2)
+                else:
+                    break
+        except Exception:
+            pass
         time.sleep(0.3)
 
         actor_anchors: list[str] = []
@@ -382,6 +394,17 @@ def download_720p_upscaled_from_card(page, card_more_index: int, out_mp4: Path, 
 def wait_and_download_one(page, sid: str, known_urls: set, out_mp4: Path, timeout_sec: int = 300, prefer_720p_upscale: bool = True) -> bool:
     print(f"  [監聽] 等待 [{sid}] Google Flow 影片生成完成並自動下載（上限 {timeout_sec}s）...")
     deadline = time.time() + timeout_sec
+    # 記錄送出前的卡片數量，確保只抓「本鏡新生成」的卡片
+    prev_card_count = 0
+    try:
+        cards = page.locator("div[data-card-id], div[data-generation-id], article, div[role='article']")
+        prev_card_count = cards.count()
+    except Exception:
+        pass
+
+    # 送出後至少等 10 秒，讓 Flow 完成送單再開始輪詢，避免誤抓前一鏡舊卡
+    time.sleep(10.0)
+
     while time.time() < deadline:
         for pat in [r"一律核准專案中的要求|Always approve", r"^核准$|^Approve$"]:
             try:
@@ -397,10 +420,11 @@ def wait_and_download_one(page, sid: str, known_urls: set, out_mp4: Path, timeou
                     break
             except Exception:
                 pass
-        cur_urls = collect_flow_video_urls_with_hover(page, max_cards=4)
+
+        # 只 hover 最新第 1 張卡片（index=0），絕不往後掃舊卡
+        cur_urls = collect_flow_video_urls_with_hover(page, max_cards=1)
         new_urls = [u for u in cur_urls if u not in known_urls]
         if new_urls:
-            # 優先透過「更多選項 → 下載 → 720p 已提升畫質」免費抓雲端 720p 高畫質版（最新影片永遠在最前面 nth(2)）
             if prefer_720p_upscale:
                 print(f"  [720p 免費升頻] 偵測到 [{sid}] 生成完成，嘗試抓取 Google 雲端 720p 已提升畫質版...")
                 if download_720p_upscaled_from_card(page, card_more_index=2, out_mp4=out_mp4):
@@ -488,8 +512,14 @@ def main():
         print(f"✅ [{project_dir.name}] 所有選定分鏡均已有 Google Flow 影片！")
         return
 
+    saved_proj_url = (data.get("flow_project_url") or "").strip()
+    target_url = (
+        saved_proj_url
+        if (args.project_url == flow_core.FLOW_URL and saved_proj_url.startswith("https://flow.google.com/project/"))
+        else args.project_url
+    )
     print(f"🚀 [{data.get('title', project_dir.name)}] 準備在 Google Flow 依序生成 {len(selected)} 鏡 ({args.model} · {args.res} · {args.duration}s)")
-    flow_core.ensure_chrome_running(args.project_url)
+    flow_core.ensure_chrome_running(target_url)
 
     done_ids: list[str] = []
     with sync_playwright() as p:
@@ -506,7 +536,20 @@ def main():
                 break
         if page is None:
             page = context.pages[0] if context.pages else context.new_page()
-            page.goto(args.project_url, wait_until="domcontentloaded")
+            page.goto(target_url, wait_until="domcontentloaded")
+        elif target_url.startswith("https://flow.google.com/project/") and target_url not in (page.url or ""):
+            page.goto(target_url, wait_until="domcontentloaded")
+
+        if target_url.startswith("https://flow.google.com/project/"):
+            flow_core.wait_for_authenticated_flow(page)
+        else:
+            flow_core.wait_for_authenticated_flow(page)
+            flow_core.ensure_in_project(page)
+        m_proj = re.match(r"(https://flow\.google\.com/project/[0-9a-fA-F-]+)", page.url or "")
+        if m_proj and m_proj.group(1) != saved_proj_url:
+            data["flow_project_url"] = m_proj.group(1)
+            (project_dir / "storyboard.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+            print(f"  [專案] 已記憶 Flow 專案網址至 storyboard.json：{m_proj.group(1)}")
 
         scene_idx_map = {s["id"]: i for i, s in enumerate(scenes)}
         for scene in selected:

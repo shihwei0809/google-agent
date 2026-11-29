@@ -539,7 +539,7 @@
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
         <span>進出貨樣品登錄</span>
         <span id="sysVersionBadge" class="mode-badge" style="background:#2563eb; color:white; font-size:0.75rem; padding:3px 9px; border-radius:12px; cursor:pointer; font-weight:bold; letter-spacing:0.5px; box-shadow:0 1px 3px rgba(37,99,235,0.3);" title="點擊強制重新整理並檢查雲端版本" onclick="forceCheckAppUpdate()">
-          🚀 v3.3.8 (D1瘦身優化·分頻快取·TSC 90x60mm 雙軌直印版)
+          🚀 v3.3.9 (重複送樣防呆·D1瘦身優化·TSC 90x60mm 雙軌直印版)
         </span>
       </div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -825,7 +825,7 @@
 
   <!-- 系統版本與運行資訊頁尾 (點擊可立即檢查更新) -->
   <div style="text-align:center; padding:22px 10px 10px; color:#64748b; font-size:0.82rem; line-height:1.7;">
-    鴻勝化學 QC 檢驗即時看板系統 · 雲端部署版本：<strong id="footerVersionTag" style="color:#2563eb; background:#eff6ff; padding:3px 9px; border-radius:6px; cursor:pointer; border:1px solid #bfdbfe;" onclick="forceCheckAppUpdate()" title="點擊強制檢查雲端更新">🚀 v3.3.8 (D1瘦身優化·分頻快取·TSC 90x60mm 雙軌直印·Cloudflare D1 旗艦版)</strong><br>
+    鴻勝化學 QC 檢驗即時看板系統 · 雲端部署版本：<strong id="footerVersionTag" style="color:#2563eb; background:#eff6ff; padding:3px 9px; border-radius:6px; cursor:pointer; border:1px solid #bfdbfe;" onclick="forceCheckAppUpdate()" title="點擊強制檢查雲端更新">🚀 v3.3.9 (重複送樣防呆·D1瘦身優化·TSC 90x60mm 雙軌直印·Cloudflare D1 旗艦版)</strong><br>
     <span style="font-size:0.76rem; color:#94a3b8;">✨ 包含：D1 讀取瘦身防超額 · 背景頁籤暫停輪詢 · 員工與設定分頻快取 · 單號字首嚴格對齊 (ESPM 進料 / ESXM 出貨) · TSC 雙軌直印</span>
   </div>
 </div>
@@ -1019,7 +1019,7 @@
       <!-- 動態載入車次與上次檢驗狀態 -->
     </div>
 
-    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; margin-bottom:16px; font-size:0.86rem; color:#475569;">
+    <div id="repeatSubTip" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; margin-bottom:16px; font-size:0.86rem; color:#475569;">
       💡 <strong>人員提醒：</strong>此車次排程在系統中已有送樣／檢驗紀錄。若現場需要進行<strong>二次複驗、重新抽樣</strong>，請點擊下方「確定再次送樣」繼續填單；若為誤選請點擊「取消」。
     </div>
 
@@ -1027,7 +1027,7 @@
       <button type="button" onclick="cancelRepeatSubmission()" style="padding:9px 16px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:6px; font-size:0.88rem; cursor:pointer; font-weight:500;">
         ✕ 取消 (不重複送樣)
       </button>
-      <button type="button" onclick="confirmRepeatSubmission()" style="padding:9px 20px; background:#ea580c; color:white; border:none; border-radius:6px; font-size:0.9rem; font-weight:bold; cursor:pointer; box-shadow:0 2px 4px rgba(234,88,12,0.3);">
+      <button id="confirmRepeatBtn" type="button" onclick="confirmRepeatSubmission()" style="padding:9px 20px; background:#ea580c; color:white; border:none; border-radius:6px; font-size:0.9rem; font-weight:bold; cursor:pointer; box-shadow:0 2px 4px rgba(234,88,12,0.3);">
         ✅ 確定再次送樣 (複驗/重取樣)
       </button>
     </div>
@@ -2055,6 +2055,26 @@
       <div style="margin-top:4px;"><strong>當前檢驗狀態：</strong>${statusBadge} ${compTime ? `(完成於 ${compTime})` : ''}</div>
       ${sub.qcNote ? `<div style="margin-top:4px; color:#6b7280; font-size:0.82rem;">📝 前次備註：${sub.qcNote}</div>` : ''}
     `;
+
+    const confirmBtn = document.getElementById('confirmRepeatBtn');
+    const tipBox = document.getElementById('repeatSubTip');
+    if (sub.status === 'pending') {
+      if (confirmBtn) confirmBtn.style.display = 'none';
+      if (tipBox) {
+        tipBox.style.background = '#fef2f2';
+        tipBox.style.borderColor = '#fecaca';
+        tipBox.style.color = '#b91c1c';
+        tipBox.innerHTML = '⛔ <strong>禁止重複送樣：</strong>此單號目前尚在檢驗中（待驗），不可重複送樣！請等待品管判定完成後，若需複驗再重新送樣。';
+      }
+    } else {
+      if (confirmBtn) confirmBtn.style.display = '';
+      if (tipBox) {
+        tipBox.style.background = '#f8fafc';
+        tipBox.style.borderColor = '#e2e8f0';
+        tipBox.style.color = '#475569';
+        tipBox.innerHTML = '💡 <strong>人員提醒：</strong>此車次排程在系統中已有送樣／檢驗紀錄。若現場需要進行<strong>二次複驗、重新抽樣</strong>，請點擊下方「確定再次送樣」繼續填單；若為誤選請點擊「取消」。';
+      }
+    }
 
     modal.style.display = 'flex';
   }
@@ -3856,6 +3876,24 @@
     if (!barcode) {
       const todayStr = new Date().toISOString().split('T')[0].replace(/-/g, '');
       barcode = `${todayStr}-庫存`;
+    } else {
+      // 前端雙重防呆：比對 allData 中是否有同單號且尚在待驗 (pending) 的紀錄
+      const splitTokens = (str) => String(str || '')
+        .split(/[,，、\s]+/)
+        .map(t => t.trim().toUpperCase())
+        .filter(t => t && !t.includes('庫存'));
+      const incomingTokens = splitTokens(barcode);
+      if (incomingTokens.length > 0 && Array.isArray(allData)) {
+        const dupSample = allData.find(s => {
+          if (s.status !== 'pending') return false;
+          const rowTokens = splitTokens(s.barcode);
+          return incomingTokens.some(t => rowTokens.includes(t));
+        });
+        if (dupSample) {
+          alert(`⛔ 重複送樣攔截！\n\n單號 ${barcode} 目前尚在待驗中（${dupSample.requester || '未知'} 送樣），請勿重複送單。`);
+          return;
+        }
+      }
     }
 
     const btn = document.getElementById('submitBtn'); 
@@ -3936,7 +3974,8 @@
           showToast("✅ 送樣成功已即時寫入雲端 D1！");
           load();
         } else {
-          alert("送樣失敗：" + (res.error || "未知錯誤"));
+          alert("⛔ " + (res.error || "送樣失敗：未知錯誤"));
+          if (res.duplicate) load();
         }
       })
       .catch(err => {
@@ -5550,7 +5589,7 @@
         });
       }
       if (typeof showToast === 'function') {
-        showToast('🔄 正在檢查雲端最新版本 (v3.3.8) 並強制重新載入...', 2000);
+        showToast('🔄 正在檢查雲端最新版本 (v3.3.9) 並強制重新載入...', 2000);
       }
       setTimeout(() => {
         location.reload(true);

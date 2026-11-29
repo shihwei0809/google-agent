@@ -1,51 +1,44 @@
-# 🎨 互動式網站與隨堂同步互動系統 (Interactive Web Training Hub)
+# 企業 SOP / WI 互動影音教學平台 (v2.0.0)
 
-本專案是配合三師爸（Sensebar）「寫教學應用程式的五個等級」概念所設計的本地互動式網頁與即時同步教學系統。
+將企業 SOP、WI（如儲槽進出貨作業方法、BPM 一般費用報銷、COA 5 重防呆）或任意上傳之 PDF / Word (`.docx`) / TXT 教材，透過 **AI 動態模型偵測** 自動轉換為「有聲互動教學影片 + 隨堂測驗」，並以 **大廳目錄** 形式提供同仁隨點即學、離線觀看，同時保留 **Lv.5 講師現場同步翻頁與 Donut 即時統計**。
 
 ## 🌟 核心功能亮點
+* **教學影音大廳（WI 大目錄模式）**：依分類篩選與關鍵字搜尋，每堂課提供「觀看互動影片」、「現場帶班同步」、「QR Code 掃碼直達」。
+* **有聲互動教學影片 + 一鍵錄製下載 (`.webm`)**：16:9 Canvas 動畫舞台搭配台灣國語語音朗讀、雙行字幕、語速切換 (`1.0x`/`1.2x`/`1.5x`)；遇測驗題自動暫停作答，完課自動登錄成績，亦可直接錄製 `.webm` 影片下載或匯出 `voice_jobs.json` 銜接 Colab T4 BreezyVoice。
+* **AI 教材匯入生課工作站**：支援 `.pdf` / `.docx` / `.txt` / `.md` 或貼上文字，後端依 Rule 10 動態查詢 Google `/v1beta/models` 最新可用模型並自動降級生成分鏡與題庫，附逐鏡可視化編修器。
+* **Lv.5 現場同步課堂（優化 D1 節流）**：保留講師端翻頁同步 + 學員端手機作答 + Donut 即時統計圖；僅於課堂頁籤開啟且分頁可見時每 3 秒同步一次。
+* **三軌架構 + 離線補傳**：支援純網頁離線版、本機 PWA（可安裝 App + 區網 IP + Port 自動切換）與 Cloudflare Pages + D1 雲端正式版（共用 `hs-material-report-db`，以 `edu_*` 表前綴隔離）。
 
-*   **五個等級完整實作**：包含從 Level 1 純前端網頁、Level 2 Google 試算表後端、Level 3 即時同步課堂、Level 4 AI 即時批改，到 **Level 5 AI 即時課程生成與多人同步**。
-*   **0% 依賴本地伺服器 (`server.js`)**：使用 Node.js 原生模組，不需下載任何 npm 套件，極速啟動！支援 API 密鑰安全代理與中轉。
-*   **PDF/TXT 教材一鍵生成簡報與測驗**：在 Level 5 講師端，上傳 PDF 或 TXT 教材後，Gemini 2.5 Flash 自動解析並生成 5-10 頁的投影片與互動測驗。
-*   **雙端即時秒級同步**：講師端翻頁時，所有學生端畫面秒級同步更新；學生提交答案時，講師端 Donut 圓餅圖即時呈現統計。
-*   **AI 智能對談助教**：整合 Groq API 的多輪對話聊天助教，幫助學生解答問題。
-
-## 📂 檔案目錄結構
-
+## 📂 完整檔案結構 (File Tree)
 ```text
-C:\GOOGLE ANGET\第一類_核心網頁與互動系統\互動式網站\
-├── .env                  # 金鑰組態設定 (GROQ_API_KEY, GEMINI_API_KEY)
-├── index.html            # 專案大廳 (能力階梯首頁入口)
-├── server.js             # 0% 依賴的本地 HTTP & WebSocket 模擬伺服器
-├── README.md             # 專案說明書 (本檔案)
-├── SKILL.md              # AI 助理技能描述檔案
-├── setup_env.ps1         # 環境偵測與安裝腳本
-│
-├── lv1-frontend.html     # Level 1: 純前端作答 (不保存)
-├── lv2-sheets.html       # Level 2: 雲端 Google 試算表寫入
-├── lv3-tutor.html        # Level 3: 多人同步 - 講師投影幕端
-├── lv3-student.html      # Level 3: 多人同步 - 學生作答端
-├── lv4-netlify-ai.html   # Level 4: Serverless + AI 簡答評分
-├── lv5-tutor.html        # Level 5: AI 教材生成 + 多人即時同步講師端 (新增)
-├── lv5-student.html      # Level 5: AI 教材生成 + 多人即時同步學生端 (新增)
-│
-├── chat-tutor.html       # 額外收錄: Groq 多輪對談 AI 助教
-├── teaching-cockpit.html # 額外收錄: 兩欄式靜態教學駕駛艙
-└── netlify/              # Netlify Edge Functions 配置與代理中轉函數
+互動式網站/
+├── 1_Web_網頁版/                 # 純前端網頁版（雙擊 index.html 即可離線預覽）
+│   ├── index.html
+│   ├── default_courses.js
+│   └── app.js
+├── 2_PWA_App版/                  # PWA 獨立 App 版（本機 SQLite + Python 伺服器）
+│   ├── index.html
+│   ├── default_courses.js
+│   ├── app.js
+│   ├── manifest.json
+│   ├── sw.js
+│   ├── icons/                    # icon-192.png, icon-512.png
+│   ├── run_server.py             # 零依賴 Python 伺服器（區網 IP 與 Port 自動切換）
+│   └── 啟動PWA本機測試.bat       # 一鍵啟動腳本
+├── 3_Cloudflare_D1版/            # Cloudflare Pages + D1 雲端正式版
+│   ├── public/                   # 前端靜態檔（同步 PWA 三件套）
+│   ├── functions/api/[[route]].js# 單列原子 SQL + 台灣時區 + 動態 Gemini 模型
+│   ├── schema.sql                # D1 資料表結構（edu_* 前綴）
+│   ├── wrangler.toml             # Cloudflare 部署設定
+│   └── 一鍵自動部署上雲端.bat
+├── README.md                     # 本說明書
+├── SKILL.md                      # AI 助理操作指引
+├── setup_env.ps1                 # 一鍵環境檢測與安裝腳本
+└── build_manual_doc.py           # 操作手冊 (.docx) 自動產生器
 ```
 
-## 🚀 跨電腦一鍵啟動與執行步驟
-
-1.  **環境確認**：確保本機已安裝 **Node.js**。
-2.  **設定 API 金鑰**：在 `.env` 中加入您的 API 金鑰：
-    ```env
-    GROQ_API_KEY=your_groq_key
-    GEMINI_API_KEY=your_gemini_key
-    ```
-3.  **啟動本地伺服器**：
-    打開終端機（cmd 或 PowerShell），進入本目錄並執行：
-    ```bash
-    node server.js
-    ```
-4.  **開啟瀏覽器**：
-    直接開啟：[http://localhost:8888](http://localhost:8888) 即可體驗完整功能。
+## 🚀 跨電腦一鍵啟動與部署步驟
+1. **純前端離線預覽**：雙擊 `1_Web_網頁版/index.html`。
+2. **本機區網 PWA 測試**：雙擊 `2_PWA_App版/啟動PWA本機測試.bat`（預設 Port `8088`，佔用自動切換）。
+3. **部署 Cloudflare Pages + D1 雲端正式版**：雙擊 `3_Cloudflare_D1版/一鍵自動部署上雲端.bat`（自動暫存至純英文 `%TEMP%` 路徑套用 `schema.sql` 並部署至 `edu-video-pwa`）。
+4. **產生操作手冊**：執行 `python build_manual_doc.py` 產出 `企業SOP互動影音教學系統_操作手冊.docx`。

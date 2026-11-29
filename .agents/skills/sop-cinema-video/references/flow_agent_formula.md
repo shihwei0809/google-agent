@@ -27,3 +27,17 @@
    - 海報「封面」「封底」可放簡短 4–10 字主標（如「出差報帳不退件」）；至於表單欄位、車號、票號等細字，全部留給 Python 後製疊加或直接切進真實系統截圖。
 5. **台灣國語配音策略**：
    - 雖然可在 Flow Prompt 寫入「請使用台灣中文發音」，實測若需長篇企業數字/法規旁白（如統編、13碼票號、T01/T02），**一律在後製抽換為本專案的「Colab T4 BreezyVoice / VoxCPM2 台灣克隆音軌」或「Gemini TTS」**，並讓 Flow 影片負責演出表情、動作與運鏡，做到零錯字、零大陸腔。
+
+---
+
+## 3. 連續分鏡防呆鐵律（180° 軸線防越軸・防重複動作・防空殼專案）
+
+1. **180° 軸線與左右方位鎖定（嚴禁越軸／鏡像翻轉）**：
+   - 同一場景的連續分鏡，每鏡 Prompt 必須寫死固定空間錨點（例如 `window ALWAYS on frame-right, door ALWAYS on frame-left, camera stays strictly on the same side of the 180-degree axis, NO left-right mirror flip`）。
+   - 角色移動方向與視線方向須連貫（例如一律「左→右」進場、一律向右轉頭看窗），切勿無預警跨軸反拍導致左／右場景跳動。
+2. **防動作重複（Overshoot / 倒帶）**：
+   - 單首幀 8 秒無尾幀鎖定時，勿直接接連續型靜態錨點 `k0..k5`；必須二選一：
+     1. 啟用 **尾幀接龍 (`chain_prev: true`)** 抽前鏡最後一幀當下鏡起點；或
+     2. 相鄰兩鏡刻意 **跳景別**（全景 → 手部/道具特寫 → 中景），避免同一動作重演兩次。
+3. **專案網址鎖定 (`flow_project_url`)**：
+   - 建立 Flow 專案後立即將 `https://flow.google.com/project/<uuid>` 寫回 `storyboard.json`，重跑或補鏡時直接導回同專案，嚴禁重複新建空殼專案。

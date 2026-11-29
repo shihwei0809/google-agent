@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>企業 SOP 互動影音教學平台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0ea5e9" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon.svg" />
+  <style>
+    :root {
+      --background: #0b1120;
+      --card: #131c31;
+      --border: #26344f;
+      --foreground: #f8fafc;
+      --muted-foreground: #94a3b8;
+      --primary: #0ea5e9;
+    }
+    .tab-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: var(--muted-foreground);
+      transition: all 0.2s ease;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.3);
+    }
+    .donut-ring {
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      background: conic-gradient(#334155 0% 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.5s ease;
+    }
+    .donut-inner {
+      width: 126px;
+      height: 126px;
+      border-radius: 50%;
+      background: #0f172a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen pb-14">
+  <!-- PWA 安裝橫幅（可關閉並記憶於 sessionStorage） -->
+  <div id="pwa-install-banner" class="hidden bg-sky-600 text-white px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+    <span>📲 可安裝為桌面/手機獨立 App，支援離線觀看 SOP 教學影片與自動同步完課紀錄！</span>
+    <div class="flex gap-2">
+      <button id="btn-pwa-install" type="button" class="px-2.5 py-1 rounded bg-white text-sky-700 font-bold">立即安裝</button>
+      <button id="btn-pwa-dismiss" type="button" class="px-2.5 py-1 rounded bg-sky-800 text-white">稍後</button>
+    </div>
+  </div>
+
+  <!-- PWA 新版本自動更新橫幅 -->
+  <div id="updateBanner" onclick="window.location.reload(true)" class="hidden cursor-pointer bg-emerald-600 text-white text-center px-4 py-2 text-xs font-bold">
+    🎉 系統已發布新版本！點擊此處立即更新 🔄
+  </div>
+
+  <!-- Toast 通知 -->
+  <div id="toast" class="fixed top-4 right-4 z-50 hidden max-w-sm rounded-lg border border-[var(--border)] bg-[var(--card)] px-4 py-3 shadow-xl text-xs">
+    <div class="flex items-center gap-2"><span id="toast-icon">✅</span><span id="toast-msg" class="font-medium"></span></div>
+  </div>
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--card)]/95 backdrop-blur px-4 py-3">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center font-black text-sm shadow">AI</div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold leading-tight">企業 SOP / WI 互動影音教學平台</h1>
+          <p class="text-[11px] text-[var(--muted-foreground)]">AI 匯入教材直出影片・大廳目錄隨點即學・Lv.5 現場同步測驗</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)]">
+          <span class="text-[var(--muted-foreground)]">學員:</span>
+          <input id="learner-name-input" type="text" placeholder="輸入姓名/工號" class="w-24 sm:w-28 bg-transparent outline-none text-xs font-semibold" onchange="saveLearnerName(this.value)" />
+        </div>
+        <button type="button" onclick="syncOfflineQueue()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)]">
+          <span id="net-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="net-label">偵測環境中...</span>
+        </button>
+        <span id="queue-badge" class="hidden px-2 py-1 rounded-md bg-amber-500/20 text-amber-400 font-semibold border border-amber-500/40">
+          離線待傳: <span id="queue-count">0</span>
+        </span>
+      </div>
+    </div>
+
+    <nav class="max-w-6xl mx-auto mt-3 flex flex-wrap gap-1.5">
+      <button data-tab="lobby" onclick="switchTab('lobby')" class="tab-btn active px-3 py-1.5 rounded-md text-xs font-semibold">🏠 教學影音大廳</button>
+      <button data-tab="player" onclick="switchTab('player')" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold">▶️ 互動教學影片</button>
+      <button data-tab="studio" onclick="switchTab('studio')" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold">🔒 AI 匯入生課工作站</button>
+      <button data-tab="live" onclick="switchTab('live')" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold">📡 Lv.5 現場同步課堂</button>
+      <button data-tab="admin" onclick="switchTab('admin')" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold">🔒 學習紀錄與管理</button>
+    </nav>
+  </header>
+
+  <main class="max-w-6xl mx-auto p-4 space-y-4">
+    <!-- TAB 1: 教學影音大廳 -->
+    <section id="tab-lobby" class="tab-panel space-y-4">
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold">📚 企業 SOP / WI 教學影片大目錄</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">點選任一課程卡片即可開始觀看有聲互動影片、完成測驗並自動登錄完課紀錄</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="lobby-search" type="text" oninput="renderLobby()" placeholder="🔍 搜尋課名 / 代號..." class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs outline-none w-44 sm:w-56" />
+          <button type="button" onclick="loadCourses(true)" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-semibold hover:opacity-85">🔄 同步課程</button>
+        </div>
+      </div>
+
+      <div id="lobby-categories" class="flex flex-wrap gap-1.5"></div>
+      <div id="lobby-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+    </section>
+
+    <!-- TAB 2: 互動教學影片播放器 -->
+    <section id="tab-player" class="tab-panel hidden space-y-4">
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="player-course-code" class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-mono text-xs font-bold"></span>
+              <span id="player-course-cat" class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-xs font-bold"></span>
+              <span id="player-slide-badge" class="text-xs text-[var(--muted-foreground)] font-mono">1 / 1</span>
+            </div>
+            <h2 id="player-course-title" class="text-base font-bold mt-1">請先從大廳選擇一堂課程</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <div id="player-mode-switch" class="hidden flex rounded-lg border border-[var(--border)] overflow-hidden">
+              <button type="button" id="btn-mode-canvas" onclick="setPlayerMediaMode('canvas')" class="px-2.5 py-1 bg-sky-600 text-white font-semibold">✨ AI 互動動畫</button>
+              <button type="button" id="btn-mode-external" onclick="setPlayerMediaMode('external')" class="px-2.5 py-1 bg-[var(--background)] text-[var(--muted-foreground)] font-semibold">🎞️ 實拍影片</button>
+            </div>
+            <button type="button" id="btn-jump-quiz" onclick="jumpToCourseQuiz()" class="hidden px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">📝 進入隨堂測驗</button>
+            <button type="button" onclick="exportVoiceJobsJson()" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:opacity-85 font-semibold">🎙️ 匯出配音單 (Colab)</button>
+            <button type="button" id="btn-record-video" onclick="recordCourseWebm()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold">🎬 錄製下載影片 (.webm)</button>
+          </div>
+        </div>
+
+        <!-- 16:9 舞台區 -->
+        <div id="canvas-stage-wrap" class="relative w-full aspect-video rounded-xl overflow-hidden border border-[var(--border)] bg-slate-950">
+          <canvas id="video-canvas" width="1280" height="720" class="w-full h-full object-contain"></canvas>
+          <div id="svg-stage-overlay" class="hidden pointer-events-none absolute right-[3%] top-[13%] bottom-[16%] w-[44%] flex items-center justify-center rounded-xl border border-sky-500/25 bg-slate-950/75 p-2 shadow-lg overflow-hidden"></div>
+          <div id="recording-indicator" class="hidden absolute top-3 right-3 px-3 py-1 rounded-full bg-rose-600/90 text-white text-xs font-bold animate-pulse">
+            ⏺ 正在錄製教學影片...
+          </div>
+        </div>
+
+        <!-- 外部影片播放器（選填 externalVideoUrl 時啟用） -->
+        <div id="external-video-wrap" class="hidden w-full aspect-video rounded-xl overflow-hidden border border-[var(--border)] bg-black"></div>
+
+        <!-- 播放控制列 -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="playerPrev()" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-semibold">⏮ 上一鏡</button>
+            <button type="button" id="btn-play-toggle" onclick="togglePlayPause()" class="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">▶️ 自動播放</button>
+            <button type="button" onclick="playerNext()" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-semibold">下一鏡 ⏭</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">
+              <input type="checkbox" id="chk-tts-enabled" checked class="accent-sky-500" />
+              <span>🔊 台灣國語語音朗讀</span>
+            </label>
+            <select id="sel-tts-voice" onchange="onTtsVoiceChange(this.value)" title="選擇台灣國語語音聲線" class="max-w-[180px] px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-semibold">
+              <option value="">🇹🇼 自動偵測台灣聲線</option>
+            </select>
+            <select id="sel-play-speed" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-semibold">
+              <option value="1.0">1.0x 正常</option>
+              <option value="1.2" selected>1.2x 推薦</option>
+              <option value="1.5">1.5x 快速</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 隨堂測驗互動卡片（播放到 interactive 分鏡時自動顯示） -->
+      <div id="player-quiz-card" class="hidden rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">📝 互動隨堂測驗（作答後繼續）</span>
+          <span id="player-quiz-progress" class="text-xs text-[var(--muted-foreground)]"></span>
+        </div>
+        <h3 id="player-quiz-question" class="text-base font-bold"></h3>
+        <div id="player-quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        <div id="player-quiz-feedback" class="hidden rounded-lg p-3 text-xs font-medium"></div>
+      </div>
+
+      <!-- 分鏡清單快速跳轉 -->
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4">
+        <h3 class="text-xs font-bold text-[var(--muted-foreground)] mb-2">📑 影片分鏡章節目錄</h3>
+        <div id="player-chapters" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: AI 匯入生課工作站（管理員密碼管制） -->
+    <section id="tab-studio" class="tab-panel hidden space-y-4">
+      <div id="studio-lock-box" class="max-w-md mx-auto rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 space-y-3 text-center">
+        <div class="text-2xl">🔒</div>
+        <h2 class="text-sm font-bold">AI 教材匯入生課工作站（管理員專用）</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">為管制 AI 配額與教材發佈權限，請輸入管理員密碼後使用</p>
+        <input id="studio-pwd-input" type="password" placeholder="請輸入管理密碼" onkeydown="if(event.key==='Enter') unlockAdmin('studio')" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs text-center outline-none" />
+        <button type="button" onclick="unlockAdmin('studio')" class="w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">驗證進入</button>
+      </div>
+
+      <div id="studio-content" class="hidden space-y-4">
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+          <div>
+            <h2 class="text-sm font-bold">✨ AI 教材匯入 → 自動生成教學影片與互動測驗</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">支援上傳 PDF / Word (.docx) / TXT / MD 或直接貼上 SOP 文字，動態查詢 Google 最新 Gemini 模型生成</p>
+          </div>
+          <span id="studio-model-badge" class="px-2.5 py-1 rounded-md bg-indigo-500/20 text-indigo-300 text-[11px] font-mono">動態模型自動偵測</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div>
+            <label class="block font-semibold mb-1">課程代號 / WI 編號</label>
+            <input id="studio-code" type="text" placeholder="例：C50110-SOP-08" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] outline-none" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">課程分類</label>
+            <input id="studio-category" type="text" value="一般SOP" placeholder="例：儲槽作業 / BPM行政" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] outline-none" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Gemini API Key（選填，留空用伺服器金鑰）</label>
+            <input id="studio-api-key" type="password" placeholder="AIza..." onchange="localStorage.setItem('edu_gemini_key', this.value.trim())" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div>
+            <label class="block font-semibold mb-1">上傳教材檔案 (.pdf / .docx / .txt / .md)</label>
+            <input id="studio-file" type="file" accept=".pdf,.docx,.txt,.md" onchange="handleStudioFile(event)" class="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs" />
+            <p id="studio-file-status" class="text-[11px] text-[var(--muted-foreground)] mt-1">尚未選擇檔案</p>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">生成分鏡頁數</label>
+            <select id="studio-pages" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] outline-none">
+              <option value="5">5 頁（精簡版）</option>
+              <option value="6" selected>6 頁（標準版，推薦）</option>
+              <option value="8">8 頁（完整版）</option>
+              <option value="10">10 頁（深度版）</option>
+              <option value="12">12 頁（長篇版）</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">外掛實拍影片網址（選填 YouTube / MP4）</label>
+            <input id="studio-ext-video" type="url" placeholder="https://youtu.be/... 或 .mp4 連結" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] outline-none" />
+          </div>
+        </div>
+
+        <div class="text-xs">
+          <label class="block font-semibold mb-1">或直接貼上 SOP / WI 重點文字內容</label>
+          <textarea id="studio-raw-text" rows="4" placeholder="貼上作業辦法文字、條文規範或講義大綱..." class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] outline-none"></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btn-ai-generate" onclick="generateCourseWithAI()" class="px-4 py-2 rounded-lg bg-gradient-to-r from-sky-500 to-indigo-600 text-white text-xs font-bold shadow hover:opacity-90">
+            🤖 AI 立即生成互動教學影片
+          </button>
+          <button type="button" onclick="createBlankDraft()" class="px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-semibold">
+            ➕ 手動空白建立課程
+          </button>
+          <span id="studio-ai-error" class="text-xs text-rose-400 font-medium"></span>
+        </div>
+      </div>
+
+      <!-- AI 生成結果編輯器 -->
+      <div id="studio-editor-panel" class="hidden rounded-xl border border-sky-500/40 bg-[var(--card)] p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+          <h3 class="text-sm font-bold text-sky-300">📝 分鏡腳本預覽與編修</h3>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="addEditorSlide('slide')" class="px-2.5 py-1 rounded bg-sky-500/20 text-sky-300 text-xs font-semibold">+ 新增講解頁</button>
+            <button type="button" onclick="addEditorSlide('interactive')" class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 text-xs font-semibold">+ 新增測驗題</button>
+            <button type="button" onclick="publishDraftCourse()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">💾 儲存並發佈至教學大廳</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+          <div>
+            <label class="block font-semibold mb-1">課程標題</label>
+            <input id="edit-course-title" type="text" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)]" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">課程簡介</label>
+            <input id="edit-course-summary" type="text" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)]" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">對應 SOP / WI 版次</label>
+            <input id="edit-course-version" type="text" value="v1.0" placeholder="例：3.1版 / v1.0" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)]" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">定期檢視週期</label>
+            <div class="flex gap-1.5">
+              <select id="edit-course-cycle" onchange="document.getElementById('edit-course-cycle-custom').classList.toggle('hidden', this.value !== 'custom')" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+                <option value="90">90 天（每季）</option>
+                <option value="180">180 天（半年）</option>
+                <option value="365">365 天（每年）</option>
+                <option value="730">730 天（兩年）</option>
+                <option value="1095" selected>1095 天（三年・SOP 標準）</option>
+                <option value="custom">自訂天數...</option>
+              </select>
+              <input id="edit-course-cycle-custom" type="number" min="30" max="3650" placeholder="天數" class="hidden w-24 px-2.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)]" />
+            </div>
+          </div>
+        </div>
+        <div id="studio-slides-editor" class="space-y-3"></div>
+      </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: Lv.5 現場同步課堂 -->
+    <section id="tab-live" class="tab-panel hidden space-y-4">
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold">選擇同步課程：</span>
+          <select id="live-course-select" onchange="onLiveCourseChange()" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-semibold"></select>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <button type="button" id="btn-role-tutor" onclick="setLiveRole('tutor')" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-bold">👨‍🏫 講師控制台</button>
+          <button type="button" id="btn-role-student" onclick="setLiveRole('student')" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] font-semibold">🎓 學員作答端</button>
+          <button type="button" onclick="showQrModal(currentLiveCourseId, true)" class="px-3 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-300 font-semibold">🔗 學員掃碼加入</button>
+        </div>
+      </div>
+
+      <!-- 講師控制台 -->
+      <div id="live-tutor-panel" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-4 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2 max-h-[520px] overflow-y-auto">
+          <div class="text-xs font-bold text-[var(--muted-foreground)] mb-2">📑 課堂分鏡控制台</div>
+          <div id="live-tutor-slides" class="space-y-1.5"></div>
+        </div>
+        <div class="lg:col-span-8 rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+            <div>
+              <span id="live-tutor-tag" class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[11px] font-bold"></span>
+              <h3 id="live-tutor-headline" class="text-lg font-bold mt-1"></h3>
+            </div>
+            <button type="button" onclick="liveResetVotes()" class="px-3 py-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-300 text-xs font-semibold">🔄 重置本題投票</button>
+          </div>
+          <!-- 講師真人語音廣播控制列 (Cloudflare Realtime SFU) -->
+          <div class="rounded-lg border border-indigo-500/30 bg-indigo-500/10 p-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btn-live-mic-toggle" onclick="toggleLiveBroadcast()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow cursor-pointer">
+                🎙️ 開啟麥克風廣播
+              </button>
+              <button type="button" id="btn-live-mic-mute" onclick="toggleLiveMicMute()" class="hidden px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 text-amber-300 text-xs font-bold cursor-pointer">
+                🔇 暫時靜音
+              </button>
+              <span id="live-mic-status" class="text-[11px] text-slate-300">尚未開播（1 對多雲端 SFU，可同時支援數百人收聽）</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] text-[var(--muted-foreground)]">收音音量</span>
+              <div class="w-24 h-2 rounded-full bg-slate-800 overflow-hidden border border-slate-700">
+                <div id="live-mic-meter-bar" class="h-full w-0 bg-emerald-400 transition-all duration-75"></div>
+              </div>
+            </div>
+          </div>
+          <div id="live-tutor-body"></div>
+          <div class="flex items-center justify-between pt-3 border-t border-[var(--border)]">
+            <button type="button" onclick="liveStepSlide(-1)" class="px-3.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-semibold">← 上一頁</button>
+            <span id="live-tutor-page" class="text-xs font-mono text-[var(--muted-foreground)]">1 / 1</span>
+            <button type="button" onclick="liveStepSlide(1)" class="px-3.5 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-bold">下一頁 →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 學員作答端 -->
+      <div id="live-student-panel" class="hidden max-w-xl mx-auto rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+          <h3 class="text-sm font-bold">🎓 學員即時同步作答</h3>
+          <span id="live-sync-status" class="text-[11px] text-emerald-400 font-semibold">● 3秒自動同步中</span>
+        </div>
+        <!-- 學員語音收聽橫幅 -->
+        <div id="live-student-audio-bar" class="hidden rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs">
+            <span class="animate-pulse">🔊</span>
+            <span id="live-student-audio-status" class="font-semibold text-emerald-300">講師正在即時語音講解</span>
+          </div>
+          <button type="button" id="btn-live-listen" onclick="toggleLiveListen()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow cursor-pointer">
+            🔊 點此收聽講師語音
+          </button>
+          <audio id="live-remote-audio" autoplay playsinline class="hidden"></audio>
+        </div>
+        <div id="live-student-body" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: 學習紀錄與管理（密碼鎖定） -->
+    <section id="tab-admin" class="tab-panel hidden space-y-4">
+      <div id="admin-lock-box" class="max-w-md mx-auto rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 space-y-3 text-center">
+        <div class="text-2xl">🔒</div>
+        <h2 class="text-sm font-bold">管理員專區驗證</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">請輸入管理員密碼以檢視完課報表與管理課程大廳</p>
+        <input id="admin-pwd-input" type="password" placeholder="請輸入管理密碼" onkeydown="if(event.key==='Enter') unlockAdmin()" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs text-center outline-none" />
+        <button type="button" onclick="unlockAdmin()" class="w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">驗證進入</button>
+      </div>
+
+      <div id="admin-content" class="hidden space-y-4">
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold">📊 同仁完課與隨堂測驗紀錄</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">可取代紙本訓練簽到表，一鍵匯出標準 Excel (.xlsx) 或 CSV</p>
+          </div>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <button type="button" onclick="loadCompletions()" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] font-semibold">🔄 重新整理</button>
+            <button type="button" onclick="exportCompletionsXlsx()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">📥 匯出 Excel (.xlsx)</button>
+            <button type="button" onclick="exportCompletionsCsv()" class="px-3 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-300 font-semibold">📄 匯出 CSV</button>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="border-b border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]">
+              <tr>
+                <th class="p-3">序號</th>
+                <th class="p-3">學員姓名/工號</th>
+                <th class="p-3">課程名稱</th>
+                <th class="p-3">測驗得分</th>
+                <th class="p-3">學習模式</th>
+                <th class="p-3">完課時間 (台灣時間)</th>
+              </tr>
+            </thead>
+            <tbody id="admin-records-tbody" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold text-[var(--muted-foreground)]">🗂️ 大廳課程與教材定期複審管理（稽核追蹤）</h3>
+              <p class="text-[11px] text-[var(--muted-foreground)]">🟢 現行有效 ｜ 🟡 30天內即將到期 ｜ 🔴 已逾期未檢視（建議每年或 SOP 改版時覆核簽認）</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <select id="admin-batch-cycle" onchange="document.getElementById('admin-batch-cycle-custom').classList.toggle('hidden', this.value !== 'custom')" class="px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs">
+                <option value="90">90 天（每季）</option>
+                <option value="180">180 天（半年）</option>
+                <option value="365">365 天（每年）</option>
+                <option value="730">730 天（每兩年）</option>
+                <option value="1095" selected>1095 天（每三年・SOP 標準）</option>
+                <option value="custom">自訂天數...</option>
+              </select>
+              <input id="admin-batch-cycle-custom" type="number" min="30" max="3650" placeholder="天數" class="hidden w-20 px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs" />
+              <button type="button" onclick="batchApplyReviewCycle()" class="px-3 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-300 font-semibold hover:bg-sky-500/20">⚙️ 批次套用週期</button>
+              <button type="button" onclick="exportCourseAuditXlsx()" class="px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 font-bold hover:bg-amber-500/20">📋 匯出教材複審稽核清冊 (.xlsx)</button>
+            </div>
+          </div>
+          <div id="admin-courses-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- QR Code Modal -->
+  <div id="qr-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-6 max-w-sm w-full text-center space-y-3">
+      <h3 id="qr-modal-title" class="text-sm font-bold">掃碼立即觀看 / 加入課堂</h3>
+      <div class="bg-white p-3 rounded-xl inline-block">
+        <canvas id="qr-canvas"></canvas>
+      </div>
+      <p id="qr-url-text" class="text-[11px] text-[var(--muted-foreground)] break-all"></p>
+      <div class="flex gap-2 justify-center pt-1">
+        <button type="button" onclick="copyQrUrl()" class="px-3 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-bold">📋 複製連結</button>
+        <button type="button" onclick="document.getElementById('qr-modal').classList.add('hidden')" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 教材定期複審設定 Modal -->
+  <div id="review-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-6 max-w-md w-full space-y-4 text-xs">
+      <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+        <div>
+          <h3 class="text-sm font-bold text-emerald-300">✅ 教材定期複審與檢視週期設定</h3>
+          <p id="rev-modal-course-title" class="text-[11px] text-[var(--muted-foreground)] mt-0.5"></p>
+        </div>
+        <button type="button" onclick="document.getElementById('review-modal').classList.add('hidden')" class="text-[var(--muted-foreground)] hover:text-white">✕</button>
+      </div>
+      <input id="rev-modal-course-id" type="hidden" />
+      <div class="space-y-3">
+        <div>
+          <label class="block font-semibold mb-1">對應 SOP / WI 文件版次</label>
+          <input id="rev-modal-version" type="text" placeholder="例：3.1版 / v1.0" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] outline-none" />
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">覆核人姓名 / 工號</label>
+          <input id="rev-modal-reviewer" type="text" placeholder="請輸入覆核人" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] outline-none" />
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">上次檢視日期</label>
+          <input id="rev-modal-date" type="date" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] outline-none" />
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">定期檢視週期（天數，可直接輸入自訂天數）</label>
+          <input id="rev-modal-cycle" type="number" min="30" max="3650" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] outline-none" />
+          <div class="flex flex-wrap gap-2 mt-2">
+            <button type="button" onclick="document.getElementById('rev-modal-cycle').value=90" class="px-2.5 py-1 rounded bg-sky-500/15 text-sky-300 hover:bg-sky-500/30 font-semibold">90天 (每季)</button>
+            <button type="button" onclick="document.getElementById('rev-modal-cycle').value=180" class="px-2.5 py-1 rounded bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/30 font-semibold">180天 (半年)</button>
+            <button type="button" onclick="document.getElementById('rev-modal-cycle').value=365" class="px-2.5 py-1 rounded bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/30 font-semibold">365天 (每年)</button>
+            <button type="button" onclick="document.getElementById('rev-modal-cycle').value=1095" class="px-2.5 py-1 rounded bg-amber-500/15 text-amber-300 hover:bg-amber-500/30 font-semibold">1095天 (三年・SOP)</button>
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-[var(--border)]">
+        <button type="button" onclick="document.getElementById('review-modal').classList.add('hidden')" class="px-3.5 py-2 rounded-lg border border-[var(--border)]">取消</button>
+        <button type="button" onclick="submitReviewModal()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">✅ 儲存並寫入雲端 D1</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 強制填寫姓名／工號 Modal（禁止匿名送出） -->
+  <div id="learner-name-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-amber-500/40 rounded-2xl p-6 max-w-sm w-full space-y-4 text-xs shadow-2xl">
+      <div class="space-y-1">
+        <h3 class="text-sm font-bold text-amber-300">👤 請先輸入姓名／工號</h3>
+        <p class="text-[11px] text-[var(--muted-foreground)]">系統禁止匿名登錄，請輸入您的「姓名／工號」後立即登錄本次訓練紀錄：</p>
+      </div>
+      <input id="modal-learner-input" type="text" placeholder="例：王小明 / A1023" onkeydown="if(event.key==='Enter') submitLearnerNameModal()" class="w-full px-3 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs outline-none focus:border-sky-400" />
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="document.getElementById('learner-name-modal').classList.add('hidden')" class="px-3 py-2 rounded-lg border border-[var(--border)]">取消</button>
+        <button type="button" onclick="submitLearnerNameModal()" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold">✅ 確認並登錄</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 固定右下角版本號與製作人署名 -->
+  <footer class="fixed bottom-2 right-3 z-20 px-2.5 py-1 rounded-md bg-[var(--card)]/90 border border-[var(--border)] text-[11px] text-[var(--muted-foreground)] backdrop-blur">
+    <span id="env-footer-badge">Cloudflare D1 雲端正式版</span> ｜ v2.6.1 ｜ 製作人 shihwei0809
+  </footer>
+
+  <script src="./default_courses.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -1,16 +1,30 @@
-# =====================================================================
-# 🚀 互動式網站 專案環境一鍵設定腳本 (setup_env.ps1)
-# =====================================================================
+﻿$ErrorActionPreference = "Stop"
+Write-Host "=== 企業 SOP / WI 互動影音教學平台 環境檢查 ===" -ForegroundColor Cyan
 
-Write-Host "==================================================" -ForegroundColor Cyan
-Write-Host "🎨 開始檢查並安裝「互動式網站」專案環境..." -ForegroundColor Cyan
-Write-Host "==================================================" -ForegroundColor Cyan
-
-# 純靜態專案環境檢查
-if (Get-Command npm -ErrorAction SilentlyContinue) {
-    Write-Host "✓ 偵測到 Node.js，可使用 live-server 快速載入網頁。" -ForegroundColor Green
+if (Get-Command python -ErrorAction SilentlyContinue) {
+    Write-Host "[OK] Python: $(python --version)" -ForegroundColor Green
+    python -c "import docx" 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[INFO] 安裝 python-docx..." -ForegroundColor Yellow
+        python -m pip install python-docx
+    } else {
+        Write-Host "[OK] python-docx 已安裝" -ForegroundColor Green
+    }
 } else {
-    Write-Host "✓ 本專案為純前端網頁，無須特殊依賴環境，直接雙擊 index.html 即可運行。" -ForegroundColor Green
+    Write-Host "[WARN] 未偵測到 Python，請先安裝 Python 3.10+" -ForegroundColor Red
 }
 
-Write-Host "`n🎉 環境設定檢查結束！" -ForegroundColor Cyan
+if (Get-Command node -ErrorAction SilentlyContinue) {
+    Write-Host "[OK] Node.js: $(node --version)" -ForegroundColor Green
+} else {
+    Write-Host "[WARN] 未偵測到 Node.js" -ForegroundColor Red
+}
+
+if (Get-Command wrangler -ErrorAction SilentlyContinue) {
+    Write-Host "[OK] Wrangler: $(wrangler --version)" -ForegroundColor Green
+} else {
+    Write-Host "[INFO] 安裝全域 wrangler CLI..." -ForegroundColor Yellow
+    npm install -g wrangler
+}
+
+Write-Host "環境檢查完成！" -ForegroundColor Cyan

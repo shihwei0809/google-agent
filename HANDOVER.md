@@ -1,5 +1,26 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-11-29 企業教育訓練平台 Mermaid 流程圖自動修復、管理員線上編輯器與 Lv.5 Cloudflare Realtime SFU 語音廣播上線)
+* **專案位置**：`教育訓練教材\2_PWA_App版\`、`第一類_核心網頁與互動系統\互動式網站\3_Cloudflare_D1版\`
+* **正式站與雲端資料庫**：
+  - `education-training-pwa`（`v2.7.3`）：`https://education-training-pwa.pages.dev`（R2: `training-materials`、D1: `training-db`）
+  - `edu-video-pwa`（`v2.6.1`）：`https://edu-video-pwa.pages.dev`（共用 D1: `hs-material-report-db`）
+* **已完成開發與更新**：
+  1. **Mermaid 流程圖自動修復與線上編輯器 (`education-training-pwa` v2.7.3)**：
+     - 前端 `public/index.html` 新增 `sanitizeMermaidCode` / `sanitizeMermaidBlocksInMarkdown`，渲染前自動為未加雙引號的 `[...]`、`{...}` 節點補雙引號（同時避開 `[[...]]`、`[(...)]`、`[/.../]` 與已加引號節點），解決 Mermaid 12.x 遇半形括號 `()` 報 `Syntax error` 問題。
+     - 管理員工具列新增 `✏️ 編輯教材` 按鈕與線上 Markdown 編輯器 Modal（含 `🧹 一鍵修正流程圖語法` 與 `💾 儲存並同步雲端` 寫入 R2 + D1）。
+     - 後端 `functions/api/convert_sop.js` 強化 `systemPrompt` 規範並於寫入 R2/D1 前自動消毒；同步修補本機 `教育訓練教材\雲端教材備份\T100-N系列廠間調撥操作.md`。
+  2. **Lv.5 現場同步課堂 Cloudflare Realtime SFU 1 對多語音廣播 (`edu-video-pwa` v2.6.1)**：
+     - `schema.sql` 與 `[[route]].js` 新增 `edu_live_audio` 資料表及 4 支 SFU API（`/api/live/audio/publish`、`stop`、`subscribe`、`answer`），`GET /api/live/state` 同步回傳 `audio` 狀態。
+     - 講師控制台新增 `🎙️ 開啟麥克風廣播`、`🔇 暫時靜音` 與即時收音音量條；學員作答端新增 `🔊 點此收聽講師語音` 橫幅。
+     - 已透過 `wrangler pages secret put` 安全寫入 `CF_CALLS_APP_ID` 與 `CF_CALLS_APP_SECRET`（無寫入任何 Git 檔案），並實測 `/api/live/state` 回傳 `audio.configured: true`。
+* **避坑指南**：
+  - Mermaid 12.x 節點 `[...]` 內含未加雙引號之半形括號 `()` 會觸發 `Syntax error`，一律以 `["..."]` 包覆。
+  - Cloudflare Realtime SFU `POST /sessions/new` 建立空 Session 不可傳 `{}`（否則報 `Body JSON validation error: sessionDescription`），必須傳空 body（`undefined` 且不帶 `Content-Type`）。
+  - 中文目錄部署 Wrangler 須先暫存至英文 `%TEMP%` 路徑。
+
+---
+
 ## 今日進度與交接事項 (2026-11-28 Colab T4 商用影視/配音自動化產線、Blender 白模分鏡引擎與保養品 D1 版更新)
 * **專案位置**：`.agents\skills\sop-cinema-video\`、`blender_3d_demo\`、`第三類_AI代理與指南企劃\保養品\3_Cloudflare_D1版\`
 * **已完成開發與更新**:

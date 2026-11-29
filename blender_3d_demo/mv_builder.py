@@ -130,21 +130,31 @@ def generate_storyboard_md(project_dir: Path, data: dict, md_path: Path):
     md_path.write_text("".join(rows), encoding="utf-8")
 
 
-def render_flow_clip(ffmpeg_exe: str, ffprobe_exe: str, src_mp4: Path, out_mp4: Path, target_dur: float):
+def render_flow_clip(
+    ffmpeg_exe: str,
+    ffprobe_exe: str,
+    src_mp4: Path,
+    out_mp4: Path,
+    target_dur: float,
+    trim_start: float = 0.0,
+):
     src_dur = max(0.5, get_duration(ffprobe_exe, src_mp4))
-    pts_factor = max(0.68, min(1.55, target_dur / src_dur))
+    eff_dur = max(0.5, src_dur - trim_start)
+    pts_factor = max(0.68, min(1.55, target_dur / eff_dur))
     vf = (
         f"setpts={pts_factor:.5f}*PTS,"
         f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,"
         f"crop={W}:{H},fps={FPS},"
         f"unsharp=5:5:0.5:3:3:0.0,format=yuv420p"
     )
-    cmd = [
-        ffmpeg_exe, "-y", "-i", str(src_mp4),
+    cmd = [ffmpeg_exe, "-y", "-i", str(src_mp4)]
+    if trim_start > 0:
+        cmd.extend(["-ss", f"{trim_start:.3f}"])
+    cmd.extend([
         "-an", "-vf", vf, "-t", f"{target_dur:.3f}",
         "-c:v", "libx264", "-preset", "medium", "-crf", "18",
         "-pix_fmt", "yuv420p", str(out_mp4),
-    ]
+    ])
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
 
@@ -181,6 +191,7 @@ def main():
     parser.add_argument("--project", required=True, help="MV 專案資料夾，例如 peace_love_mv")
     parser.add_argument("--no-subtitles", action="store_true", help="輸出無字幕純淨版")
     parser.add_argument("--rebuild-clips", action="store_true", help="強制重算所有分鏡快取")
+    parser.add_argument("--seam-trim", type=float, default=0.12, help="首尾雙鎖接縫裁切秒數（裁掉第 2 鏡起開頭重複幀與停頓，預設 0.12s）")
     parser.add_argument("--out", help="自訂輸出檔名（預設依 title 自動命名）")
     args = parser.parse_args()
 
@@ -210,7 +221,8 @@ def main():
     flow_count = 0
     kf_count = 0
 
-    for sc in data["scenes"]:
+    scenes = data["scenes"]
+    for idx, sc in enumerate(scenes):
         sid = sc["id"]
         target_dur = sc["end"] - sc["start"]
         flow_mp4 = project_dir / sc["flow_clip"]
@@ -218,9 +230,18 @@ def main():
         out_clip = clips_dir / f"{sid}_norm.mp4"
         tag_file = clips_dir / f"{sid}.source"
 
+        trim_start = 0.0
+        if (
+            idx > 0
+            and args.seam_trim > 0
+            and sc.get("keyframe")
+            and scenes[idx - 1].get("last_keyframe") == sc.get("keyframe")
+        ):
+            trim_start = args.seam_trim
+
         use_flow = flow_mp4.exists() and flow_mp4.stat().st_size > 50_000
         expected_tag = (
-            f"flow:{flow_mp4.stat().st_mtime_ns}"
+            f"flow:{flow_mp4.stat().st_mtime_ns}:trim{trim_start:.2f}"
             if use_flow
             else f"kf:{kf_png.stat().st_mtime_ns if (kf_png and kf_png.exists()) else 0}"
         )
@@ -234,8 +255,9 @@ def main():
         if use_flow:
             flow_count += 1
             if need_render:
-                print(f"🎬 [{sid}] 處理 Google Flow 真片 ({target_dur:.2f}s)...")
-                render_flow_clip(ffmpeg_exe, ffprobe_exe, flow_mp4, out_clip, target_dur)
+                trim_msg = f" (裁頭 {trim_start:.2f}s)" if trim_start > 0 else ""
+                print(f"🎬 [{sid}] 處理 Google Flow 真片 ({target_dur:.2f}s{trim_msg})...")
+                render_flow_clip(ffmpeg_exe, ffprobe_exe, flow_mp4, out_clip, target_dur, trim_start=trim_start)
                 tag_file.write_text(expected_tag)
             else:
                 print(f"⚡ [{sid}] 沿用快取 Flow 分鏡 ({target_dur:.2f}s)")
