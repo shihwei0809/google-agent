@@ -1,0 +1,433 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant" data-font-size="md">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>萌車學霸大冒險｜1–6年級 英文×數學 3D賽車樂園</title>
+  <meta name="description" content="免費國小 1–6 年級英文與數學 3D 萌車賽車學習平台！支援 LINE 單元分享連結、平板雙人同機 PK、AI 一鍵出題與雲端班級排行榜。" />
+  <meta name="theme-color" content="#f59f00" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="icons/icon-512.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- PWA 安裝橫幅（可關閉，寫入 sessionStorage） -->
+  <div id="pwa-install-banner" class="pwa-banner hidden" role="region" aria-label="安裝應用程式">
+    <span>📱 把「萌車學霸大冒險」安裝到桌面，離線也能練習 3D 賽車！</span>
+    <div class="pwa-banner-actions">
+      <button type="button" id="pwaInstallBtn" class="btn btn-primary btn-sm">立即安裝</button>
+      <button type="button" id="pwaDismissBtn" class="btn btn-ghost btn-sm">稍後</button>
+    </div>
+  </div>
+
+  <!-- PWA 新版本自動更新橫幅 -->
+  <div id="updateBanner" class="update-banner hidden" role="button" tabindex="0">
+    🎉 系統已發布新版本！點擊此處立即更新 🔄
+  </div>
+
+  <!-- LINE / 內建瀏覽器偵測橫幅 -->
+  <div id="inapp-browser-banner" class="inapp-banner hidden" role="status">
+    <span>💡 偵測到 LINE / App 內建瀏覽器，建議點右上角改用 <strong>Chrome / Safari</strong> 開啟，英文發音與麥克風最順暢！</span>
+    <button type="button" id="closeInappBannerBtn" class="btn-mini-close">我知道了 ✕</button>
+  </div>
+
+  <!-- 連勝火苗橫幅 -->
+  <div id="streak-toast-banner" class="streak-banner hidden" role="status" aria-live="polite"></div>
+  <div id="floating-fx-layer" aria-hidden="true"></div>
+  <div id="confettiLayer" aria-hidden="true"></div>
+
+  <!-- 頂部導覽列 -->
+  <header class="top-header">
+    <div class="header-inner">
+      <div class="brand" id="brandHome" role="button" tabindex="0">
+        <div class="brand-badge">🏎️</div>
+        <div>
+          <div class="brand-title-row">
+            <h1>萌車學霸大冒險</h1>
+            <span class="badge-pill" id="activeScopePill">小三英文</span>
+          </div>
+          <p class="subtitle">1–6年級 英文×數學・雙人PK・AI出題・錯題復仇</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <button type="button" class="pill-btn profile-pill" id="profileBtn" title="登打或切換學生帳號">
+          👤 <span id="profileLabel">點此報到</span> ▾
+        </button>
+        <div class="font-size-control" role="group" aria-label="字體大小">
+          <span class="ctrl-label">字</span>
+          <button type="button" class="fs-btn" data-fs="sm">小</button>
+          <button type="button" class="fs-btn active" data-fs="md">中</button>
+          <button type="button" class="fs-btn" data-fs="lg">大</button>
+          <button type="button" class="fs-btn" data-fs="xl">特大</button>
+        </div>
+        <button type="button" class="pill-btn" id="speedToggleBtn" title="切換語音速度">
+          <span id="speedIcon">🐇</span><span id="speedLabel">正常語速</span>
+        </button>
+        <button type="button" class="pill-btn" id="sfxToggleBtn">🔊 音效開</button>
+        <div class="bgm-pill-group" title="背景音樂（內建4首＋支援自選MP3）">
+          <button type="button" class="bgm-btn" id="bgmToggleBtn">🎵 音樂關</button>
+          <select id="bgmTrackSelect" class="bgm-select" aria-label="背景音樂曲風">
+            <option value="race">🏎️ 萌車衝刺</option>
+            <option value="musicbox">🎵 八音盒</option>
+            <option value="carnival">🎡 嘉年華</option>
+            <option value="space">🚀 太空曲</option>
+          </select>
+          <button type="button" class="bgm-btn" id="bgmUploadBtn" title="選擇自己的 MP3 / 音檔">📂 加音樂</button>
+          <input type="file" id="bgmFileInput" accept="audio/*" class="hidden" />
+        </div>
+        <div class="stat-pill">⭐ <strong id="starCount">0</strong></div>
+        <div class="stat-pill offline-pill hidden" id="offlineQueuePill" title="離線待同步筆數">☁️ 待同步 <strong id="offlineCount">0</strong></div>
+      </div>
+    </div>
+
+    <!-- 雙維度課程切換器：科目 × 年級 × 單元 + LINE 連結一鍵複製 -->
+    <div class="curriculum-bar">
+      <div class="subject-switch" role="group" aria-label="選擇科目">
+        <button type="button" class="subj-btn active" data-subject="en">🔤 英文</button>
+        <button type="button" class="subj-btn" data-subject="math">🔢 數學</button>
+      </div>
+
+      <div class="grade-switch" id="gradeSwitch" role="group" aria-label="選擇年級">
+        <button type="button" class="grade-btn" data-grade="1">小一</button>
+        <button type="button" class="grade-btn" data-grade="2">小二</button>
+        <button type="button" class="grade-btn active" data-grade="3">小三</button>
+        <button type="button" class="grade-btn" data-grade="4">小四</button>
+        <button type="button" class="grade-btn" data-grade="5">小五</button>
+        <button type="button" class="grade-btn" data-grade="6">小六</button>
+      </div>
+
+      <div class="semester-switch" role="group" aria-label="選擇學期">
+        <button type="button" class="sem-btn active" data-sem="1">上學期</button>
+        <button type="button" class="sem-btn" data-sem="2">下學期</button>
+      </div>
+
+      <div class="unit-picker-wrap">
+        <select id="unitSelect" class="unit-select" aria-label="選擇單元"></select>
+        <button type="button" id="copyLineLinkBtn" class="btn btn-accent btn-sm" title="複製 LINE 專屬連結，學生點開直達此單元">
+          🔗 複製 LINE 單元連結
+        </button>
+      </div>
+    </div>
+
+    <!-- 主分頁導覽 -->
+    <nav class="main-nav" aria-label="主要功能">
+      <button type="button" class="nav-tab active" data-tab="race">🏁 3D 萌車競速</button>
+      <button type="button" class="nav-tab" data-tab="cards">🃏 互動學習卡</button>
+      <button type="button" class="nav-tab" data-tab="pk">⚔️ 平板雙人 PK</button>
+      <button type="button" class="nav-tab" data-tab="quiz">📝 模擬考與錯題本</button>
+      <button type="button" class="nav-tab" data-tab="builder">🤖 老師題庫與 AI 出題</button>
+      <button type="button" class="nav-tab" data-tab="board">🏆 班級排行榜</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- ========== 分頁 1：3D 萌車競速 ========== -->
+    <section id="panel-race" class="tab-panel active">
+      <div class="card race-hero-card">
+        <div class="race-top-bar">
+          <div>
+            <h2 id="raceUnitTitle">Unit 3 · What's This?</h2>
+            <p class="muted" id="raceUnitSub">小三英文・答對加速衝刺，連對 3 題自動升級高階題！</p>
+          </div>
+          <div class="race-actions">
+            <span class="adaptive-badge" id="adaptiveBadge">⚡ 難度：標準</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="raceCamBtn">🎥 切換視角</button>
+            <button type="button" class="btn btn-primary btn-sm" id="raceRestartBtn">🔄 重新開賽</button>
+          </div>
+        </div>
+
+        <!-- 3D 賽道舞台（含 2D 降級進度條） -->
+        <div class="racetrack-wrap">
+          <div id="race3DContainer" class="race-3d-canvas"></div>
+          <div id="race2DFallback" class="race-2d-fallback hidden">
+            <div class="lane"><span>玩家萌車</span><div class="lane-bar"><div id="p2dBar" class="lane-fill player">🏎️</div></div></div>
+            <div class="lane"><span>AI 對手</span><div class="lane-bar"><div id="r2dBar" class="lane-fill rival">🚙</div></div></div>
+          </div>
+          <div class="hud-overlay">
+            <span>🏁 進度 <strong id="raceStepText">0 / 10</strong></span>
+            <span>🔥 連勝 <strong id="raceStreakText">0</strong></span>
+          </div>
+          <div class="drag-hint-pill">🌀 按住畫面拖曳可 360° 旋轉 3D 賽道與立體 Q 版小車！</div>
+        </div>
+
+        <!-- 題目區 -->
+        <div id="raceQuestionPanel" class="question-panel"></div>
+      </div>
+
+      <!-- 車庫與商店 -->
+      <div class="card">
+        <h3>🚗 萌車車庫與氮氣商店（用答題星星解鎖）</h3>
+        <div class="shop-grid">
+          <div>
+            <h4>選擇賽車</h4>
+            <div id="garageGrid" class="pill-grid"></div>
+          </div>
+          <div>
+            <h4>賽道場景</h4>
+            <div id="themeShopPills" class="pill-grid"></div>
+          </div>
+          <div>
+            <h4>氮氣特效</h4>
+            <div id="nitroShopPills" class="pill-grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 分頁 2：互動學習卡 ========== -->
+    <section id="panel-cards" class="tab-panel">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2 id="cardsUnitTitle">互動學習卡</h2>
+            <p class="muted" id="cardsUnitSub">點卡片發音與翻轉，數學單元提供公式與重點觀念圖解</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="playAllCardsBtn">🔊 全部朗讀一次</button>
+        </div>
+        <div id="cardsGrid" class="cards-grid"></div>
+        <div id="grammarTipsBox" class="tips-box"></div>
+      </div>
+    </section>
+
+    <!-- ========== 分頁 3：平板雙人同機 PK ========== -->
+    <section id="panel-pk" class="tab-panel">
+      <div class="card pk-intro-bar">
+        <div>
+          <h2>⚔️ 平板雙人同機對決（上下 180° 對坐搶答）</h2>
+          <p class="muted">把平板放桌面中間，上方藍車 P2 面向對面玩家（畫面自動旋轉 180°），下方紅車 P1 面向自己，看誰先搶答到 8 分！</p>
+        </div>
+        <div class="pk-controls">
+          <button type="button" class="btn btn-ghost btn-sm" id="pkFlipBtn">🔄 切換 P2 旋轉 180°</button>
+          <button type="button" class="btn btn-primary" id="pkStartBtn">🚦 開始雙人 PK</button>
+        </div>
+      </div>
+
+      <div class="pk-arena" id="pkArena">
+        <!-- P2 上方（預設旋轉 180°） -->
+        <div class="pk-half pk-p2 flipped" id="pkP2Half">
+          <div class="pk-player-head">
+            <span>🚙 P2 藍車</span>
+            <div class="pk-track"><div class="pk-car-fill p2" id="pkP2Bar" style="width:0%">0 / 8</div></div>
+          </div>
+          <div class="pk-prompt" id="pkP2Prompt">點擊「開始雙人 PK」準備搶答！</div>
+          <div class="pk-choices" id="pkP2Choices"></div>
+        </div>
+
+        <div class="pk-divider">
+          <span id="pkStatusBadge">⚡ 同題搶答模式</span>
+        </div>
+
+        <!-- P1 下方（正向） -->
+        <div class="pk-half pk-p1" id="pkP1Half">
+          <div class="pk-player-head">
+            <span>🏎️ P1 紅車</span>
+            <div class="pk-track"><div class="pk-car-fill p1" id="pkP1Bar" style="width:0%">0 / 8</div></div>
+          </div>
+          <div class="pk-prompt" id="pkP1Prompt">點擊「開始雙人 PK」準備搶答！</div>
+          <div class="pk-choices" id="pkP1Choices"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 分頁 4：模擬考、錯題本與冠軍獎狀 ========== -->
+    <section id="panel-quiz" class="tab-panel">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2>📝 單元模擬考與錯題特訓本</h2>
+            <p class="muted">考完自動統計分數、匯入錯題本，並產出可下載的冠軍獎狀！</p>
+          </div>
+          <div class="exam-btn-group">
+            <button type="button" class="btn btn-primary btn-sm" data-exam-count="10">10 題小考</button>
+            <button type="button" class="btn btn-accent btn-sm" data-exam-count="24">24 題模擬考</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="revengeQuizBtn">🔥 錯題復仇賽</button>
+          </div>
+        </div>
+        <div id="examStage"></div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="section-head">
+            <h3>📕 我的錯題特訓本</h3>
+            <button type="button" class="btn btn-ghost btn-sm" id="clearMistakesBtn">🗑️ 清空本單元錯題</button>
+          </div>
+          <div id="mistakeList" class="mistake-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <h3>🏅 專屬冠軍獎狀</h3>
+            <div class="exam-btn-group">
+              <button type="button" class="btn btn-primary btn-sm" id="downloadCertBtn">⬇️ 下載獎狀圖</button>
+            </div>
+          </div>
+          <div class="cert-form">
+            <input type="text" id="studentNameInput" class="input" placeholder="輸入小朋友名字（例如：王小明）" maxlength="20" />
+            <input type="text" id="classNameInput" class="input" placeholder="班級（選填，例如：302班）" maxlength="16" />
+          </div>
+          <canvas id="certCanvas" width="760" height="500" class="cert-canvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 分頁 5：老師題庫與線上 AI 新增模組 ========== -->
+    <section id="panel-builder" class="tab-panel">
+      <div class="two-col">
+        <!-- 方式 1：線上 AI 一鍵生成模組 -->
+        <div class="card">
+          <h3>🤖 方式一：線上 AI 一鍵生成新模組</h3>
+          <p class="muted">輸入任何年級或課本單元（如「小四英文康軒 Unit 2 交通工具」或「小五數學分數應用題」），自動動態呼叫最新 Gemini 模型產出完整題庫與單字卡！</p>
+          <div class="form-stack">
+            <label>🔑 Gemini API Key（僅存於本機瀏覽器，不會上傳公開；若雲端已設定可留空）
+              <input type="password" id="geminiKeyInput" class="input" placeholder="AIzaSy...（可至 aistudio.google.com 免費取得）" />
+            </label>
+            <div class="form-row">
+              <label>科目
+                <select id="aiSubjectSelect" class="input">
+                  <option value="en">🔤 英文</option>
+                  <option value="math">🔢 數學</option>
+                </select>
+              </label>
+              <label>年級
+                <select id="aiGradeSelect" class="input">
+                  <option value="1">小一</option><option value="2">小二</option>
+                  <option value="3" selected>小三</option><option value="4">小四</option>
+                  <option value="5">小五</option><option value="6">小六</option>
+                </select>
+              </label>
+              <label>題數
+                <select id="aiCountSelect" class="input">
+                  <option value="8">8 題</option>
+                  <option value="12" selected>12 題</option>
+                  <option value="16">16 題</option>
+                </select>
+              </label>
+            </div>
+            <label>🎯 主題描述（越具體越好）
+              <input type="text" id="aiTopicInput" class="input" placeholder="例：小四英文動物與現在進行式、小五數學因數倍數段考複習" />
+            </label>
+            <button type="button" id="aiGenerateBtn" class="btn btn-primary">✨ 立即用 AI 生成並加入賽道</button>
+            <div id="aiGenStatus" class="ai-status hidden"></div>
+          </div>
+        </div>
+
+        <!-- 方式 2：30 秒貼上單字表 / 題庫 -->
+        <div class="card">
+          <h3>📋 方式二：30 秒貼上段考單字表或題庫</h3>
+          <p class="muted">支援兩種格式：<strong>① 單字表</strong>（<code>apple,蘋果,I eat an apple.</code>）或 <strong>② 選擇題</strong>（<code>3×8=?|24|21|27|18|三八二十四</code>）</p>
+          <div class="form-stack">
+            <input type="text" id="quickPackTitle" class="input" placeholder="模組名稱（例：小三期中考前衝刺單字）" />
+            <div class="form-row">
+              <select id="quickPackSubject" class="input">
+                <option value="en">🔤 英文</option><option value="math">🔢 數學</option>
+              </select>
+              <select id="quickPackGrade" class="input">
+                <option value="1">小一</option><option value="2">小二</option>
+                <option value="3" selected>小三</option><option value="4">小四</option>
+                <option value="5">小五</option><option value="6">小六</option>
+              </select>
+            </div>
+            <textarea id="quickPackTextarea" class="textarea" rows="6" placeholder="pencil,鉛筆,It is a pencil.&#10;eraser,橡皮擦,It is an eraser.&#10;ruler,尺,I have a ruler."></textarea>
+            <div class="exam-btn-group">
+              <button type="button" id="quickParseBtn" class="btn btn-accent">⚡ 立即轉換成賽車模組</button>
+              <button type="button" id="importJsonBtn" class="btn btn-ghost btn-sm">📥 匯入 JSON 檔</button>
+              <input type="file" id="importJsonFile" accept=".json" class="hidden" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 方式 3：已建立的自訂模組管理與雲端分享 -->
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h3>📦 我的自訂模組庫（可上傳雲端產生 LINE 分享連結 ?pack=代碼）</h3>
+            <p class="muted">建立好的模組會自動出現在上方單元選單，也可一鍵上傳到 Cloudflare D1 分享給全班！</p>
+          </div>
+        </div>
+        <div id="customPacksList" class="custom-packs-list"></div>
+      </div>
+    </section>
+
+    <!-- ========== 分頁 6：班級排行榜與分析（Cloudflare D1） ========== -->
+    <section id="panel-board" class="tab-panel">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2>🏆 班級排行榜與錯題熱區分析</h2>
+            <p class="muted">學生完成競速或模擬考後自動上傳成績（離線先暫存，連網自動補傳）</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="refreshBoardBtn">🔄 重新整理雲端數據</button>
+        </div>
+        <div id="boardSummary" class="kpi-row"></div>
+        <div class="two-col">
+          <div>
+            <h3>🥇 學霸賽車手排行</h3>
+            <div id="leaderboardTableWrap"></div>
+          </div>
+          <div>
+            <h3>🔥 全班錯題熱區 Top 10（老師備課參考）</h3>
+            <div id="mistakeHotspotWrap"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 學生報到 / 多帳號切換 Modal -->
+  <div id="profileModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <div class="modal-card profile-modal-card">
+      <h3 id="profileModalTitle">🏎️ 賽車手報到 / 切換學生</h3>
+      <p class="muted">輸入班級與姓名，成績才會正確登上班級排行榜，也能在同一台平板切換不同小朋友喔！</p>
+      <div class="form-stack" style="margin: 14px 0; text-align:left;">
+        <label>班級（選填）
+          <input type="text" id="profileClassInput" class="input" placeholder="例如：302班、小五忠班" maxlength="16" />
+        </label>
+        <label>學生姓名（必填）
+          <input type="text" id="profileNameInput" class="input" placeholder="例如：王小明" maxlength="20" />
+        </label>
+      </div>
+      <div class="exam-btn-group" style="justify-content:center;">
+        <button type="button" id="profileSaveBtn" class="btn btn-primary">✅ 確認出發</button>
+        <button type="button" id="profileGuestBtn" class="btn btn-ghost btn-sm">先以訪客試玩</button>
+      </div>
+      <div id="savedProfilesWrap" class="saved-profiles-wrap hidden">
+        <div class="saved-profiles-title">📋 快速切換已登錄學生（本機紀錄獨立保存）：</div>
+        <div id="savedProfilesList" class="pill-grid" style="justify-content:center;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 20 分鐘護眼提醒 Modal -->
+  <div id="eyecareModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>👀 護眼小精靈提醒！</h3>
+      <p>已經連續學習滿 20 分鐘囉～請站起來喝口水、看看遠方綠色植物 30 秒再繼續衝刺！</p>
+      <button type="button" id="eyecareCloseBtn" class="btn btn-primary">我休息好了！繼續出發 🏎️</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <footer class="site-footer">
+    <span>v1.5.1 ｜ <strong id="envBadge">純靜態網頁版</strong> ｜ 製作人 shihwei0809</span>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="race3d.js"></script>
+  <script src="bgm_engine.js"></script>
+  <script src="curriculum_en.js"></script>
+  <script src="curriculum_math.js"></script>
+  <script src="ai_module_gen.js"></script>
+  <script src="offline_sync.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
+
