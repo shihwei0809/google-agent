@@ -1,5 +1,26 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-11-30 鴻勝化學儲槽呼吸閥 BV/PVRV 全套教育訓練教材、SVG 互動原理模擬動畫上雲 edu-video-pwa v2.6.5 與 C50110-INV-01-01 檢點標準對齊)
+* **專案位置**：`教育訓練教材\呼吸閥教育訓練\`、`第一類_核心網頁與互動系統\互動式網站\3_Cloudflare_D1版\`（並同步 `1_Web_網頁版`、`2_PWA_App版`）
+* **正式站與線上入口**：
+  - `edu-video-pwa`（`v2.6.5`）：`https://edu-video-pwa.pages.dev/`（課程 `EQ-BV-001`《儲槽呼吸閥（BV / PVRV）作動原理與廠內規格實務》）
+  - 互動動態模擬動畫直連：`https://edu-video-pwa.pages.dev/assets/pvrv/`
+* **已完成開發與產出**：
+  1. **全套廠內專屬呼吸閥教育訓練教材（100% 對齊 JOB NO. 17036E 與 C50110-INV-01-01 2.1 版）**：
+     - 鴻勝公司版型簡報：`儲槽呼吸閥_PVRV_教育訓練簡報_鴻勝公司版.pptx`（10 頁，套用 `Eshine 鴻勝化學` 母片並逐頁目視檢查微調換行）＋ 自動重編腳本 `build_ppt.py`。
+     - Word 講義與測驗卷：`儲槽呼吸閥_PVRV_教育訓練講義與測驗卷.docx`（含獨立分頁學員版考卷＋講師解答版）＋ 自動重編腳本 `build_docx.py`。
+     - 線上平台 Markdown 教材：`儲槽呼吸閥_PVRV_教育訓練教材.md`（符合 Mermaid 12.x 雙引號防呆規範）。
+     - 全面對齊廠內真實數據：介質修正為 `CPN`、作業前槽頂壓力 `≥ +40 mmH2O`（附件 6.1 正常作動 `40～700 mmH2O`）、四道保護階梯 `PV +500` → `BV +800 / -50` → `ERV +1,100 mmH2O`（API-650 負壓極限 `-70`）、`BV-684/685` 2" 150# RF 密閉接管排放、`316L S.S.`＋`TEFLON` 膜片與 `316L` 配重片；並完整納入 `C50110-INV-01-01` 5.2 節（每半年乙次、配重片照順序排列乾布擦拭裝回、螺絲上潤滑油）與附件 6.2 完整 9 項檢點清單。
+  2. **SVG 互動動態原理模擬動畫與外層播放器聯動修復 (`edu-video-pwa` v2.6.5)**：
+     - 建置 `public/assets/pvrv/index.html`：支援 `-80～+1,200 mmH2O` 即時壓力滑桿、6 大廠內工況一鍵模擬、動態儲槽液位／壓力錶指針／PV・BV・ERV 閥盤升降與氣流虛線動畫、語音朗讀與獨立「▶ 自動巡迴演示」按鈕。
+     - 修復 `app.js` 在 `🎬 互動模擬動畫` 模式下按「自動播放」或切換下方章節時上方 iframe 未同步換頁之問題：於 `loadPlayerSlide()` 新增 `postMessage({ type: 'sync-slide', slideIndex })` 推播，並於 `pvrv/index.html` 監聽即時聯動工況動畫。
+     - 更新 `default_courses.js`（新增 `course-pvrv-valve`，含 8 頁投影片、國語語音導覽與 5 題隨堂測驗）、同步三軌目錄、升級 `sw.js` 至 `edu-video-pwa-v2.6.5` 並完成 Cloudflare Pages 部署驗證。
+* **避坑指南**：
+  - `edu-video-pwa` 內嵌自製 HTML 動畫（如 `assets/pvrv/index.html`）時，須監聽外層 `app.js` 發送之 `postMessage({ type: 'sync-slide', slideIndex })`，確保外層「自動播放」與章節切換可同步驅動 iframe 畫面動作。
+  - Cloudflare Pages 預設自動將 `/assets/pvrv/index.html` 308 轉址為 `/assets/pvrv/`，使用 PowerShell `Invoke-WebRequest` 驗測時請直接測試目錄結尾 `/` 路徑。
+
+---
+
 ## 今日進度與交接事項 (2026-11-29 企業教育訓練平台 Mermaid 流程圖自動修復、管理員線上編輯器與 Lv.5 Cloudflare Realtime SFU 語音廣播上線)
 * **專案位置**：`教育訓練教材\2_PWA_App版\`、`第一類_核心網頁與互動系統\互動式網站\3_Cloudflare_D1版\`
 * **正式站與雲端資料庫**：

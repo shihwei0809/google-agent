@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>鴻勝化學｜儲槽呼吸閥（BV / PVRV）互動動態原理模擬</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --card: #1e293b;
+      --border: rgba(148, 163, 184, 0.18);
+      --primary: #3b82f6;
+      --cyan: #06b6d4;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --orange: #f97316;
+      --red: #ef4444;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 18px;
+      background: rgba(15, 23, 42, 0.95);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: #fff;
+    }
+    .brand-badge {
+      background: linear-gradient(135deg, #1d4ed8, #0284c7);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+    }
+    .main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 38% 62%;
+      min-height: 0;
+    }
+    @media (max-width: 900px) {
+      .main { grid-template-columns: 1fr; }
+    }
+    .left-panel {
+      padding: 18px 20px;
+      border-right: 1px solid var(--border);
+      background: rgba(17, 24, 39, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+    .step-badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #60a5fa;
+      letter-spacing: 0.08em;
+    }
+    .step-title {
+      font-size: 1.28rem;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.35;
+    }
+    .step-desc {
+      font-size: 0.9rem;
+      line-height: 1.65;
+      color: #cbd5e1;
+    }
+    .step-desc ul { padding-left: 18px; margin-top: 8px; }
+    .step-desc li { margin-bottom: 6px; }
+    .step-desc strong { color: #fff; }
+    .status-box {
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.75);
+      font-size: 0.84rem;
+      line-height: 1.55;
+    }
+    .status-box.ok { border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.1); }
+    .status-box.warn { border-color: rgba(245,158,11,0.55); background: rgba(245,158,11,0.12); }
+    .status-box.danger { border-color: rgba(239,68,68,0.65); background: rgba(239,68,68,0.15); }
+    .spec-mini {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 0.78rem;
+    }
+    .spec-chip {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+    }
+    .spec-chip span { display: block; color: var(--muted); font-size: 0.7rem; }
+    .spec-chip b { color: #e2e8f0; }
+
+    .right-panel {
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: radial-gradient(circle at 50% 30%, #13203b 0%, #0b1120 75%);
+      position: relative;
+    }
+    .svg-wrap {
+      width: 100%;
+      max-width: 760px;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    svg {
+      width: 100%;
+      height: auto;
+      max-height: 410px;
+      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.45));
+    }
+
+    /* SVG Animations */
+    .flow-out {
+      stroke-dasharray: 8 7;
+      animation: flowDash 0.85s linear infinite;
+    }
+    .flow-in {
+      stroke-dasharray: 8 7;
+      animation: flowDashRev 0.85s linear infinite;
+    }
+    @keyframes flowDash { to { stroke-dashoffset: -30; } }
+    @keyframes flowDashRev { to { stroke-dashoffset: 30; } }
+
+    .pulse-danger {
+      animation: pulseRed 1s ease-in-out infinite;
+    }
+    @keyframes pulseRed {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    #liquid-rect { transition: y 0.8s ease, height 0.8s ease; }
+    #bv-pos-disc, #bv-vac-disc, #pv-disc, #erv-lid {
+      transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    #gauge-needle {
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Controls */
+    .sim-bar {
+      width: 100%;
+      max-width: 760px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .slider-row label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+    .slider-row input[type="range"] {
+      flex: 1;
+      min-width: 180px;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+    .pressure-readout {
+      min-width: 125px;
+      text-align: right;
+      font-weight: 800;
+      font-size: 1rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .preset-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+    }
+    .sim-btn {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #e2e8f0;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s;
+      font-family: inherit;
+    }
+    .sim-btn:hover { background: #2563eb; border-color: #60a5fa; color: #fff; }
+    .sim-btn.active { background: #2563eb; border-color: #93c5fd; color: #fff; box-shadow: 0 0 12px rgba(59,130,246,0.45); }
+
+    .footer-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 18px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+    .nav-btn {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .nav-btn:hover { background: var(--primary); }
+    .nav-btn.primary { background: #1d4ed8; border-color: #60a5fa; }
+    .nav-btn.speaking { background: #059669; border-color: #34d399; }
+    .mantra {
+      font-size: 0.8rem;
+      color: #93c5fd;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <span class="brand-badge">鴻勝化學｜JOB 17036E</span>
+      <span>儲槽呼吸閥（BV / PVRV）互動動態原理模擬</span>
+    </div>
+    <div class="mantra">口訣：40 以上才作業，500－800－1100 往上排，負 50 提前防抽扁！</div>
+  </div>
+
+  <div class="main">
+    <!-- 左側解說面板 -->
+    <div class="left-panel">
+      <div class="step-badge" id="step-badge">工況 1 / 6｜正常微正壓待機</div>
+      <div class="step-title" id="step-title">作業前確認：槽頂壓力 ≥ +40 mmH2O</div>
+      <div class="step-desc" id="step-desc"></div>
+
+      <div class="status-box ok" id="live-status">
+        <b>即時設備狀態：</b>槽內壓力正常，PV / BV / ERV 全數密閉，氮封保護有效。
+      </div>
+
+      <div class="spec-mini">
+        <div class="spec-chip"><span>廠內範例編號</span><b>BV-684 / BV-685</b></div>
+        <div class="spec-chip"><span>閥盤 / 密封膜片</span><b>膜片式 / TEFLON</b></div>
+        <div class="spec-chip"><span>本體 / 配重材質</span><b>全 316L S.S.</b></div>
+        <div class="spec-chip"><span>排放 / 阻火壓降</span><b>密閉接管 / &lt; 25 mmH2O</b></div>
+      </div>
+    </div>
+
+    <!-- 右側 SVG 動態模擬區 -->
+    <div class="right-panel">
+      <div class="svg-wrap">
+        <svg viewBox="0 0 760 410" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="tankGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#1e293b"/>
+              <stop offset="50%" stop-color="#334155"/>
+              <stop offset="100%" stop-color="#1e293b"/>
+            </linearGradient>
+            <linearGradient id="liqGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.72"/>
+              <stop offset="100%" stop-color="#0284c7" stop-opacity="0.9"/>
+            </linearGradient>
+            <linearGradient id="gasGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.04"/>
+            </linearGradient>
+          </defs>
+
+          <!-- 尾氣收集總管 (Pipe-Away Closed Vent Header) -->
+          <path d="M 125 60 L 620 60" stroke="#475569" stroke-width="10" stroke-linecap="round"/>
+          <path id="header-flow" d="M 125 60 L 620 60" stroke="#fb923c" stroke-width="4" fill="none" opacity="0"/>
+          <text x="630" y="64" fill="#94a3b8" font-size="12" font-weight="700">→ 尾氣處理系統</text>
+          <text x="270" y="45" fill="#64748b" font-size="11">Closed Vent（密閉接管排放總管）</text>
+
+          <!-- API-650 儲槽本體 -->
+          <rect x="90" y="195" width="470" height="190" rx="8" fill="url(#tankGrad)" stroke="#64748b" stroke-width="2.5"/>
+          <!-- 氣相空間 -->
+          <rect x="93" y="198" width="464" height="184" rx="6" fill="url(#gasGrad)"/>
+          <!-- 液位 -->
+          <rect id="liquid-rect" x="93" y="285" width="464" height="97" rx="4" fill="url(#liqGrad)"/>
+          <text x="325" y="345" text-anchor="middle" fill="#e0f2fe" font-size="14" font-weight="700">API-650 常壓儲槽（如 TK-684｜CPN 溶劑）</text>
+          <text id="tank-warn-text" x="325" y="242" text-anchor="middle" fill="#93c5fd" font-size="13" font-weight="700">氣相氮封空間（維持 ≥ +40 mmH2O 微正壓）</text>
+
+          <!-- ===== 1. 左側：PV 氮封排氣閥 (+500 mmH2O) ===== -->
+          <g id="pv-unit">
+            <line x1="150" y1="195" x2="150" y2="128" stroke="#64748b" stroke-width="12"/>
+            <line x1="150" y1="100" x2="150" y2="60" stroke="#64748b" stroke-width="10"/>
+            <!-- 閥體 -->
+            <rect x="126" y="100" width="48" height="32" rx="6" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
+            <rect id="pv-disc" x="134" y="114" width="32" height="6" rx="2" fill="#f59e0b"/>
+            <!-- 氣流 -->
+            <path id="pv-flow" d="M 150 192 L 150 62" stroke="#fbbf24" stroke-width="4" fill="none" opacity="0"/>
+            <!-- 標籤 -->
+            <rect x="92" y="142" width="116" height="38" rx="6" fill="#0f172a" stroke="#f59e0b" stroke-width="1.2"/>
+            <text x="150" y="158" text-anchor="middle" fill="#fbbf24" font-size="11.5" font-weight="700">PV 氮封排氣閥</text>
+            <text x="150" y="173" text-anchor="middle" fill="#cbd5e1" font-size="10.5">設定 +500 mmH2O</text>
+          </g>
+
+          <!-- ===== 2. 中央：BV 呼吸閥 (+800 / -50 mmH2Og) ===== -->
+          <g id="bv-unit">
+            <!-- 主立管＋阻火器 -->
+            <line x1="320" y1="195" x2="320" y2="132" stroke="#64748b" stroke-width="18"/>
+            <!-- 阻火器芯層 (<25 mmH2O) -->
+            <rect x="304" y="158" width="32" height="16" rx="2" fill="#334155" stroke="#94a3b8" stroke-width="1.5"/>
+            <line x1="308" y1="162" x2="332" y2="162" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="2 2"/>
+            <line x1="308" y1="166" x2="332" y2="166" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="2 2"/>
+            <line x1="308" y1="170" x2="332" y2="170" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="2 2"/>
+
+            <!-- BV 正壓室（左側上方）＋接管至總管 -->
+            <rect x="292" y="88" width="56" height="46" rx="6" fill="#1e293b" stroke="#f97316" stroke-width="2.2"/>
+            <line x1="320" y1="88" x2="320" y2="60" stroke="#64748b" stroke-width="10"/>
+            <!-- 正壓 TEFLON 膜片 + 316L 配重片 -->
+            <g id="bv-pos-disc">
+              <rect x="302" y="122" width="36" height="6" rx="2" fill="#f8fafc"/>
+              <rect x="307" y="114" width="26" height="8" rx="2" fill="#94a3b8"/>
+              <line x1="320" y1="95" x2="320" y2="114" stroke="#cbd5e1" stroke-width="2.5"/>
+            </g>
+
+            <!-- BV 負壓室（右側水平延伸） -->
+            <rect x="348" y="112" width="66" height="38" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="2.2"/>
+            <line x1="348" y1="128" x2="356" y2="128" stroke="#64748b" stroke-width="12"/>
+            <!-- 底部進氣防蟲網 -->
+            <line x1="362" y1="150" x2="400" y2="150" stroke="#ef4444" stroke-width="3" stroke-dasharray="3 2"/>
+            <!-- 負壓膜片閥盤 -->
+            <g id="bv-vac-disc">
+              <rect x="364" y="140" width="34" height="6" rx="2" fill="#38bdf8"/>
+              <line x1="381" y1="118" x2="381" y2="140" stroke="#cbd5e1" stroke-width="2.5"/>
+            </g>
+
+            <!-- BV 正壓呼出氣流 -->
+            <path id="bv-pos-flow" d="M 320 192 L 320 62" stroke="#f97316" stroke-width="5" fill="none" opacity="0"/>
+            <!-- BV 負壓吸入氣流 -->
+            <path id="bv-vac-flow" d="M 381 182 L 381 130 L 320 130 L 320 192" stroke="#38bdf8" stroke-width="4.5" fill="none" opacity="0"/>
+
+            <!-- 標籤 -->
+            <rect x="232" y="88" width="54" height="44" rx="5" fill="#0f172a" stroke="#f97316" stroke-width="1.2"/>
+            <text x="259" y="106" text-anchor="middle" fill="#fb923c" font-size="10.5" font-weight="700">BV 正壓</text>
+            <text x="259" y="122" text-anchor="middle" fill="#fff" font-size="10">+800</text>
+
+            <rect x="420" y="110" width="64" height="42" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="1.2"/>
+            <text x="452" y="127" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="700">BV 負壓</text>
+            <text x="452" y="143" text-anchor="middle" fill="#fff" font-size="10">-50</text>
+          </g>
+
+          <!-- ===== 3. 右側：ERV 緊急排放閥 (+1,100 mmH2O) ===== -->
+          <g id="erv-unit">
+            <rect x="492" y="158" width="44" height="37" fill="#334155" stroke="#ef4444" stroke-width="2"/>
+            <!-- 可掀開之 ERV 洩壓蓋 -->
+            <g id="erv-lid" style="transform-origin: 492px 158px;">
+              <rect x="486" y="148" width="56" height="10" rx="3" fill="#ef4444"/>
+            </g>
+            <!-- 緊急大量洩壓氣流 -->
+            <path id="erv-flow" d="M 514 192 L 514 102" stroke="#ef4444" stroke-width="7" fill="none" opacity="0"/>
+            <!-- 標籤 -->
+            <rect x="476" y="76" width="110" height="38" rx="6" fill="#0f172a" stroke="#ef4444" stroke-width="1.2"/>
+            <text x="531" y="92" text-anchor="middle" fill="#f87171" font-size="11.5" font-weight="700">ERV 緊急排放閥</text>
+            <text x="531" y="107" text-anchor="middle" fill="#cbd5e1" font-size="10.5">設定 +1,100 mmH2O</text>
+          </g>
+
+          <!-- ===== 4. 右側獨立壓力錶 ===== -->
+          <g transform="translate(658, 250)">
+            <circle cx="0" cy="0" r="68" fill="#0f172a" stroke="#475569" stroke-width="4"/>
+            <circle cx="0" cy="0" r="58" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+            <!-- 刻度文字 -->
+            <text x="-44" y="28" fill="#38bdf8" font-size="9.5" font-weight="700">-70</text>
+            <text x="-46" y="-8" fill="#10b981" font-size="9.5" font-weight="700">+40</text>
+            <text x="0" y="-42" text-anchor="middle" fill="#fbbf24" font-size="9.5" font-weight="700">500</text>
+            <text x="38" y="-12" fill="#f97316" font-size="9.5" font-weight="700">800</text>
+            <text x="28" y="30" fill="#ef4444" font-size="9.5" font-weight="700">1100</text>
+            <text x="0" y="-16" text-anchor="middle" fill="#94a3b8" font-size="9">mmH2O</text>
+            <!-- 動態指針 -->
+            <g id="gauge-needle">
+              <line x1="0" y1="8" x2="0" y2="-44" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="0" cy="0" r="6" fill="#38bdf8"/>
+            </g>
+            <!-- 數字顯示 -->
+            <rect x="-46" y="26" width="92" height="22" rx="4" fill="#020617" stroke="#334155"/>
+            <text id="gauge-text" x="0" y="41" text-anchor="middle" fill="#10b981" font-size="12" font-weight="800">+80 mmH2O</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- 互動控制列 -->
+      <div class="sim-bar">
+        <div class="slider-row">
+          <label for="pressure-slider">🎛️ 手動拖曳模擬槽內壓力：</label>
+          <input type="range" id="pressure-slider" min="-80" max="1200" step="10" value="80">
+          <div class="pressure-readout" id="slider-readout" style="color:#10b981">+80 mmH2O</div>
+        </div>
+        <div class="preset-btns">
+          <button class="sim-btn active" data-step="0">1. 正常微正壓 (+80)</button>
+          <button class="sim-btn" data-step="1">2. 作業前低壓警示 (+20)</button>
+          <button class="sim-btn" data-step="2">3. 進料升壓 PV 開啟 (+520)</button>
+          <button class="sim-btn" data-step="3">4. 異常超壓 BV 呼出 (+820)</button>
+          <button class="sim-btn" data-step="4">5. 極端火災 ERV 洩壓 (+1120)</button>
+          <button class="sim-btn" data-step="5">6. 出料負壓 BV 吸入 (-55)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-nav">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="nav-btn" id="btn-prev">◀ 上一工況</button>
+      <button class="nav-btn primary" id="btn-next">下一工況 ▶</button>
+      <button class="nav-btn" id="btn-auto-demo">▶ 自動巡迴演示</button>
+    </div>
+    <button class="nav-btn" id="btn-speak">🔊 語音朗讀本工況</button>
+  </div>
+
+  <script>
+    const SCENARIOS = [
+      {
+        badge: '工況 1 / 6｜正常微正壓待機',
+        title: '作業前確認：槽頂壓力 ≥ +40 mmH2O',
+        pressure: 80,
+        liquidY: 285,
+        desc: '<p>廠內 API-650 常壓儲槽（如 TK-684）平時以氮氣維持微正壓，隔絕空氣與水氣避免電子級溶劑變質。</p><ul><li><strong>作業前防呆</strong>：進／出料前必確認槽頂壓力正常落於 <strong>+40 mmH2O 以上</strong>。</li><li><strong>閥門狀態</strong>：PV、BV（TEFLON 膜片）與 ERV 全數緊密閉合，零洩漏。</li></ul>',
+        speech: '工況一，正常微正壓待機。進行儲槽進料或出料作業前，現場人員務必確認槽頂壓力維持在四十毫米水柱以上，確保氮封微正壓保護有效，此時所有排氣與呼吸閥皆保持密閉。'
+      },
+      {
+        badge: '工況 2 / 6｜作業前低壓防呆警示',
+        title: '⚠️ 壓力低於 +40 mmH2O：禁止抽料！',
+        pressure: 20,
+        liquidY: 315,
+        desc: '<p>若現場巡檢發現槽頂壓力掉到 <strong>+40 mmH2O 以下</strong>（例如僅剩 +20 mmH2O），代表氮封補氣異常或管線有漏氣。</p><ul><li><strong>立即處置</strong>：暫停出料作業，避免抽料造成槽內快速轉為負壓！</li><li><strong>排查方向</strong>：檢查氮封供氣調壓閥，並留意 BV 的 TEFLON 膜片是否破損洩漏。</li></ul>',
+        speech: '工況二，作業前低壓防呆警示。若發現槽頂壓力低於四十毫米水柱，代表氮封補氣異常或閥門漏氣，必須立即暫停出料並檢查供氣，避免儲槽被抽成負壓。'
+      },
+      {
+        badge: '工況 3 / 6｜第一道防線 PV 動作',
+        title: '日常進料／日照升壓：PV 氮封排氣閥開啟（+500）',
+        pressure: 520,
+        liquidY: 255,
+        desc: '<p>進料液位上升或白天日照升溫使槽內壓力升高至 <strong>+500 mmH2O</strong> 時，第一道防線 <strong>PV 氮封排氣閥</strong>優先開啟排氣。</p><ul><li><strong>精密穩壓</strong>：PV（316L BA 先導式膜片）負責日常微壓洩放至尾氣總管。</li><li><strong>保護 BV</strong>：此時尚未達 +800 mmH2Og，BV 呼吸閥保持靜止不頻繁動作。</li></ul>',
+        speech: '工況三，日常進料或日照升壓。當槽內壓力上升到五百毫米水柱時，第一道防線 PV 氮封排氣閥會優先開啟，將多餘氣體排至尾氣總管，此時呼吸閥仍保持關閉。'
+      },
+      {
+        badge: '工況 4 / 6｜第二道防線 BV 正壓呼出',
+        title: '異常超壓：BV 呼吸閥正壓側頂開（+800 mmH2Og）',
+        pressure: 820,
+        liquidY: 230,
+        desc: '<p>若 PV 排氣不及導致槽壓持續上升至 <strong>+800 mmH2Og</strong>，<strong>BV 呼吸閥（BV-684/685）正壓側</strong>自動克服 316L 配重片重量頂開洩壓。</p><ul><li><strong>密閉接管排放</strong>：採 Closed Vent（Pipe-Away）將溶劑蒸氣排至尾氣系統，不直接排入環境。</li><li><strong>巡檢重點</strong>：務必確認出口接管無冷凝積液，阻火網壓降須小於 25 mmH2O。</li></ul>',
+        speech: '工況四，異常超壓。當壓力達到八百毫米水柱時，BV 呼吸閥正壓側會頂開 316L 配重片與鐵氟龍膜片，透過密閉接管將超壓氣體排往尾氣處理系統，防止儲槽鼓脹變形。'
+      },
+      {
+        badge: '工況 5 / 6｜第三道防線 ERV 緊急洩壓',
+        title: '🚨 極端超壓／火災：ERV 緊急排放閥開啟（+1,100）',
+        pressure: 1120,
+        liquidY: 215,
+        desc: '<p>遭遇外部火災或失控異常導致壓力飆升至 <strong>+1,100 mmH2O</strong> 時，最後一道防線 <strong>ERV 緊急排放閥</strong>瞬間掀蓋大排量洩壓！</p><ul><li><strong>階梯分工</strong>：PV（500）→ BV（800）→ ERV（1,100），每階間隔 300 mmH2O。</li><li><strong>應變動作</strong>：立即停止一切進料、啟動緊急應變並通報中控室與主管。</li></ul>',
+        speech: '工況五，極端超壓或火災。當壓力突破一千一百毫米水柱時，最後一道防線 ERV 緊急排放閥會瞬間掀蓋進行大量洩壓，現場必須立即停止進料並啟動緊急應變。'
+      },
+      {
+        badge: '工況 6 / 6｜負壓提前保護 BV 吸入',
+        title: '出料／驟冷真空：BV 呼吸閥負壓側抬起（-50 mmH2Og）',
+        pressure: -55,
+        liquidY: 345,
+        desc: '<p>泵浦出料或驟雨降溫使槽內產生真空；API-650 槽體負壓設計極限僅 <strong>-70 mmH2Og</strong>，極易抽扁！</p><ul><li><strong>提前吸氣保護</strong>：BV 負壓側設定於 <strong>-50 mmH2Og</strong> 提前抬起吸氣平衡壓力。</li><li><strong>嚴防卡死</strong>：定期檢查 TEFLON 膜片是否沾黏、阻火網／防蟲網是否堵塞，守住防抽扁底線！</li></ul>',
+        speech: '工況六，出料或降溫負壓。由於常壓儲槽負壓設計極限只有負七十毫米水柱，因此 BV 呼吸閥負壓側會在負五十毫米水柱就提前抬起吸氣，防止儲槽被大氣壓抽扁。'
+      }
+    ];
+
+    let currentStep = 0;
+    const slider = document.getElementById('pressure-slider');
+    const readout = document.getElementById('slider-readout');
+    const gaugeText = document.getElementById('gauge-text');
+    const gaugeNeedle = document.getElementById('gauge-needle');
+    const liquidRect = document.getElementById('liquid-rect');
+    const tankWarn = document.getElementById('tank-warn-text');
+    const liveStatus = document.getElementById('live-status');
+
+    const pvDisc = document.getElementById('pv-disc');
+    const pvFlow = document.getElementById('pv-flow');
+    const bvPosDisc = document.getElementById('bv-pos-disc');
+    const bvPosFlow = document.getElementById('bv-pos-flow');
+    const bvVacDisc = document.getElementById('bv-vac-disc');
+    const bvVacFlow = document.getElementById('bv-vac-flow');
+    const ervLid = document.getElementById('erv-lid');
+    const ervFlow = document.getElementById('erv-flow');
+    const headerFlow = document.getElementById('header-flow');
+
+    function setFlow(el, active, cls) {
+      el.setAttribute('opacity', active ? '1' : '0');
+      el.classList.remove('flow-out', 'flow-in');
+      if (active) el.classList.add(cls);
+    }
+
+    function updatePhysics(p, customLiqY) {
+      const sign = p > 0 ? '+' : '';
+      const label = `${sign}${p} mmH2O`;
+      readout.textContent = label;
+      gaugeText.textContent = label;
+
+      // Map -80..1200 to needle angle -125deg..+125deg
+      const norm = (p + 80) / 1280;
+      const deg = -125 + norm * 250;
+      gaugeNeedle.style.transform = `rotate(${deg}deg)`;
+
+      // Liquid height tied to pressure if user drags slider
+      const liqY = customLiqY !== undefined ? customLiqY : Math.max(215, Math.min(350, 315 - (p / 1200) * 95));
+      liquidRect.setAttribute('y', liqY);
+      liquidRect.setAttribute('height', 382 - liqY);
+
+      const pvOpen = p >= 500;
+      const bvPosOpen = p >= 800;
+      const ervOpen = p >= 1100;
+      const bvVacOpen = p <= -50;
+      const collapseRisk = p <= -70;
+      const lowWarn = p > -50 && p < 40;
+
+      // Valve animations
+      pvDisc.style.transform = pvOpen ? 'translateY(-10px)' : 'translateY(0)';
+      bvPosDisc.style.transform = bvPosOpen ? 'translateY(-14px)' : 'translateY(0)';
+      bvVacDisc.style.transform = bvVacOpen ? 'translateY(-14px)' : 'translateY(0)';
+      ervLid.style.transform = ervOpen ? 'rotate(-36deg)' : 'rotate(0deg)';
+
+      setFlow(pvFlow, pvOpen, 'flow-out');
+      setFlow(bvPosFlow, bvPosOpen, 'flow-out');
+      setFlow(bvVacFlow, bvVacOpen, 'flow-in');
+      setFlow(ervFlow, ervOpen, 'flow-out');
+      setFlow(headerFlow, pvOpen || bvPosOpen, 'flow-out');
+
+      // Colors & Status box
+      let color = '#10b981';
+      let boxClass = 'ok';
+      let statusHtml = '<b>即時設備狀態：</b>壓力落於 ≥ +40 mmH2O 正常區間，PV / BV / ERV 全數密閉，可安心作業。';
+      let tankMsg = '氣相氮封空間（維持 ≥ +40 mmH2O 微正壓）';
+
+      if (ervOpen) {
+        color = '#ef4444'; boxClass = 'danger';
+        statusHtml = '<b>🚨 極端超壓（≥ +1,100）：</b>ERV 緊急排放閥已掀蓋大量洩壓！PV 與 BV 同步全開，請立即停機應變！';
+        tankMsg = '🚨 極端超壓警報！ERV 緊急洩壓中！';
+      } else if (bvPosOpen) {
+        color = '#f97316'; boxClass = 'danger';
+        statusHtml = '<b>🔥 異常超壓（≥ +800）：</b>BV 呼吸閥正壓側（316L＋TEFLON膜片）已頂開，氣體經密閉接管排往尾氣系統！';
+        tankMsg = '⚠️ 達 +800 mmH2Og｜BV 正壓呼出洩壓中';
+      } else if (pvOpen) {
+        color = '#f59e0b'; boxClass = 'warn';
+        statusHtml = '<b>⚡ 日常升壓（≥ +500）：</b>PV 氮封排氣閥優先開啟調節排氣，BV 呼吸閥保持關閉待命。';
+        tankMsg = 'PV 氮封排氣閥調節排氣中（+500 mmH2O）';
+      } else if (collapseRisk) {
+        color = '#ef4444'; boxClass = 'danger';
+        statusHtml = '<b>🚨 抽扁極限警報（≤ -70）：</b>已觸及 API-650 負壓設計極限！BV 負壓側全力吸入，嚴禁繼續出料！';
+        tankMsg = '🚨 觸及 -70 mmH2Og 抽扁極限！';
+      } else if (bvVacOpen) {
+        color = '#38bdf8'; boxClass = 'warn';
+        statusHtml = '<b>💨 負壓保護（≤ -50）：</b>BV 呼吸閥負壓側提前抬起吸入平衡壓力，防止觸及 -70 mmH2Og 抽扁！';
+        tankMsg = 'BV 負壓側提前吸入保護中（-50 mmH2Og）';
+      } else if (lowWarn) {
+        color = '#f59e0b'; boxClass = 'warn';
+        statusHtml = '<b>⚠️ 作業前低壓警示（&lt; +40）：</b>低於正常微正壓基準！請勿出料，先檢查氮封供氣與膜片氣密性。';
+        tankMsg = '⚠️ 壓力低於 +40 mmH2O，暫停出料！';
+      }
+
+      readout.style.color = color;
+      gaugeText.setAttribute('fill', color);
+      tankWarn.textContent = tankMsg;
+      tankWarn.setAttribute('fill', boxClass === 'danger' ? '#fca5a5' : (boxClass === 'warn' ? '#fde68a' : '#93c5fd'));
+      liveStatus.className = `status-box ${boxClass}`;
+      liveStatus.innerHTML = statusHtml;
+    }
+
+    function applyScenario(idx) {
+      currentStep = idx;
+      const sc = SCENARIOS[idx];
+      document.getElementById('step-badge').textContent = sc.badge;
+      document.getElementById('step-title').textContent = sc.title;
+      document.getElementById('step-desc').innerHTML = sc.desc;
+      slider.value = sc.pressure;
+      updatePhysics(sc.pressure, sc.liquidY);
+
+      document.querySelectorAll('.sim-btn').forEach((btn, i) => {
+        btn.classList.toggle('active', i === idx);
+      });
+    }
+
+    slider.addEventListener('input', e => {
+      document.querySelectorAll('.sim-btn').forEach(b => b.classList.remove('active'));
+      updatePhysics(Number(e.target.value));
+    });
+
+    document.querySelectorAll('.sim-btn').forEach(btn => {
+      btn.addEventListener('click', () => applyScenario(Number(btn.dataset.step)));
+    });
+
+    document.getElementById('btn-prev').addEventListener('click', () => {
+      applyScenario((currentStep - 1 + SCENARIOS.length) % SCENARIOS.length);
+    });
+    document.getElementById('btn-next').addEventListener('click', () => {
+      applyScenario((currentStep + 1) % SCENARIOS.length);
+    });
+
+    const btnSpeak = document.getElementById('btn-speak');
+    btnSpeak.addEventListener('click', () => {
+      if (!('speechSynthesis' in window)) return;
+      if (window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        btnSpeak.classList.remove('speaking');
+        btnSpeak.textContent = '🔊 語音朗讀本工況';
+        return;
+      }
+      const u = new SpeechSynthesisUtterance(SCENARIOS[currentStep].speech);
+      u.lang = 'zh-TW';
+      u.rate = 1.05;
+      u.onend = () => {
+        btnSpeak.classList.remove('speaking');
+        btnSpeak.textContent = '🔊 語音朗讀本工況';
+      };
+      btnSpeak.classList.add('speaking');
+      btnSpeak.textContent = '⏹ 停止朗讀';
+      window.speechSynthesis.speak(u);
+    });
+
+    // 獨立自動巡迴演示按鈕
+    let autoDemoTimer = null;
+    const btnAutoDemo = document.getElementById('btn-auto-demo');
+    function stopAutoDemo() {
+      if (autoDemoTimer) { clearInterval(autoDemoTimer); autoDemoTimer = null; }
+      if (btnAutoDemo) {
+        btnAutoDemo.classList.remove('speaking');
+        btnAutoDemo.textContent = '▶ 自動巡迴演示';
+      }
+    }
+    if (btnAutoDemo) {
+      btnAutoDemo.addEventListener('click', () => {
+        if (autoDemoTimer) {
+          stopAutoDemo();
+        } else {
+          btnAutoDemo.classList.add('speaking');
+          btnAutoDemo.textContent = '⏸ 暫停演示';
+          autoDemoTimer = setInterval(() => {
+            applyScenario((currentStep + 1) % SCENARIOS.length);
+          }, 4200);
+        }
+      });
+    }
+
+    // 接收外層 edu-video-pwa 自動播放 / 章節切換訊號，同步連動上方動畫！
+    const SLIDE_TO_SCENARIO = [0, 3, 5, 3, 4, 2, 0, 1];
+    window.addEventListener('message', (e) => {
+      if (!e.data || e.data.type !== 'sync-slide') return;
+      stopAutoDemo();
+      const idx = Number(e.data.slideIndex);
+      if (Number.isNaN(idx)) return;
+      if (idx >= 0 && idx < SLIDE_TO_SCENARIO.length) {
+        applyScenario(SLIDE_TO_SCENARIO[idx]);
+      } else {
+        // 測驗頁循環對應相關工況
+        applyScenario(idx % SCENARIOS.length);
+      }
+    });
+
+    applyScenario(0);
+  </script>
+</body>
+</html>

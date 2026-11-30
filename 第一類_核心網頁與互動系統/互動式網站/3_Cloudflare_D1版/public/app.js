@@ -589,6 +589,19 @@ function loadPlayerSlide(idx) {
   document.getElementById('player-slide-badge').textContent = `${currentSlideIdx + 1} / ${currentCourse.slides.length}`;
   renderPlayerChapters();
 
+  // Sync embedded interactive animation iframe (e.g. pvrv / nitrogen) on slide change / autoplay
+  const extIframe = document.querySelector('#external-video-wrap iframe');
+  if (extIframe && extIframe.contentWindow) {
+    try {
+      extIframe.contentWindow.postMessage({
+        type: 'sync-slide',
+        slideIndex: currentSlideIdx,
+        slideType: slide.type || 'slide',
+        slideTitle: slide.title || ''
+      }, '*');
+    } catch (_) {}
+  }
+
   // Live animated SVG stage overlay for lecture slides without static imageUrl
   const svgOverlay = document.getElementById('svg-stage-overlay');
   if (svgOverlay) {

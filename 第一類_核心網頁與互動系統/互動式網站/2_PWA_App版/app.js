@@ -40,9 +40,21 @@ let studioUploadedFile = null; // { name, mimeType, base64Data, textContent }
 let currentLiveCourseId = '';
 let liveRole = 'tutor';
 let livePollTimer = null;
-let liveState = { currentSlide: 1, roundId: 1, answers: { A: 0, B: 0, C: 0, D: 0 }, voters: [], totalVotes: 0 };
+let liveState = { currentSlide: 1, roundId: 1, answers: { A: 0, B: 0, C: 0, D: 0 }, voters: [], totalVotes: 0, audio: { configured: false, active: false, sfuSessionId: '', trackName: '' } };
 let studentSubmittedRoundKey = '';
 let studentSelectedOpt = '';
+
+// Lv.5 Cloudflare Realtime SFU 語音廣播狀態
+let livePubPc = null;
+let livePubStream = null;
+let livePubCourseId = '';
+let livePubMuted = false;
+let liveAudioCtx = null;
+let liveMeterRaf = null;
+let liveSubPc = null;
+let liveSubSessionId = '';
+let liveSubListening = false;
+let liveSubRemoteSessionId = '';
 
 // Admin state
 let adminUnlocked = false;
@@ -576,6 +588,19 @@ function loadPlayerSlide(idx) {
   const slide = currentCourse.slides[currentSlideIdx];
   document.getElementById('player-slide-badge').textContent = `${currentSlideIdx + 1} / ${currentCourse.slides.length}`;
   renderPlayerChapters();
+
+  // Sync embedded interactive animation iframe (e.g. pvrv / nitrogen) on slide change / autoplay
+  const extIframe = document.querySelector('#external-video-wrap iframe');
+  if (extIframe && extIframe.contentWindow) {
+    try {
+      extIframe.contentWindow.postMessage({
+        type: 'sync-slide',
+        slideIndex: currentSlideIdx,
+        slideType: slide.type || 'slide',
+        slideTitle: slide.title || ''
+      }, '*');
+    } catch (_) {}
+  }
 
   // Live animated SVG stage overlay for lecture slides without static imageUrl
   const svgOverlay = document.getElementById('svg-stage-overlay');
@@ -1353,6 +1378,8 @@ function populateLiveCourseSelect() {
 }
 
 function onLiveCourseChange() {
+  if (livePubPc) stopLiveBroadcast(true);
+  if (liveSubPc) stopLiveListen();
   currentLiveCourseId = document.getElementById('live-course-select').value;
   fetchLiveState();
 }
@@ -1522,6 +1549,7 @@ function renderLiveUI() {
       </div>
     `;
   }
+  updateLiveAudioUI();
 }
 
 async function submitLiveVote(slideIndex, correctAnswer) {
@@ -1555,6 +1583,275 @@ async function submitLiveVote(slideIndex, correctAnswer) {
     showToast(err.message, '❌');
   }
 }
+
+// ---------------- Lv.5 Cloudflare Realtime SFU 語音廣播 ----------------
+function updateLiveAudioUI() {
+  const audioState = liveState.audio || {};
+  const micBtn = document.getElementById('btn-live-mic-toggle');
+  const muteBtn = document.getElementById('btn-live-mic-mute');
+  const micStatus = document.getElementById('live-mic-status');
+  const stuBar = document.getElementById('live-student-audio-bar');
+  const stuStatus = document.getElementById('live-student-audio-status');
+  const listenBtn = document.getElementById('btn-live-listen');
+
+  if (micBtn && micStatus && muteBtn) {
+    if (livePubPc) {
+      micBtn.textContent = '⏹️ 停止廣播';
+      micBtn.className = 'px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow cursor-pointer';
+      muteBtn.classList.remove('hidden');
+      muteBtn.textContent = livePubMuted ? '🔊 恢復收音' : '🔇 暫時靜音';
+      micStatus.textContent = livePubMuted ? '🟡 麥克風已暫時靜音（連線保持中）' : '🔴 正在向全體學員即時廣播中...';
+    } else {
+      micBtn.textContent = '🎙️ 開啟麥克風廣播';
+      micBtn.className = 'px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow cursor-pointer';
+      muteBtn.classList.add('hidden');
+      micStatus.textContent = audioState.active
+        ? '🟡 其他裝置正在廣播中（點擊可接管開播）'
+        : '尚未開播（1 對多雲端 SFU，可同時支援數百人收聽）';
+    }
+  }
+
+  if (stuBar && stuStatus && listenBtn) {
+    if (audioState.active) {
+      stuBar.classList.remove('hidden');
+      // 若講師重新開播（換了新 sessionId），自動斷開舊訂閱並提示學員
+      if (liveSubListening && liveSubRemoteSessionId && audioState.sfuSessionId && liveSubRemoteSessionId !== audioState.sfuSessionId) {
+        stopLiveListen(true);
+      }
+      if (liveSubListening) {
+        stuStatus.textContent = '🟢 正在收聽講師即時語音';
+        listenBtn.textContent = '🔇 關閉聲音';
+        listenBtn.className = 'px-3 py-1.5 rounded-lg border border-slate-500 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold cursor-pointer';
+      } else {
+        stuStatus.textContent = '講師正在即時語音講解（點擊右側按鈕即可收聽）';
+        listenBtn.textContent = '🔊 點此收聽講師語音';
+        listenBtn.className = 'px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow cursor-pointer';
+      }
+    } else {
+      if (liveSubListening) stopLiveListen(true);
+      stuBar.classList.add('hidden');
+    }
+  }
+}
+
+async function toggleLiveBroadcast() {
+  if (livePubPc) {
+    await stopLiveBroadcast(false);
+  } else {
+    await startLiveBroadcast();
+  }
+}
+
+async function startLiveBroadcast() {
+  if (IS_FILE_PROTO) {
+    showToast('本機 file:// 模式無法使用雲端 SFU 廣播', '⚠️');
+    return;
+  }
+  if (!currentLiveCourseId) {
+    showToast('請先選擇同步課程', '⚠️');
+    return;
+  }
+  const micStatus = document.getElementById('live-mic-status');
+  if (micStatus) micStatus.textContent = '⏳ 正在請求麥克風權限並連線 Cloudflare SFU...';
+
+  try {
+    livePubStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: false
+    });
+    const audioTrack = livePubStream.getAudioTracks()[0];
+    if (!audioTrack) throw new Error('找不到可用的麥克風裝置');
+
+    livePubCourseId = currentLiveCourseId;
+    livePubMuted = false;
+    livePubPc = new RTCPeerConnection({
+      iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }],
+      bundlePolicy: 'max-bundle'
+    });
+
+    const transceiver = livePubPc.addTransceiver(audioTrack, { direction: 'sendonly' });
+    const offer = await livePubPc.createOffer();
+    await livePubPc.setLocalDescription(offer);
+
+    const trackName = `tutor-mic-${Date.now()}`;
+    const res = await fetch('/api/live/audio/publish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        courseId: livePubCourseId,
+        offerSdp: offer.sdp,
+        mid: transceiver.mid || '0',
+        trackName
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '開播失敗');
+
+    await livePubPc.setRemoteDescription({ type: 'answer', sdp: data.answerSdp });
+    startMicMeter(livePubStream);
+    updateLiveAudioUI();
+    await fetchLiveState();
+    showToast('麥克風廣播已開播！學員畫面會顯示收聽按鈕', '🎙️');
+  } catch (err) {
+    await stopLiveBroadcast(true);
+    showToast(err.message || '麥克風開播失敗', '❌');
+  }
+}
+
+async function stopLiveBroadcast(silent = false) {
+  const courseIdToStop = livePubCourseId || currentLiveCourseId;
+  if (liveMeterRaf) {
+    cancelAnimationFrame(liveMeterRaf);
+    liveMeterRaf = null;
+  }
+  if (liveAudioCtx) {
+    try { await liveAudioCtx.close(); } catch {}
+    liveAudioCtx = null;
+  }
+  const bar = document.getElementById('live-mic-meter-bar');
+  if (bar) bar.style.width = '0%';
+
+  if (livePubPc) {
+    try { livePubPc.close(); } catch {}
+    livePubPc = null;
+  }
+  if (livePubStream) {
+    livePubStream.getTracks().forEach(t => { try { t.stop(); } catch {} });
+    livePubStream = null;
+  }
+  livePubMuted = false;
+  livePubCourseId = '';
+
+  if (courseIdToStop && !IS_FILE_PROTO) {
+    await fetch('/api/live/audio/stop', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ courseId: courseIdToStop })
+    }).catch(() => {});
+  }
+  updateLiveAudioUI();
+  if (!silent) {
+    await fetchLiveState();
+    showToast('已停止麥克風廣播', '⏹️');
+  }
+}
+
+function toggleLiveMicMute() {
+  if (!livePubStream) return;
+  livePubMuted = !livePubMuted;
+  livePubStream.getAudioTracks().forEach(t => { t.enabled = !livePubMuted; });
+  updateLiveAudioUI();
+}
+
+function startMicMeter(stream) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    liveAudioCtx = new AudioCtx();
+    const src = liveAudioCtx.createMediaStreamSource(stream);
+    const analyser = liveAudioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    src.connect(analyser);
+    const dataArray = new Uint8Array(analyser.frequencyBinCount);
+    const tick = () => {
+      if (!livePubPc || !liveAudioCtx) return;
+      analyser.getByteFrequencyData(dataArray);
+      let sum = 0;
+      for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
+      const avg = sum / dataArray.length;
+      const pct = livePubMuted ? 0 : Math.min(100, Math.round((avg / 90) * 100));
+      const bar = document.getElementById('live-mic-meter-bar');
+      if (bar) bar.style.width = `${pct}%`;
+      liveMeterRaf = requestAnimationFrame(tick);
+    };
+    tick();
+  } catch { /* ignore meter errors */ }
+}
+
+async function toggleLiveListen() {
+  if (liveSubListening) {
+    stopLiveListen(false);
+  } else {
+    await startLiveListen();
+  }
+}
+
+async function startLiveListen() {
+  if (IS_FILE_PROTO || !currentLiveCourseId) return;
+  const stuStatus = document.getElementById('live-student-audio-status');
+  if (stuStatus) stuStatus.textContent = '⏳ 正在連線講師語音串流...';
+
+  try {
+    const res = await fetch('/api/live/audio/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ courseId: currentLiveCourseId })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '無法連線講師語音');
+
+    liveSubSessionId = data.subscriberSessionId;
+    liveSubRemoteSessionId = data.sfuSessionId || liveState.audio?.sfuSessionId || '';
+    liveSubPc = new RTCPeerConnection({
+      iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }],
+      bundlePolicy: 'max-bundle'
+    });
+
+    const audioEl = document.getElementById('live-remote-audio');
+    liveSubPc.ontrack = (event) => {
+      if (audioEl && event.streams && event.streams[0]) {
+        audioEl.srcObject = event.streams[0];
+        audioEl.play().catch(() => {});
+      }
+    };
+
+    await liveSubPc.setRemoteDescription({ type: 'offer', sdp: data.offerSdp });
+    const answer = await liveSubPc.createAnswer();
+    await liveSubPc.setLocalDescription(answer);
+
+    const ansRes = await fetch('/api/live/audio/answer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subscriberSessionId: liveSubSessionId,
+        answerSdp: answer.sdp
+      })
+    });
+    if (!ansRes.ok) {
+      const errData = await ansRes.json().catch(() => ({}));
+      throw new Error(errData.error || '語音握手失敗');
+    }
+
+    liveSubListening = true;
+    updateLiveAudioUI();
+    showToast('已開啟即時語音收聽', '🔊');
+  } catch (err) {
+    stopLiveListen(true);
+    showToast(err.message || '語音收聽失敗', '❌');
+  }
+}
+
+function stopLiveListen(silent = false) {
+  if (liveSubPc) {
+    try { liveSubPc.close(); } catch {}
+    liveSubPc = null;
+  }
+  const audioEl = document.getElementById('live-remote-audio');
+  if (audioEl) {
+    try { audioEl.pause(); audioEl.srcObject = null; } catch {}
+  }
+  liveSubSessionId = '';
+  liveSubRemoteSessionId = '';
+  liveSubListening = false;
+  updateLiveAudioUI();
+  if (!silent) showToast('已關閉語音收聽', '🔇');
+}
+
+window.addEventListener('beforeunload', () => {
+  if (livePubPc && livePubCourseId && navigator.sendBeacon) {
+    navigator.sendBeacon('/api/live/audio/stop', JSON.stringify({ courseId: livePubCourseId }));
+  }
+});
 
 // ---------------- QR Modal ----------------
 function showQrModal(courseId, isLiveStudent) {

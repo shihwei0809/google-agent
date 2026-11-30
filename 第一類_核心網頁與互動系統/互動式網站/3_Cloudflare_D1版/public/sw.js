@@ -1,4 +1,4 @@
-const CACHE_NAME = 'edu-video-pwa-v2.6.1';
+const CACHE_NAME = 'edu-video-pwa-v2.6.5';
 const ASSETS = [
   './',
   './index.html',
