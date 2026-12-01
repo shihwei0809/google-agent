@@ -204,7 +204,9 @@ body {
 .choice-btn.wrong { background: #ffe3e3; border-color: #e03131; color: #c92a2a; }
 .explain-box { margin-top: 12px; background: #fff; border-left: 5px solid #339af0; padding: 10px 14px; border-radius: 10px; font-weight: 700; }
 
-/* Shop */
+/* Shop & Car Studio */
+.garage-header-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.garage-header-row h3 { margin: 0; }
 .shop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
 .pill-grid { display: flex; flex-wrap: wrap; gap: 8px; }
 .shop-pill {
@@ -212,6 +214,63 @@ body {
   font-weight: 800; font-size: 0.85rem; cursor: pointer;
 }
 .shop-pill.active { background: #f59f00; color: #fff; border-color: #d97706; }
+.custom-car-pill-wrap { display: inline-flex; align-items: center; gap: 4px; background: #f8fafc; border-radius: 12px; padding: 2px; border: 1.5px solid #e2e8f0; }
+.custom-car-action-btn {
+  border: none; background: transparent; cursor: pointer; padding: 4px 6px;
+  border-radius: 8px; font-size: 0.85rem; line-height: 1;
+}
+.custom-car-action-btn:hover { background: #e2e8f0; }
+
+.modal-card.car-studio-modal-card {
+  max-width: 860px; width: 100%; max-height: 92vh; overflow-y: auto;
+  text-align: left; padding: 18px 20px;
+}
+.studio-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+.studio-head h3 { margin: 0; font-size: 1.12rem; }
+.studio-layout { display: grid; grid-template-columns: 330px 1fr; gap: 16px; align-items: start; }
+@media (max-width: 760px) { .studio-layout { grid-template-columns: 1fr; } }
+.studio-left { display: grid; gap: 8px; }
+.studio-preview-box {
+  width: 100%; height: 250px; border-radius: 16px; overflow: hidden;
+  border: 2px solid #bae6fd; background: #f0f7ff;
+}
+.studio-preview-hint { font-size: 0.78rem; color: var(--muted); text-align: center; font-weight: 700; }
+.studio-name-row { display: flex; gap: 8px; align-items: center; }
+.studio-controls { display: grid; gap: 10px; max-height: 360px; overflow-y: auto; padding-right: 4px; }
+.studio-right { display: grid; gap: 8px; }
+.studio-mode-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.studio-mode-tab {
+  border: 2px solid #fed7aa; background: #fff; border-radius: 12px; padding: 7px 6px;
+  font-weight: 900; font-size: 0.84rem; cursor: pointer; color: #7c2d12;
+}
+.studio-mode-tab.active { background: #f59f00; color: #fff; border-color: #d97706; }
+.builder-canvas-wrap {
+  background: #fff; border: 2px dashed #fdba74; border-radius: 14px; padding: 6px;
+  display: grid; place-items: center;
+}
+.builder-canvas {
+  width: 100%; max-width: 360px; height: auto; border-radius: 10px;
+  background: #fffdf8; touch-action: none; cursor: crosshair; display: block;
+}
+.draw-toolbar, .block-inspector { display: grid; gap: 8px; }
+.studio-slider-row { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 800; }
+.studio-slider-row input[type="range"] { flex: 1; accent-color: #f59f00; }
+.studio-group { background: #fff9f0; border: 1.5px solid #ffe8cc; border-radius: 12px; padding: 9px 11px; }
+.studio-group-title { font-size: 0.84rem; font-weight: 900; color: #b45309; margin-bottom: 6px; }
+.studio-opt-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.studio-opt-btn {
+  border: 1.5px solid #fed7aa; background: #fff; border-radius: 10px;
+  padding: 5px 9px; font-size: 0.8rem; font-weight: 800; cursor: pointer;
+}
+.studio-opt-btn.active { background: #f59f00; color: #fff; border-color: #d97706; }
+.color-swatch-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.color-swatch {
+  width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff;
+  box-shadow: 0 0 0 1.5px #cbd5e1; cursor: pointer; padding: 0;
+}
+.color-swatch.active { box-shadow: 0 0 0 2.5px #f59f00; transform: scale(1.12); }
+.color-picker-input { width: 32px; height: 26px; border: none; background: transparent; cursor: pointer; padding: 0; }
+.studio-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; padding-top: 10px; border-top: 1.5px solid #ffe8cc; }
 
 /* Cards */
 .cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }

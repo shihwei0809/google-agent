@@ -162,7 +162,10 @@
 
       <!-- 車庫與商店 -->
       <div class="card">
-        <h3>🚗 萌車車庫與氮氣商店（用答題星星解鎖）</h3>
+        <div class="garage-header-row">
+          <h3>🚗 萌車車庫與氮氣商店（用答題星星解鎖）</h3>
+          <button type="button" id="openCarStudioBtn" class="btn btn-accent btn-sm">🎨 DIY 自行造車工坊</button>
+        </div>
         <div class="shop-grid">
           <div>
             <h4>選擇賽車</h4>
@@ -414,10 +417,42 @@
     </div>
   </div>
 
+  <!-- DIY 夢幻造車工坊 Modal -->
+  <div id="carStudioModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="carStudioTitle">
+    <div class="modal-card car-studio-modal-card">
+      <div class="studio-head">
+        <h3 id="carStudioTitle">🎨 DIY 夢幻造車工坊（免費創造專屬 3D 戰車！）</h3>
+        <button type="button" id="carStudioCloseX" class="btn-mini-close" aria-label="關閉">✕</button>
+      </div>
+      <div class="studio-layout">
+        <div class="studio-left">
+          <div id="carStudioPreview" class="studio-preview-box"></div>
+          <div class="studio-preview-hint">🌀 可拖曳 360° 旋轉賞車</div>
+          <div class="studio-name-row">
+            <input type="text" id="customCarNameInput" class="input" placeholder="幫車車取個帥氣名字（例：極速飛龍號）" maxlength="14" />
+            <button type="button" id="randomCarBtn" class="btn btn-ghost btn-sm" title="隨機搭配靈感">🎲 隨機</button>
+          </div>
+        </div>
+        <div class="studio-right">
+          <div class="studio-mode-tabs" role="tablist" aria-label="造車模式">
+            <button type="button" class="studio-mode-tab active" data-studio-mode="preset">⚡ 快速改裝</button>
+            <button type="button" class="studio-mode-tab" data-studio-mode="blocks">🧱 積木拼裝</button>
+            <button type="button" class="studio-mode-tab" data-studio-mode="draw">✏️ 自由手繪</button>
+          </div>
+          <div class="studio-controls" id="carStudioControls"></div>
+        </div>
+      </div>
+      <div class="studio-footer">
+        <button type="button" id="carStudioCancelBtn" class="btn btn-ghost btn-sm">取消</button>
+        <button type="button" id="carStudioSaveBtn" class="btn btn-primary">✅ 儲存並開這台出發！</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 
   <footer class="site-footer">
-    <span>v1.5.1 ｜ <strong id="envBadge">Cloudflare D1 雲端正式版</strong> ｜ 製作人 shihwei0809</span>
+    <span>v1.8.1 ｜ <strong id="envBadge">Cloudflare D1 雲端正式版</strong> ｜ 製作人 shihwei0809</span>
   </footer>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>

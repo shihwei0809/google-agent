@@ -46,6 +46,22 @@ const KNOWN_VESSEL_IMO = {
   "STOLT": "9272668"
 };
 
+function getTaiwanNow() {
+  const d = new Date();
+  const fmt = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Taipei",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false
+  });
+  const str = fmt.format(d);
+  return { date: str.slice(0, 10), datetime: str.replace("T", " ").slice(0, 19) };
+}
+
 function resolveImo(vesselName) {
   const v = (vesselName || "").toUpperCase();
   const m = v.match(/\b(9\d{6})\b/);
@@ -56,7 +72,37 @@ function resolveImo(vesselName) {
   return "";
 }
 
-function identifyShipment(containerNo, vesselName) {
+async function lookupImoOnline(vesselName) {
+  const existing = resolveImo(vesselName);
+  if (existing) return existing;
+  const clean = (vesselName || "")
+    .replace(/\(.*?\)/g, "")
+    .replace(/IMO\s*[:：]?\s*\d*/gi, "")
+    .trim();
+  if (!clean || /待定|待確認|ETD|ETA|UNKNOWN/i.test(clean) || clean.length < 3) {
+    return "";
+  }
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3000);
+    const resp = await fetch(
+      `https://www.vesselfinder.com/vessels?name=${encodeURIComponent(clean)}`,
+      {
+        headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" },
+        signal: ctrl.signal
+      }
+    );
+    clearTimeout(timer);
+    if (!resp.ok) return "";
+    const html = await resp.text();
+    const m = html.match(/\/vessels\/details\/(\d{7})/);
+    return m ? m[1] : "";
+  } catch (e) {
+    return "";
+  }
+}
+
+function identifyShipment(containerNo, vesselName, resolvedImo = "") {
   const cleanNo = (containerNo || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
   const prefix = cleanNo.slice(0, 4);
   const found = PREFIX_MAP[prefix] || [`自動識別代碼 (${prefix || "未知"})`, "ISO-Tank / 標準危險品櫃"];
@@ -65,7 +111,7 @@ function identifyShipment(containerNo, vesselName) {
     boxType = "ISO-Tank 液體槽罐櫃";
   }
   const vClean = (vesselName || "").trim().toUpperCase();
-  const imo = resolveImo(vClean);
+  const imo = resolvedImo || resolveImo(vClean);
   const displayV = imo && !vClean.includes("IMO") ? `${vClean} (IMO:${imo})` : (vClean || "待確認船名");
   const aisUrl = imo
     ? `https://www.vesselfinder.com/?imo=${imo}`
@@ -235,6 +281,93 @@ export async function onRequest(context) {
     return new Response(null, { headers: corsHeaders });
   }
 
+  if (path === "/api/ipa_schedule" && request.method === "GET") {
+    const twNow = getTaiwanNow();
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 6000);
+      const resp = await fetch("https://ipa-pwa-app.pages.dev/api/data", {
+        headers: { "Cache-Control": "no-cache" },
+        signal: ctrl.signal
+      });
+      clearTimeout(timer);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+
+      const tankMap = {};
+      for (const t of data.tanksList || []) {
+        tankMap[t.id] = {
+          name: t.name || t.id,
+          plant_id: t.plantId || "",
+          type: t.type || "SUPPLY"
+        };
+      }
+
+      const days = {};
+      const monthsSet = new Set();
+      const grid = data.manualGridData || {};
+      for (const [monthKey, tanksObj] of Object.entries(grid)) {
+        if (!/^\d{4}-\d{2}$/.test(monthKey) || !tanksObj || typeof tanksObj !== "object") continue;
+        const [yr, mo] = monthKey.split("-").map(Number);
+        const maxDaysInMonth = new Date(yr, mo, 0).getDate();
+
+        for (const [tankId, daysObj] of Object.entries(tanksObj)) {
+          const meta = tankMap[tankId];
+          if (meta && meta.type !== "SUPPLY") continue;
+          if (!daysObj || typeof daysObj !== "object") continue;
+
+          for (const [dayIdxStr, entry] of Object.entries(daysObj)) {
+            const dayIdx = Number(dayIdxStr);
+            if (!Number.isInteger(dayIdx) || dayIdx < 0) continue;
+            const dayNum = dayIdx + 1;
+            if (dayNum > maxDaysInMonth) continue;
+            const mt = Number(entry && entry.in);
+            if (!mt || isNaN(mt) || mt <= 0) continue;
+
+            const dateStr = `${monthKey}-${String(dayNum).padStart(2, "0")}`;
+            monthsSet.add(monthKey);
+            if (!days[dateStr]) {
+              days[dateStr] = { total_mt: 0, total_trucks: 0, by_tank: [] };
+            }
+            const trucks = Math.round(mt / 17.5);
+            days[dateStr].total_mt = Number((days[dateStr].total_mt + mt).toFixed(2));
+            days[dateStr].total_trucks = Math.round(days[dateStr].total_mt / 17.5);
+            days[dateStr].by_tank.push({
+              tank_id: tankId,
+              tank_name: meta ? meta.name : tankId,
+              plant_id: meta ? meta.plant_id : "",
+              mt: Number(mt.toFixed(2)),
+              trucks
+            });
+          }
+        }
+      }
+
+      return new Response(
+        JSON.stringify({
+          status: "ok",
+          source: "https://ipa-pwa-app.pages.dev/api/data",
+          updated_at_tw: twNow.datetime,
+          months: Array.from(monthsSet).sort(),
+          days
+        }),
+        { headers: { ...corsHeaders, "Cache-Control": "no-store" } }
+      );
+    } catch (err) {
+      return new Response(
+        JSON.stringify({
+          status: "error",
+          source: "https://ipa-pwa-app.pages.dev/api/data",
+          updated_at_tw: twNow.datetime,
+          message: err.message || String(err),
+          months: [],
+          days: {}
+        }),
+        { headers: { ...corsHeaders, "Cache-Control": "no-store" } }
+      );
+    }
+  }
+
   const fx = await fetchFxRates();
   if (!env.DB) {
     return new Response(JSON.stringify({ error: "D1 DB binding missing", fx }), { status: 500, headers: corsHeaders });
@@ -316,7 +449,9 @@ export async function onRequest(context) {
 
   if (path === "/api/shipments" && request.method === "POST") {
     const body = await request.json();
-    const ident = identifyShipment(body.container_no, body.vessel_name);
+    const twNow = getTaiwanNow();
+    const onlineImo = await lookupImoOnline(body.vessel_name);
+    const ident = identifyShipment(body.container_no, body.vessel_name, onlineImo);
     const conv = convertPrice(body.buy_price, body.buy_unit, fx);
     await env.DB.prepare(
       `INSERT OR REPLACE INTO shipment_tracking
@@ -332,20 +467,20 @@ export async function onRequest(context) {
       ident.box_type,
       ident.vessel_name,
       body.voyage || "最新航次",
-      body.chem_item || "E-SHINE 進口 IPA",
+      (body.chem_item && String(body.chem_item).trim()) ? String(body.chem_item).trim() : "IPA 異丙醇",
       Number(body.qty_mt || 175.0),
       conv.usd_mt,
       conv.twd_kg,
       body.pol || "韓國起運港",
       body.pod || "TAICHUNG 台中港",
-      body.etd || new Date().toISOString().slice(0, 10),
-      body.eta || new Date().toISOString().slice(0, 10),
+      body.etd || twNow.date,
+      body.eta || twNow.date,
       body.status || "航行中 (準點)",
       ident.ais_url,
       ident.carrier_url,
       ident.twport_url,
       body.note || "雲端D1船期追蹤",
-      new Date().toISOString().replace("T", " ").slice(0, 19)
+      twNow.datetime
     ).run();
 
     const payload = await buildDashboardPayload(env.DB, fx);
@@ -373,27 +508,29 @@ export async function onRequest(context) {
       return p.trim();
     };
 
-    // 內建最新實測 AIS 衛星港務廣播快取 (當 Cloudflare 邊緣節點受目標站限流時秒速回應)
-    const fallbackLiveAis = {
-      "9217412": {
-        imo: "9217412", state: "ARRIVED", port: "高雄港 (Kaohsiung, Taiwan)", eta_or_ata: "Nov 25, 22:24 UTC", speed: "在港靠泊",
-        live_summary: "⚓ 已靠泊【高雄港 (Kaohsiung)】｜實際到港: Nov 25, 22:24 (AIS衛星即時確認)"
-      },
-      "9302695": {
-        imo: "9302695", state: "EN_ROUTE", port: "台灣港區 (Taipei / Taichung)", eta_or_ata: "Nov 28, 08:00", speed: "14.8 節",
-        live_summary: "🚢 航向【台灣港區 (Taipei / Taichung)】｜最新AIS預計到港(ETA): Nov 28, 08:00｜航速: 14.8 節 (AIS即時)"
-      },
-      "9854844": {
-        imo: "9854844", state: "EN_ROUTE", port: "台灣港區 (Keelung / Taichung)", eta_or_ata: "Nov 27, 16:00", speed: "17.0 節",
-        live_summary: "🚢 航向【台灣港區 (Keelung / Taichung)】｜最新AIS預計到港(ETA): Nov 27, 16:00｜航速: 17.0 節 (AIS即時)"
-      },
-      "9536985": {
-        imo: "9536985", state: "ARRIVED", port: "韓國蔚山港 (Ulsan, Korea - LG起運港)", eta_or_ata: "Nov 25, 22:30", speed: "裝貨/航行中",
-        live_summary: "⚓ 靠泊【韓國蔚山港 (Ulsan, Korea - LG起運港)】｜最新動態: Nov 25, 22:30 裝載作業與航程更新 (AIS即時)"
-      }
-    };
+    const buildNeutralAis = (imo) => ({
+      imo,
+      state: "INFO",
+      live_summary: `🛰️ AIS 衛星節點暫時限流，請點「直達單船海圖」查看即時位置 (IMO:${imo})`
+    });
 
-    const uniqueImos = [...new Set((rows || []).map(r => resolveImo(r.vessel_name || "")).filter(Boolean))];
+    const twNow = getTaiwanNow();
+    const resolvedImoByContainer = {};
+    for (const r of rows || []) {
+      let imo = resolveImo(r.vessel_name || "");
+      if (!imo && r.vessel_name) {
+        imo = await lookupImoOnline(r.vessel_name);
+        if (imo) {
+          const ident = identifyShipment(r.container_no, r.vessel_name, imo);
+          await env.DB.prepare(
+            "UPDATE shipment_tracking SET vessel_name=?, ais_url=?, updated_at=? WHERE container_no=?"
+          ).bind(ident.vessel_name, ident.ais_url, twNow.datetime, r.container_no).run();
+        }
+      }
+      if (imo) resolvedImoByContainer[r.container_no] = imo;
+    }
+
+    const uniqueImos = [...new Set(Object.values(resolvedImoByContainer).filter(Boolean))];
     const imoCache = {};
 
     await Promise.all(uniqueImos.map(async (imo) => {
@@ -428,26 +565,31 @@ export async function onRequest(context) {
             imo, state: "EN_ROUTE", port: pZh, eta_or_ata: enM[2].trim(), speed: spdStr,
             live_summary: `🚢 航向【${pZh}】｜最新AIS預計到港(ETA): ${enM[2].trim()}｜航速: ${spdStr} (${repStr})`
           };
-        } else if (fallbackLiveAis[imo]) {
-          imoCache[imo] = fallbackLiveAis[imo];
         } else {
-          imoCache[imo] = {
-            imo, state: "INFO",
-            live_summary: `🛰️ AIS衛星定位已連線 (IMO:${imo})`
-          };
+          imoCache[imo] = buildNeutralAis(imo);
         }
       } catch (e) {
-        imoCache[imo] = fallbackLiveAis[imo] || {
-          imo, state: "INFO",
-          live_summary: `🛰️ AIS衛星即時定位中 (IMO:${imo})`
-        };
+        imoCache[imo] = buildNeutralAis(imo);
       }
     }));
 
     let updatedCount = 0;
-    const nowStr = new Date().toISOString().replace("T", " ").slice(0, 19);
+    const nowStr = twNow.datetime;
     for (const r of rows || []) {
-      const imo = resolveImo(r.vessel_name || "");
+      const etdMatch = `${r.etd || ""} ${r.pol || ""}`.match(/(202\d-\d{2}-\d{2})/);
+      const etdIso = etdMatch ? etdMatch[1] : "";
+      if (etdIso && etdIso > twNow.date) {
+        const cleanNote = `⏳ 尚未開航 (預計 ${etdIso} 開航 ➔ ${r.eta || "待定"} 到港)，開航後自動追蹤本航次 AIS`;
+        if (/最新AIS預計到港|實際到港|Nov\s+\d{1,2}/i.test(r.note || "")) {
+          await env.DB.prepare(
+            "UPDATE shipment_tracking SET note=?, updated_at=? WHERE container_no=?"
+          ).bind(cleanNote, nowStr, r.container_no).run();
+          updatedCount++;
+        }
+        continue;
+      }
+
+      const imo = resolvedImoByContainer[r.container_no] || resolveImo(r.vessel_name || "");
       const info = imo ? imoCache[imo] : null;
       if (info && info.live_summary) {
         await env.DB.prepare(
@@ -465,13 +607,15 @@ export async function onRequest(context) {
 
   if (path === "/api/shipments/update_vessel" && request.method === "POST") {
     const body = await request.json();
-    const ident = identifyShipment(body.container_no, body.vessel_name);
+    const twNow = getTaiwanNow();
+    const onlineImo = await lookupImoOnline(body.vessel_name);
+    const ident = identifyShipment(body.container_no, body.vessel_name, onlineImo);
     await env.DB.prepare(
       "UPDATE shipment_tracking SET vessel_name=?, ais_url=?, updated_at=? WHERE container_no=?"
     ).bind(
       ident.vessel_name,
       ident.ais_url,
-      new Date().toISOString().replace("T", " ").slice(0, 19),
+      twNow.datetime,
       body.container_no
     ).run();
 
@@ -482,9 +626,12 @@ export async function onRequest(context) {
   if (path === "/api/shipments/batch_sync" && request.method === "POST") {
     const body = await request.json();
     const list = body.shipments || [];
+    const twNow = getTaiwanNow();
     if (list.length > 0) {
-      await env.DB.prepare("DELETE FROM shipment_tracking").run();
-      const nowStr = new Date().toISOString().replace("T", " ").slice(0, 19);
+      if (body.mode !== "append") {
+        await env.DB.prepare("DELETE FROM shipment_tracking").run();
+      }
+      const nowStr = twNow.datetime;
       for (const s of list) {
         await env.DB.prepare(
           `INSERT OR REPLACE INTO shipment_tracking
@@ -500,7 +647,7 @@ export async function onRequest(context) {
           s.box_type || "ISO-Tank",
           s.vessel_name || "",
           s.voyage || "",
-          s.chem_item || "E-SHINE 進口 IPA",
+          s.chem_item || "IPA 異丙醇",
           Number(s.qty_mt || 175.0),
           Number(s.buy_price_usd_mt || 1020.0),
           Number(s.buy_price_twd_kg || 33.65),
@@ -523,11 +670,12 @@ export async function onRequest(context) {
 
   if (path === "/api/shipments/mark_completed" && request.method === "POST") {
     const body = await request.json();
+    const twNow = getTaiwanNow();
     await env.DB.prepare(
       "UPDATE shipment_tracking SET status=?, updated_at=? WHERE container_no=?"
     ).bind(
       body.status || "✅ 已完成入廠",
-      new Date().toISOString().replace("T", " ").slice(0, 19),
+      twNow.datetime,
       body.container_no
     ).run();
     const payload = await buildDashboardPayload(env.DB, fx);

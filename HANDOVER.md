@@ -1,5 +1,25 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-01 IPA_報價與船期追蹤系統 v2.1.3 勝一雙主題切換＋CPN 多化工品動態 IMO 定位＋IPA 排程台數連動＋假日/整數/未來航次 ETA 防呆上雲)
+* **專案位置**：`第二類_生產管理與API串接\IPA_報價與船期追蹤系統\`（三軌同步：`1_Web_網頁版`、`2_PWA_App版`、`3_Cloudflare_D1版`）
+* **正式站與雲端端點**：
+  - **Cloudflare Pages 正式網址**：`https://ipa-quote-vessel-tracker.pages.dev`（D1：`egups-db`）
+  - **排程連動來源**：`https://ipa-pwa-app.pages.dev/api/data`
+* **已完成開發與驗證 (`v2.1.3`)**：
+  1. **勝一化工雙主題切換 (`☀️ 淺色 / 🌙 深色`)**：
+     - 比照 `edu-video-pwa` 套用勝一藍 `#036eb8`、勝一橘 `#fd7924`、3px `.shiny-topbar` 與 `[data-theme="light"/"dark"]`（深藍灰 `#303f50 / #3f5165`），記憶於 `localStorage` (`ipa_vessel_theme`)。
+  2. **CPN 與多化工品船期 + 動態 IMO/AIS 定位**：
+     - 後端 `[[route]].js` 新增 `lookupImoOnline()` 動態反查新船名 7 碼 IMO；新增表單與清單支援 `IPA`、`CPN`、`NMP`、`PMA` 品項選擇與篩選；Email 匯入支援 `mode: "append"` 附加匯入不互蓋。
+  3. **連動 `ipa-pwa-app` 每日入廠台數 + 未來月份預設 + 整數排除六日**：
+     - 新增 `GET /api/ipa_schedule`（零 CORS 代理）讀取 `manualGridData[YYYY-MM][tankId][dayIdx].in` 並以 `17.5 MT/槽` 換算整數台數，日曆與甘特圖預設顯示「本月起（`2026-12`、明年 `1–2` 月…）」、歷史月份收進 `📂 歷史月份` 下拉選單，拆算船期入廠日自動跳過週六、週日並整數均攤。
+  4. **未來航次 (`ETD > 今天`) ETA 防呆**：
+     - 移除寫死的 `Nov 25 / Nov 28` 舊快取；`POST /api/live_port_status` 與前端 `renderShipmentTable()` 皆阻擋尚未開航批次被前航次 AIS ETA 覆寫或劃刪除線，並已清理 D1 舊紀錄驗證通過。
+* **避坑指南**：
+  - `ipa-pwa-app` `manualGridData[monthKey][tankId][dayIdx]` 的 `dayIdx` 為 0-based（`dayIdx + 1` 才是該月日期），且只統計 `SUPPLY` 原料槽。
+  - `POST /api/live_port_status` 不可將 `ETD > today` 之未來航次寫入船隻當前/前航次 AIS ETA。
+
+---
+
 ## 今日進度與交接事項 (2026-12-01 N系列BARCODE出貨核對 v35.1 試算表動態規則引擎 + 動態廠區清單 + PWA/Cloudflare Pages 上雲)
 * **專案位置**：`第二類_生產管理與API串接\N系列BARCODE出貨核對\`（`Code.gs`、`Index.html`、`2_PWA_App版\`、`3_Cloudflare_Pages版\`）
 * **正式站與雲端端點**：

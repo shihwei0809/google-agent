@@ -644,6 +644,58 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._send_json(build_dashboard_payload())
             return
 
+        if path == "/api/ipa_schedule":
+            try:
+                import calendar
+                r = requests.get("https://ipa-pwa-app.pages.dev/api/data", timeout=6)
+                r.raise_for_status()
+                data = r.json()
+                tank_map = {t.get("id"): t for t in data.get("tanksList", []) if t.get("id")}
+                days = {}
+                months_set = set()
+                for m_key, tanks_obj in (data.get("manualGridData") or {}).items():
+                    if not isinstance(tanks_obj, dict) or len(m_key) != 7 or "-" not in m_key:
+                        continue
+                    yr, mo = map(int, m_key.split("-"))
+                    max_days = calendar.monthrange(yr, mo)[1]
+                    for t_id, days_obj in tanks_obj.items():
+                        meta = tank_map.get(t_id)
+                        if meta and meta.get("type", "SUPPLY") != "SUPPLY":
+                            continue
+                        if not isinstance(days_obj, dict):
+                            continue
+                        for d_idx_str, entry in days_obj.items():
+                            try:
+                                d_num = int(d_idx_str) + 1
+                                mt = float((entry or {}).get("in") or 0)
+                            except (ValueError, TypeError):
+                                continue
+                            if d_num < 1 or d_num > max_days or mt <= 0:
+                                continue
+                            d_str = f"{m_key}-{d_num:02d}"
+                            months_set.add(m_key)
+                            if d_str not in days:
+                                days[d_str] = {"total_mt": 0.0, "total_trucks": 0.0, "by_tank": []}
+                            days[d_str]["total_mt"] = round(days[d_str]["total_mt"] + mt, 2)
+                            days[d_str]["total_trucks"] = round(days[d_str]["total_mt"] / 17.5)
+                            days[d_str]["by_tank"].append({
+                                "tank_id": t_id,
+                                "tank_name": meta.get("name", t_id) if meta else t_id,
+                                "plant_id": meta.get("plantId", "") if meta else "",
+                                "mt": round(mt, 2),
+                                "trucks": round(mt / 17.5),
+                            })
+                self._send_json({
+                    "status": "ok",
+                    "source": "https://ipa-pwa-app.pages.dev/api/data",
+                    "updated_at_tw": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "months": sorted(months_set),
+                    "days": days,
+                })
+            except Exception as exc:
+                self._send_json({"status": "error", "message": str(exc), "months": [], "days": {}})
+            return
+
         if path == "/api/identify":
             qs = urllib.parse.parse_qs(parsed.query)
             c_no = qs.get("container_no", [""])[0]

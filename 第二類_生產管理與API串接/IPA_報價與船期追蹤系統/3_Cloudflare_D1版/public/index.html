@@ -3,38 +3,84 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0f172a" />
-  <title>IPA (異丙醇) 報價與出貨單船期自動追蹤系統</title>
+  <meta name="theme-color" content="#036eb8" />
+  <title>勝一 / 鴻勝 化工報價與船期追蹤系統 (IPA・CPN・原料)</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <script>
+    (function () {
+      var t = localStorage.getItem('ipa_vessel_theme') || 'light';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
   <style>
-    :root {
-      --bg: #0b1120;
-      --card: #1e293b;
-      --card-hover: #263449;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --primary: #38bdf8;
-      --primary-dark: #0284c7;
-      --emerald: #10b981;
-      --amber: #f59e0b;
-      --rose: #f43f5e;
-      --violet: #a855f7;
+    :root,
+    [data-theme="light"] {
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --surface-subtle: #eef3f8;
+      --card-hover: #f0f6fc;
+      --border: #d8e4ef;
+      --border-light: #e2eaf3;
+      --text: #0a132e;
+      --muted: #52657b;
+      --primary: #036eb8;
+      --primary-dark: #025a99;
+      --primary-soft: #eaf4fc;
+      --accent: #fd7924;
+      --accent-soft: #fff3eb;
+      --emerald: #059669;
+      --amber: #d97706;
+      --rose: #dc2626;
+      --violet: #7c3aed;
+      --price-twd: #036eb8;
+      --price-usd: #047857;
+      --code-bg: #eaf4fc;
+      --code-text: #025a99;
+      --code-border: #bfdbfe;
+    }
+    [data-theme="dark"] {
+      --bg: #303f50;
+      --card: #3f5165;
+      --surface-subtle: #354659;
+      --card-hover: #465a70;
+      --border: #52657b;
+      --border-light: #4b5e73;
+      --text: #ffffff;
+      --muted: #bec9cd;
+      --primary: #3c96d4;
+      --primary-dark: #53a8e0;
+      --primary-soft: rgba(60, 150, 212, 0.22);
+      --accent: #fd7924;
+      --accent-soft: rgba(253, 121, 36, 0.2);
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --violet: #c084fc;
+      --price-twd: #7dd3fc;
+      --price-usd: #6ee7b7;
+      --code-bg: #263342;
+      --code-text: #7dd3fc;
+      --code-border: #52657b;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      font-family: "Microsoft JhengHei", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
-      padding-bottom: 60px;
+      padding-bottom: 72px;
+      transition: background 0.2s, color 0.2s;
+    }
+    .shiny-topbar {
+      height: 3px;
+      background: linear-gradient(90deg, #036eb8 0%, #3c96d4 65%, #fd7924 100%);
     }
     /* 強制必備：PWA 新版本自動派送與一鍵更新橫幅 */
     #updateBanner {
       display: none;
-      background: linear-gradient(90deg, #059669, #10b981);
+      background: linear-gradient(90deg, #047857, #059669);
       color: #fff;
       text-align: center;
       padding: 10px 16px;
@@ -44,25 +90,26 @@
       position: sticky;
       top: 0;
       z-index: 10001;
-      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+      box-shadow: 0 4px 12px rgba(5, 150, 105, 0.28);
     }
     /* 強制必備：HTML 頂部內建智慧安裝橫幅 */
     #pwa-install-banner {
       display: none;
-      background: linear-gradient(90deg, #0284c7, #2563eb);
+      flex-wrap: wrap;
+      background: linear-gradient(90deg, #003b73, #005bac);
       color: #fff;
       padding: 10px 20px;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      font-size: 14px;
+      font-size: 13.5px;
       position: sticky;
       top: 0;
       z-index: 10000;
     }
     #pwa-install-banner button {
       background: #fff;
-      color: #0284c7;
+      color: #003b73;
       border: none;
       padding: 6px 14px;
       border-radius: 6px;
@@ -70,23 +117,29 @@
       cursor: pointer;
     }
     .container {
-      max-width: 1360px;
+      max-width: 1380px;
       margin: 0 auto;
-      padding: 20px;
+      padding: 18px 20px;
     }
-    /* 頂部導覽列 */
+    /* 頂部導覽列 (勝一化工企業深藍風格) */
     .topbar {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 14px;
-      background: rgba(30, 41, 59, 0.85);
-      border: 1px solid var(--border);
+      background: linear-gradient(135deg, #024982 0%, #036eb8 65%, #1d82c8 100%);
+      color: #ffffff;
+      border: 1px solid #025a99;
       border-radius: 14px;
       padding: 16px 22px;
-      margin-bottom: 20px;
-      backdrop-filter: blur(10px);
+      margin-bottom: 18px;
+      box-shadow: 0 6px 20px rgba(3, 110, 184, 0.22);
+    }
+    [data-theme="dark"] .topbar {
+      background: linear-gradient(135deg, #1f2b38 0%, #2b3c4f 65%, #036eb8 100%);
+      border-color: #52657b;
+      box-shadow: 0 6px 20px rgba(10, 19, 46, 0.35);
     }
     .brand {
       display: flex;
@@ -97,88 +150,105 @@
       width: 46px;
       height: 46px;
       border-radius: 12px;
-      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.3);
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 24px;
       font-weight: 800;
-      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.3);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
     }
     .brand h1 {
-      font-size: 20px;
+      font-size: 19.5px;
       font-weight: 800;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.4px;
+      color: #ffffff;
     }
     .brand p {
       font-size: 12.5px;
-      color: var(--muted);
+      color: #dbeafe;
     }
     .top-actions {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
     }
     .fx-pill {
-      background: #0f172a;
-      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.28);
       padding: 6px 12px;
       border-radius: 8px;
       font-size: 12.5px;
-      color: #bae6fd;
+      color: #f0f9ff;
     }
     .btn {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 8px 15px;
+      padding: 8px 14px;
       border-radius: 8px;
-      font-size: 13.5px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 700;
       border: 1px solid transparent;
       cursor: pointer;
       transition: all 0.18s;
       text-decoration: none;
     }
     .btn-primary {
-      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      background: linear-gradient(135deg, #004b97, #0066b3);
       color: #fff;
+      box-shadow: 0 2px 6px rgba(0, 91, 172, 0.22);
     }
-    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-primary:hover { filter: brightness(1.08); }
     .btn-emerald {
-      background: linear-gradient(135deg, #059669, #10b981);
+      background: linear-gradient(135deg, #047857, #059669);
       color: #fff;
+      box-shadow: 0 2px 6px rgba(5, 150, 105, 0.22);
     }
+    .btn-emerald:hover { filter: brightness(1.08); }
     .btn-outline {
-      background: #0f172a;
+      background: var(--card);
       color: var(--text);
       border-color: var(--border);
     }
-    .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-outline:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+    .topbar .btn-outline {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+    .topbar .btn-outline:hover { background: rgba(255, 255, 255, 0.24); color: #ffffff; }
     .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
 
     /* 價差預警橫幅 */
     .alert-box {
       border-radius: 12px;
       padding: 14px 20px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       border: 1px solid;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
-    .alert-GREEN { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.4); color: #a7f3d0; }
-    .alert-YELLOW { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.45); color: #fde68a; }
-    .alert-RED { background: rgba(244, 63, 94, 0.16); border-color: rgba(244, 63, 94, 0.5); color: #fecdd3; }
+    .alert-GREEN { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+    .alert-YELLOW { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    .alert-RED { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+    [data-theme="dark"] .alert-GREEN { background: rgba(16, 185, 129, 0.16); border-color: rgba(52, 211, 153, 0.45); color: #a7f3d0; }
+    [data-theme="dark"] .alert-YELLOW { background: rgba(245, 158, 11, 0.18); border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
+    [data-theme="dark"] .alert-RED { background: rgba(244, 63, 94, 0.2); border-color: rgba(251, 113, 133, 0.5); color: #fecdd3; }
     .spread-metrics {
       display: flex;
       gap: 14px;
       font-size: 13px;
       font-weight: 700;
-      background: rgba(15, 23, 42, 0.65);
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
       padding: 6px 14px;
       border-radius: 8px;
     }
@@ -188,7 +258,7 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
       gap: 16px;
-      margin-bottom: 22px;
+      margin-bottom: 20px;
     }
     .quote-card {
       background: var(--card);
@@ -197,6 +267,7 @@
       padding: 18px;
       position: relative;
       overflow: hidden;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
     }
     .quote-card::before {
       content: "";
@@ -212,25 +283,25 @@
       align-items: flex-start;
       margin-bottom: 12px;
     }
-    .card-title { font-size: 15px; font-weight: 700; color: #f1f5f9; }
+    .card-title { font-size: 15px; font-weight: 700; color: var(--text); }
     .card-cat {
       font-size: 11px;
       padding: 2px 8px;
       border-radius: 99px;
       font-weight: 700;
-      background: rgba(56, 189, 248, 0.15);
+      background: var(--primary-soft);
       color: var(--primary);
     }
     .quote-card.upstream .card-cat {
-      background: rgba(245, 158, 11, 0.15);
-      color: var(--amber);
+      background: var(--accent-soft);
+      color: var(--accent);
     }
     .dual-price-box {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
-      background: rgba(15, 23, 42, 0.65);
-      border: 1px solid rgba(51, 65, 85, 0.8);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-light);
       border-radius: 10px;
       padding: 12px;
       margin-bottom: 12px;
@@ -238,8 +309,8 @@
     .price-col { display: flex; flex-direction: column; }
     .price-col.right { border-left: 1px solid var(--border); padding-left: 12px; }
     .price-label { font-size: 11.5px; color: var(--muted); margin-bottom: 2px; }
-    .price-val-twd { font-size: 22px; font-weight: 800; color: #38bdf8; }
-    .price-val-usd { font-size: 22px; font-weight: 800; color: #34d399; }
+    .price-val-twd { font-size: 21px; font-weight: 800; color: var(--price-twd); }
+    .price-val-usd { font-size: 21px; font-weight: 800; color: var(--price-usd); }
     .price-unit { font-size: 11px; font-weight: 600; color: var(--muted); }
     .card-foot {
       display: flex;
@@ -248,16 +319,16 @@
       font-size: 12px;
       color: var(--muted);
     }
-    .delta-up { color: #fb7185; font-weight: 700; }
-    .delta-down { color: #34d399; font-weight: 700; }
-    .delta-flat { color: #94a3b8; }
+    .delta-up { color: var(--rose); font-weight: 700; }
+    .delta-down { color: var(--emerald); font-weight: 700; }
+    .delta-flat { color: var(--muted); }
 
     /* 雙欄主工作區 */
     .main-grid {
       display: grid;
       grid-template-columns: 1.35fr 1fr;
       gap: 18px;
-      margin-bottom: 22px;
+      margin-bottom: 20px;
     }
     @media (max-width: 1024px) {
       .main-grid { grid-template-columns: 1fr; }
@@ -267,6 +338,7 @@
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 20px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
     }
     .panel-header {
       display: flex;
@@ -276,15 +348,17 @@
       gap: 10px;
       margin-bottom: 16px;
       padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--border-light);
     }
     .panel-title {
-      font-size: 16.5px;
-      font-weight: 700;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--primary);
       display: flex;
       align-items: center;
       gap: 8px;
     }
+    [data-theme="dark"] .panel-title { color: #7dd3fc; }
 
     /* 表單與即時換算器 */
     .form-grid {
@@ -298,26 +372,27 @@
       font-size: 12px;
       color: var(--muted);
       margin-bottom: 4px;
-      font-weight: 600;
+      font-weight: 700;
     }
     .field input, .field select {
       width: 100%;
-      background: #0f172a;
+      background: var(--surface-subtle);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 9px 12px;
+      padding: 8px 11px;
       border-radius: 8px;
       font-size: 13.5px;
     }
     .field input:focus, .field select:focus {
       outline: none;
       border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(3, 110, 184, 0.18);
     }
 
     /* 櫃號即時識別預覽卡 */
     .auto-detect-banner {
-      background: rgba(2, 132, 199, 0.14);
-      border: 1px dashed #38bdf8;
+      background: var(--primary-soft);
+      border: 1.5px dashed var(--primary);
       border-radius: 10px;
       padding: 12px 16px;
       margin-bottom: 14px;
@@ -327,43 +402,74 @@
       justify-content: space-between;
       gap: 10px;
       font-size: 13px;
+      color: var(--text);
     }
     .badge {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 3px 10px;
+      padding: 3px 9px;
       border-radius: 99px;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 700;
     }
-    .badge-tank { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); }
-    .badge-box { background: rgba(56, 189, 248, 0.18); color: #bae6fd; border: 1px solid rgba(56, 189, 248, 0.4); }
-    .badge-eta-ok { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
-    .badge-eta-warn { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
-    .badge-eta-delay { background: rgba(244, 63, 94, 0.2); color: #fda4af; }
+    .badge-tank { background: #f3e8ff; color: #6d28d9; border: 1px solid #d8b4fe; }
+    .badge-box { background: #dbeafe; color: #1d4ed8; border: 1px solid #93c5fd; }
+    .badge-eta-ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .badge-eta-warn { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+    .badge-eta-delay { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    [data-theme="dark"] .badge-tank { background: rgba(168,85,247,0.22); color: #e9d5ff; border-color: rgba(192,132,252,0.45); }
+    [data-theme="dark"] .badge-box { background: rgba(56,189,248,0.2); color: #bae6fd; border-color: rgba(56,189,248,0.45); }
+    [data-theme="dark"] .badge-eta-ok { background: rgba(16,185,129,0.2); color: #6ee7b7; border-color: rgba(52,211,153,0.45); }
+    [data-theme="dark"] .badge-eta-warn { background: rgba(245,158,11,0.22); color: #fde68a; border-color: rgba(251,191,36,0.45); }
+    [data-theme="dark"] .badge-eta-delay { background: rgba(244,63,94,0.22); color: #fecdd3; border-color: rgba(251,113,133,0.45); }
+    .chem-badge { display:inline-block; padding:2px 7px; border-radius:6px; font-size:11px; font-weight:800; margin-right:4px; }
+    .chem-ipa { background:#dbeafe; color:#1e40af; border:1px solid #93c5fd; }
+    .chem-cpn { background:#f3e8ff; color:#6b21a8; border:1px solid #d8b4fe; }
+    .chem-other { background:#fef3c7; color:#92400e; border:1px solid #fcd34d; }
+    [data-theme="dark"] .chem-ipa { background:rgba(59,130,246,0.25); color:#bfdbfe; border-color:rgba(96,165,250,0.5); }
+    [data-theme="dark"] .chem-cpn { background:rgba(168,85,247,0.25); color:#e9d5ff; border-color:rgba(192,132,252,0.5); }
+    [data-theme="dark"] .chem-other { background:rgba(245,158,11,0.25); color:#fde68a; border-color:rgba(251,191,36,0.5); }
+    .tank-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid var(--border);
+      margin: 2px 3px 0 0;
+    }
+    .load-card-ok { background:#f0fdf4; border:1.5px solid #86efac; }
+    .load-card-warn { background:#fffbeb; border:1.5px solid #fcd34d; }
+    .load-card-delay { background:#fef2f2; border:1.5px solid #fca5a5; }
+    [data-theme="dark"] .load-card-ok { background:rgba(16,185,129,0.14); border-color:rgba(52,211,153,0.45); }
+    [data-theme="dark"] .load-card-warn { background:rgba(245,158,11,0.14); border-color:rgba(251,191,36,0.45); }
+    [data-theme="dark"] .load-card-delay { background:rgba(244,63,94,0.16); border-color:rgba(251,113,133,0.5); }
 
     /* 船期追蹤表格 */
     .table-wrap { overflow-x: auto; }
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 13.5px;
+      font-size: 13px;
     }
     th, td {
-      padding: 12px 10px;
+      padding: 11px 10px;
       text-align: left;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--border-light);
       vertical-align: middle;
     }
     th {
-      color: var(--muted);
+      color: var(--text);
       font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      background: rgba(15, 23, 42, 0.5);
+      font-weight: 800;
+      background: var(--surface-subtle);
+      border-top: 1px solid var(--border-light);
+      border-bottom: 2px solid var(--border);
     }
-    tr:hover td { background: rgba(38, 52, 73, 0.45); }
+    tr:hover td { background: var(--card-hover); }
     .track-links {
       display: flex;
       flex-wrap: wrap;
@@ -372,8 +478,8 @@
     .chart-box {
       width: 100%;
       height: 270px;
-      background: rgba(15, 23, 42, 0.6);
-      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-light);
       border-radius: 10px;
       padding: 12px;
       position: relative;
@@ -382,15 +488,30 @@
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 10px;
-      background: #0f172a;
-      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-light);
       border-radius: 10px;
       padding: 14px;
       margin-top: 10px;
     }
+    .version-footer {
+      position: fixed;
+      bottom: 10px;
+      right: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 5px 12px;
+      border-radius: 99px;
+      font-size: 11.5px;
+      font-weight: 700;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.15);
+      z-index: 9000;
+    }
   </style>
 </head>
 <body>
+  <div class="shiny-topbar"></div>
 
   <!-- 強制必備 1：PWA 新版本自動派送與一鍵更新橫幅 -->
   <div id="updateBanner" onclick="applyNewVersion()">
@@ -399,10 +520,10 @@
 
   <!-- 強制必備 2：HTML 頂部內建智慧安裝橫幅 -->
   <div id="pwa-install-banner">
-    <span>📲 將「<strong>IPA 報價與出貨單船期自動追蹤系統</strong>」安裝至桌面或手機，支援離線查看與即時預警！</span>
+    <span>📲 將「<strong>勝一 / 鴻勝 化工報價與船期追蹤系統</strong>」安裝至桌面或手機，支援離線查看與即時預警！</span>
     <div style="display:flex; gap:8px;">
       <button id="pwa-install-btn">立即安裝</button>
-      <button onclick="document.getElementById('pwa-install-banner').style.display='none'" style="background:transparent; color:#fff; border:1px solid rgba(255,255,255,0.4);">稍後</button>
+      <button onclick="dismissInstallBanner()" style="background:transparent; color:#fff; border:1px solid rgba(255,255,255,0.45);">稍後</button>
     </div>
   </div>
 
@@ -410,17 +531,18 @@
     <!-- 頂部列 -->
     <header class="topbar">
       <div class="brand">
-        <div class="brand-icon">🧪</div>
+        <div class="brand-icon">🏭</div>
         <div>
-          <h1>IPA (異丙醇) 報價與出貨單船期自動追蹤系統</h1>
-          <p>雙單位即時換算 (台幣/公斤 TWD/KG ⇄ 美金/公噸 USD/MT) ・ 櫃號前4碼自動反查船公司與 AIS 船位</p>
+          <h1>勝一 / 鴻勝 化工報價與船期追蹤系統 (IPA・CPN・原料)</h1>
+          <p>雙單位即時換算 (TWD/KG ⇄ USD/MT) ・ 多化工品 (IPA/CPN/NMP) 櫃號與船名自動 AIS 定位 ・ 連動 IPA 排程入廠台數</p>
         </div>
       </div>
       <div class="top-actions">
-        <a href="https://ipa-pwa-app.pages.dev" class="btn" style="background:linear-gradient(135deg, #4f46e5, #6366f1); color:#fff; box-shadow:0 4px 12px rgba(99,102,241,0.35);">🛢️ 切換至：IPA 生產排程與進耗存系統 ➔</a>
+        <a href="https://ipa-pwa-app.pages.dev" class="btn" style="background:rgba(255,255,255,0.18); color:#fff; border:1px solid rgba(255,255,255,0.4);">🛢️ 切換至：IPA 生產排程與進耗存系統 ➔</a>
         <span id="syncBadge">🟢 雲端已同步</span>
         <div class="fx-pill" id="fxDisplay">💱 匯率載入中...</div>
-        <button class="btn btn-primary" onclick="triggerLiveSync()">🔄 立即同步今日匯率與行情</button>
+        <button id="themeToggleBtn" class="btn btn-outline" onclick="toggleTheme()" title="切換勝一淺色 / 暗系深色模式"><span id="theme-toggle-icon">☀️</span> <span id="theme-toggle-label">淺色</span></button>
+        <button class="btn btn-emerald" onclick="triggerLiveSync()">🔄 立即同步今日匯率與行情</button>
         <button class="btn btn-outline" onclick="exportToCSV()">📥 匯出 Excel (CSV)</button>
       </div>
     </header>
@@ -448,7 +570,7 @@
         <div class="panel-header">
           <div class="panel-title" id="chartTitleText">📈 IPA 異丙醇 vs 上游原料 (丙酮 / 丙烯) 近 14 日趨勢分析</div>
           <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
-            <div style="display:flex; align-items:center; gap:4px; background:#0f172a; padding:3px 6px; border-radius:8px; border:1px solid var(--border);">
+            <div style="display:flex; align-items:center; gap:4px; background:var(--surface-subtle); padding:3px 6px; border-radius:8px; border:1px solid var(--border);">
               <span style="font-size:11.5px; color:var(--muted); padding:0 4px;">區間:</span>
               <button id="btnDays7" class="btn btn-sm btn-outline" style="padding:3px 8px;" onclick="switchChartDays(7)">7日</button>
               <button id="btnDays14" class="btn btn-sm btn-primary" style="padding:3px 8px;" onclick="switchChartDays(14)">14日</button>
@@ -464,10 +586,10 @@
         </div>
         <div class="chart-box" id="chartContainer"></div>
         <div style="display:flex; flex-wrap:wrap; gap:16px; margin-top:10px; font-size:12.5px; color:var(--muted);">
-          <span><strong style="color:#38bdf8;">● 實線(藍)</strong>：異丙醇 IPA (東北亞 CFR)</span>
-          <span><strong style="color:#34d399;">● 實線(綠)</strong>：異丙醇 IPA (華東現貨)</span>
-          <span><strong style="color:#f59e0b;">● 虛線(橘)</strong>：上游丙酮 (Acetone)</span>
-          <span><strong style="color:#a855f7;">● 虛線(紫)</strong>：上游丙烯 (Propylene)</span>
+          <span><strong style="color:var(--price-twd);">● 實線(勝一藍)</strong>：異丙醇 IPA (東北亞 CFR)</span>
+          <span><strong style="color:var(--price-usd);">● 實線(翠綠)</strong>：異丙醇 IPA (華東現貨)</span>
+          <span><strong style="color:var(--amber);">● 虛線(琥珀)</strong>：上游丙酮 (Acetone)</span>
+          <span><strong style="color:var(--violet);">● 虛線(紫)</strong>：上游丙烯 (Propylene)</span>
         </div>
       </div>
 
@@ -510,12 +632,12 @@
         <div class="calc-result-grid">
           <div>
             <div style="font-size:11.5px; color:var(--muted);">折合台幣每公斤 (TWD/KG)</div>
-            <div id="calcTwdKg" style="font-size:21px; font-weight:800; color:#38bdf8;">NT$ 33.89 /KG</div>
+            <div id="calcTwdKg" style="font-size:21px; font-weight:800; color:var(--price-twd);">NT$ 33.89 /KG</div>
             <div id="calcDrumCost" style="font-size:11.5px; color:var(--muted); margin-top:2px;">160KG 桶裝成本: NT$ 5,422 /桶</div>
           </div>
           <div style="border-left:1px solid var(--border); padding-left:12px;">
             <div style="font-size:11.5px; color:var(--muted);">折合美金每公噸 (USD/MT)</div>
-            <div id="calcUsdMt" style="font-size:21px; font-weight:800; color:#34d399;">$ 1,028.00 /MT</div>
+            <div id="calcUsdMt" style="font-size:21px; font-weight:800; color:var(--price-usd);">$ 1,028.00 /MT</div>
             <div id="calcTankCost" style="font-size:11.5px; color:var(--muted); margin-top:2px;">20MT ISO Tank 貨值: $ 20,560</div>
           </div>
         </div>
@@ -542,27 +664,27 @@
       </div>
 
       <!-- 新增出貨單追蹤表單 + 採購 Email 表格一鍵貼上解析器 -->
-      <div style="background:rgba(15,23,42,0.55); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:18px;">
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+      <div style="background:var(--surface-subtle); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:18px;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid var(--border-light);">
           <div>
-            <strong style="color:#38bdf8; font-size:14.5px;">📋 鴻勝採購 Email「進口 IPA / NMP 預計入廠日期表」一鍵解析匯入</strong>
-            <span style="font-size:12px; color:var(--muted); margin-left:8px;">直接從 Outlook / Excel 複製表格，或 <strong>直接 Ctrl+V 貼上船期截圖 / 上傳圖片 (AI 視覺辨識)</strong>，自動拆解【貿易條件、批次案號、噸數/槽車數(17.5MT/槽)、開航日(ETD)、到港日(ETA)、預計入廠日】並標記紅字改期！</span>
+            <strong style="color:var(--primary); font-size:14.5px;">📋 採購 Email「進口 IPA / CPN / NMP 預計入廠日期表」一鍵解析匯入</strong>
+            <span style="font-size:12px; color:var(--muted); margin-left:8px;">支援從 Outlook / Excel 複製表格，或 <strong>直接 Ctrl+V 貼上船期截圖 / 上傳圖片 (AI 視覺辨識)</strong>，支援多化工品（IPA / CPN / NMP）附加匯入與 AIS 定位！</span>
           </div>
           <button class="btn btn-sm btn-emerald" onclick="togglePasteBox()">📥 貼上採購表格 / 截圖更新</button>
         </div>
 
-        <div id="emailPasteBox" style="display:none; margin-bottom:16px; background:#0b1120; padding:14px; border-radius:10px; border:1px solid #38bdf8;">
+        <div id="emailPasteBox" style="display:none; margin-bottom:16px; background:var(--card); padding:14px; border-radius:10px; border:1.5px solid var(--primary); box-shadow:0 4px 12px rgba(3,110,184,0.1);">
           <!-- AI 圖片辨識 / Ctrl+V 截圖匯入區 -->
-          <div id="imgDropZone" style="border:1.5px dashed #38bdf8; border-radius:8px; padding:10px 12px; margin-bottom:10px; background:rgba(56,189,248,0.06); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; cursor:pointer;"
+          <div id="imgDropZone" style="border:1.5px dashed var(--primary); border-radius:8px; padding:10px 12px; margin-bottom:10px; background:var(--primary-soft); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; cursor:pointer;"
                onclick="if(event.target.tagName!=='BUTTON' && event.target.tagName!=='INPUT') document.getElementById('emailImgFileInput').click();"
-               ondragover="event.preventDefault(); this.style.background='rgba(56,189,248,0.18)';"
-               ondragleave="this.style.background='rgba(56,189,248,0.06)';"
+               ondragover="event.preventDefault(); this.style.opacity='0.85';"
+               ondragleave="this.style.opacity='1';"
                ondrop="handleScheduleImageDrop(event)">
             <div style="display:flex; align-items:center; gap:10px;">
               <span style="font-size:20px;">🖼️</span>
               <div>
-                <div style="font-size:12.5px; color:#e0f2fe; font-weight:700;">人員只丟圖片？直接 <kbd style="background:#1e293b; padding:1px 5px; border-radius:4px; border:1px solid #475569;">Ctrl+V</kbd> 貼上截圖，或拖曳 / 點擊上傳圖片</div>
-                <div style="font-size:11px; color:#94a3b8;">透過 Gemini Flash Vision 自動辨識表格（支援 8 欄 / 10 欄船期表與 4 欄入廠通知），辨識後自動填入下方文字框供核對</div>
+                <div style="font-size:12.5px; color:var(--text); font-weight:700;">人員只丟圖片？直接 <kbd style="background:var(--card); padding:1px 5px; border-radius:4px; border:1px solid var(--border); color:var(--primary);">Ctrl+V</kbd> 貼上截圖，或拖曳 / 點擊上傳圖片</div>
+                <div style="font-size:11px; color:var(--muted);">透過 Gemini Flash Vision 自動辨識表格（支援 8 欄 / 10 欄船期表與 4 欄入廠通知），辨識後自動填入下方文字框供核對</div>
               </div>
             </div>
             <div style="display:flex; gap:6px; align-items:center;">
@@ -572,50 +694,76 @@
             </div>
           </div>
 
-          <div id="geminiKeyBox" style="display:none; margin-bottom:10px; padding:10px; background:#1e293b; border:1px solid #475569; border-radius:8px;">
+          <div id="geminiKeyBox" style="display:none; margin-bottom:10px; padding:10px; background:var(--accent-soft); border:1px solid var(--accent); border-radius:8px;">
             <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
-              <span style="font-size:12px; color:#fde68a; font-weight:700;">🔑 Gemini API Key：</span>
-              <input type="password" id="geminiApiKeyInput" placeholder="貼上 AIzaSy...（僅存於本機瀏覽器，絕不上傳 Git）" style="flex:1; min-width:220px; background:#0f172a; color:#f8fafc; border:1px solid #334155; border-radius:6px; padding:5px 8px; font-size:12px;" />
+              <span style="font-size:12px; color:var(--amber); font-weight:700;">🔑 Gemini API Key：</span>
+              <input type="password" id="geminiApiKeyInput" placeholder="貼上 AIzaSy...（僅存於本機瀏覽器，絕不上傳 Git）" style="flex:1; min-width:220px; background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:5px 8px; font-size:12px;" />
               <button type="button" class="btn btn-sm btn-emerald" onclick="saveGeminiApiKey()">💾 儲存金鑰</button>
               <button type="button" class="btn btn-sm btn-outline" onclick="clearGeminiApiKey()">🗑️ 清除</button>
             </div>
           </div>
 
-          <div id="imgOcrStatusBox" style="display:none; margin-bottom:10px; padding:8px 10px; border-radius:8px; background:#0f172a; border:1px solid #334155; font-size:12px; color:#e2e8f0; align-items:center; gap:10px;">
-            <img id="imgOcrPreview" src="" alt="預覽" style="display:none; max-height:54px; max-width:120px; border-radius:4px; border:1px solid #475569; object-fit:cover;" />
+          <div id="imgOcrStatusBox" style="display:none; margin-bottom:10px; padding:8px 10px; border-radius:8px; background:var(--surface-subtle); border:1px solid var(--border); font-size:12px; color:var(--text); align-items:center; gap:10px;">
+            <img id="imgOcrPreview" src="" alt="預覽" style="display:none; max-height:54px; max-width:120px; border-radius:4px; border:1px solid var(--border); object-fit:cover;" />
             <div id="imgOcrStatusText" style="flex:1; word-break:break-word;"></div>
           </div>
 
-          <label style="font-size:12.5px; color:#bae6fd; font-weight:700; display:block; margin-bottom:6px;">
-            請將採購信件中的表格文字直接貼在下方，或直接於此按 <code>Ctrl+V</code> 貼上截圖（支援 4 欄入廠通知、8 欄及 10 欄船期總表）：
-          </label>
-          <textarea id="rawEmailTableText" rows="6" style="width:100%; background:#1e293b; color:#f8fafc; border:1px solid #334155; border-radius:8px; padding:10px; font-family:monospace; font-size:13px;" placeholder="CIF-3 2610-I03 175MT&#9;11/17&#9;11/20&#9;11/24-25&#10;或直接貼上 8 欄 / 10 欄船期表，或直接 Ctrl+V 貼上表格截圖！"></textarea>
+          <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:8px;">
+            <label style="font-size:12.5px; color:var(--primary); font-weight:700; flex:1; min-width:240px;">
+              請將採購信件中的表格文字貼在下方，或直接按 <code>Ctrl+V</code> 貼上截圖：
+            </label>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <select id="emailChemTag" style="background:var(--surface-subtle); border:1px solid var(--border); border-radius:6px; padding:5px 8px; font-size:12px; font-weight:700; color:var(--text);">
+                <option value="AUTO">🔍 自動偵測品項 (IPA/CPN/NMP)</option>
+                <option value="IPA 異丙醇">🔵 指定為：IPA 異丙醇</option>
+                <option value="CPN 環戊酮">🟣 指定為：CPN 環戊酮</option>
+                <option value="NMP 甲基吡咯烷酮">🟡 指定為：NMP 甲基吡咯烷酮</option>
+                <option value="其他化工原料">⚪ 指定為：其他化工原料</option>
+              </select>
+              <select id="emailImportMode" style="background:var(--surface-subtle); border:1px solid var(--border); border-radius:6px; padding:5px 8px; font-size:12px; font-weight:700; color:var(--text);">
+                <option value="append">➕ 附加匯入 (保留現有 IPA/CPN 批次)</option>
+                <option value="replace">🔄 整表覆蓋 (僅保留本次匯入)</option>
+              </select>
+            </div>
+          </div>
+          <textarea id="rawEmailTableText" rows="6" style="width:100%; background:var(--surface-subtle); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:10px; font-family:monospace; font-size:13px;" placeholder="CIF-3 2610-I03 175MT&#9;11/17&#9;11/20&#9;11/24-25&#10;或直接貼上 8 欄 / 10 欄船期表（支援 IPA / CPN / NMP），或直接 Ctrl+V 貼上表格截圖！"></textarea>
           <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
             <button class="btn btn-sm btn-outline" onclick="loadSampleProcurementText()">載入採購最新 15 批範例</button>
             <button class="btn btn-sm btn-primary" onclick="parseAndImportEmailTable()">⚡ 立即解析並比對改期異動</button>
           </div>
         </div>
 
-        <!-- 鴻勝 11-12 月進口 IPA 入廠噸數與槽車數統計摘要條 -->
+        <!-- 進口入廠噸數與槽車數統計摘要條 -->
         <div id="batchSummaryBar" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; margin-bottom:14px;"></div>
 
-        <!-- 新增：📅 每日預計入廠槽車負荷日曆 & 三段式船期甘特圖 -->
-        <div style="background:#0b1120; border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:16px;">
-          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+        <!-- 📅 每日預計入廠槽車負荷日曆 & 三段式船期甘特圖 -->
+        <div style="background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:16px;">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
             <div>
-              <strong style="font-size:15px; color:#f8fafc;">📅 每日預計入廠槽車負荷日曆 & 航程甘特圖 (1槽 = 17.5 MT)</strong>
+              <strong style="font-size:15px; color:var(--text);">📅 每日預計入廠槽車負荷日曆 & 航程甘特圖 (1槽 = 17.5 MT)</strong>
               <p style="font-size:12px; color:var(--muted); margin-top:2px;">
-                自動將跨日入廠批次（如 <code>11/24-25</code> 10槽）平均拆算至每日進廠槽車數，當單日進廠 <strong>≥ 10 槽 (175 MT)</strong> 自動亮紅燈提醒儲槽與品管 (QC)！
+                自動連動 <a href="https://ipa-pwa-app.pages.dev/" target="_blank" style="color:var(--primary); font-weight:700;">IPA 排程系統</a> 每日槽位入料台數，並可對照船期進廠批次；單日進廠 <strong>≥ 10 台 (175 MT)</strong> 自動亮紅燈提醒！
               </p>
             </div>
-            <div style="display:flex; gap:6px;">
-              <button id="btnViewCal" class="btn btn-sm btn-primary" onclick="switchScheduleView('calendar')">📅 每日入廠槽車日曆</button>
-              <button id="btnViewGantt" class="btn btn-sm btn-outline" onclick="switchScheduleView('gantt')">📊 開航➔到港➔入廠甘特圖</button>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              <button id="btnSourceIpa" class="btn btn-sm btn-primary" onclick="switchScheduleSource('ipa_pwa')">🔗 連動 IPA 排程台數</button>
+              <button id="btnSourceShip" class="btn btn-sm btn-outline" onclick="switchScheduleSource('shipments')">📦 僅看船期批次估算</button>
+              <button id="btnSyncIpaSchedule" class="btn btn-sm btn-emerald" onclick="fetchIpaSchedule(true)">🔄 同步 IPA 排程</button>
+              <button id="btnViewCal" class="btn btn-sm btn-primary" onclick="switchScheduleView('calendar')">📅 日曆</button>
+              <button id="btnViewGantt" class="btn btn-sm btn-outline" onclick="switchScheduleView('gantt')">📊 甘特圖</button>
             </div>
           </div>
 
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; padding:8px 12px; background:var(--surface-subtle); border:1px solid var(--border-light); border-radius:8px;">
+            <div id="scheduleMonthFilterBar" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              <span style="font-size:12px; color:var(--muted); font-weight:700;">📆 月份篩選：</span>
+              <button class="btn btn-sm btn-primary" onclick="switchScheduleMonth('upcoming')">📅 本月起 (未來排程)</button>
+            </div>
+            <span id="ipaScheduleStatusBadge" style="font-size:12px; color:var(--emerald); font-weight:700;">⏳ 正在讀取 IPA 排程台數...</span>
+          </div>
+
           <!-- 視圖 1：每日入廠槽車日曆卡 -->
-          <div id="scheduleCalendarView" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(195px, 1fr)); gap:10px;"></div>
+          <div id="scheduleCalendarView" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:10px;"></div>
 
           <!-- 視圖 2：三段式甘特圖 (ETD -> ETA -> 入廠) -->
           <div id="scheduleGanttView" style="display:none; overflow-x:auto;"></div>
@@ -631,11 +779,25 @@
             <input type="text" id="sVesselName" placeholder="例如: YM MOBILITY 或 WAN HAI 285" oninput="previewContainerDetect()" />
           </div>
           <div class="field">
-            <label>③ 航次 / 採購單號 (PO)</label>
-            <input type="text" id="sOrderNo" placeholder="例如: PO-202611-092" />
+            <label>③ 化學品項 (支援 IPA / CPN)</label>
+            <select id="sChemItem">
+              <option value="IPA 異丙醇">🔵 IPA 異丙醇</option>
+              <option value="CPN 環戊酮">🟣 CPN 環戊酮</option>
+              <option value="NMP 甲基吡咯烷酮">🟡 NMP 甲基吡咯烷酮</option>
+              <option value="PMA / PGMEA">🟠 PMA / PGMEA</option>
+              <option value="其他化工原料">⚪ 其他化工原料</option>
+            </select>
           </div>
           <div class="field">
-            <label>④ 採購單價 & 單位 (自動雙向換算)</label>
+            <label>④ 採購噸數 (MT) <span id="sQtyTanksHint" style="color:#005bac;">≈ 10 槽車</span></label>
+            <input type="number" id="sQtyMt" value="175" step="0.5" min="1" oninput="updateQtyTanksHint()" />
+          </div>
+          <div class="field">
+            <label>⑤ 航次 / 採購單號 (PO)</label>
+            <input type="text" id="sOrderNo" placeholder="例如: PO-202612-001" />
+          </div>
+          <div class="field">
+            <label>⑥ 採購單價 & 單位 (自動雙向換算)</label>
             <div style="display:flex; gap:6px;">
               <input type="number" id="sBuyPrice" value="1020" step="0.5" style="flex:1.2;" />
               <select id="sBuyUnit" style="flex:1;">
@@ -646,25 +808,25 @@
             </div>
           </div>
           <div class="field">
-            <label>⑤ 起運港 (POL)</label>
+            <label>⑦ 起運港 (POL)</label>
             <input type="text" id="sPol" value="日本德山港 (JPTKY)" />
           </div>
           <div class="field">
-            <label>⑥ 目的港與碼頭 (POD)</label>
+            <label>⑧ 目的港與碼頭 (POD)</label>
             <select id="sPod">
-              <option value="高雄港 (TWKHH - 61號石化碼頭)">高雄港 (TWKHH - 石化碼頭)</option>
               <option value="台中港 (TWTXG - 西碼頭石化區)">台中港 (TWTXG - 西碼頭石化區)</option>
+              <option value="高雄港 (TWKHH - 61號石化碼頭)">高雄港 (TWKHH - 61號石化碼頭)</option>
               <option value="基隆港 (TWKEL)">基隆港 (TWKEL)</option>
               <option value="台北港 (TWTPE)">台北港 (TWTPE)</option>
               <option value="麥寮工業專用港 (TWMLI)">麥寮港 (TWMLI)</option>
             </select>
           </div>
           <div class="field">
-            <label>⑦ 預計到港日 (ETA)</label>
+            <label>⑨ 預計到港日 (ETA)</label>
             <input type="date" id="sEta" />
           </div>
           <div class="field">
-            <label>⑧ 航班狀態</label>
+            <label>⑩ 航班狀態</label>
             <select id="sStatus">
               <option value="航行中 (準點)">🟢 航行中 (準點)</option>
               <option value="即將到港 (ETA 明日)">🔵 即將到港</option>
@@ -678,28 +840,34 @@
         <div class="auto-detect-banner" id="detectPreviewBanner">
           <div>
             <span>🤖 <strong>櫃號智慧識別結果：</strong></span>
-            <span id="detectCarrierText" style="color:#38bdf8; font-weight:700;">請在上方輸入櫃號前 4 碼（例如 WHLU、EGLV、YMLU、EXFU、NRSU）...</span>
+            <span id="detectCarrierText" style="color:var(--primary); font-weight:700;">請在上方輸入櫃號前 4 碼（例如 WHLU、EGLV、YMLU、EXFU、NRSU）或直接輸入船名進行 AIS 定位...</span>
           </div>
           <button class="btn btn-primary" onclick="submitShipment()">➕ 加入出貨單船期追蹤看板</button>
         </div>
       </div>
 
-      <!-- 到期自動歸檔分頁切換與一鍵全查港務動態控制列 -->
-      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; padding:10px 14px; background:rgba(15,23,42,0.75); border:1px solid var(--border); border-radius:10px;">
+      <!-- 到期自動歸檔分頁切換 + 品項篩選 + 一鍵全查港務動態控制列 -->
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; padding:10px 14px; background:var(--surface-subtle); border:1px solid var(--border); border-radius:10px;">
         <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
-          <span style="font-size:12.5px; color:var(--muted); font-weight:700;">🕒 到期自動過濾：</span>
-          <button id="tabActiveBtn" class="btn btn-sm btn-primary" onclick="switchShipmentTab('active')">🟢 進行中 / 待入廠 (<span id="countActive">0</span>)</button>
-          <button id="tabArchivedBtn" class="btn btn-sm btn-outline" onclick="switchShipmentTab('archived')">📂 已過期 / 已入廠自動歸檔 (<span id="countArchived">0</span>)</button>
-          <button id="tabAllBtn" class="btn btn-sm btn-outline" onclick="switchShipmentTab('all')">📋 顯示全部 (<span id="countAll">0</span>)</button>
+          <span style="font-size:12.5px; color:var(--muted); font-weight:700;">🕒 狀態：</span>
+          <button id="tabActiveBtn" class="btn btn-sm btn-primary" onclick="switchShipmentTab('active')">🟢 進行中 (<span id="countActive">0</span>)</button>
+          <button id="tabArchivedBtn" class="btn btn-sm btn-outline" onclick="switchShipmentTab('archived')">📂 已歸檔 (<span id="countArchived">0</span>)</button>
+          <button id="tabAllBtn" class="btn btn-sm btn-outline" onclick="switchShipmentTab('all')">📋 全部 (<span id="countAll">0</span>)</button>
+          <span style="color:var(--border);">|</span>
+          <span style="font-size:12.5px; color:var(--muted); font-weight:700;">🧪 品項：</span>
+          <button id="chemFilterAll" class="btn btn-sm btn-primary" onclick="switchChemFilter('all')">全部品項</button>
+          <button id="chemFilterIPA" class="btn btn-sm btn-outline" onclick="switchChemFilter('IPA')">🔵 IPA</button>
+          <button id="chemFilterCPN" class="btn btn-sm btn-outline" onclick="switchChemFilter('CPN')">🟣 CPN</button>
+          <button id="chemFilterOther" class="btn btn-sm btn-outline" onclick="switchChemFilter('OTHER')">🟡 其他</button>
         </div>
         <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
-          <button id="btnBatchPortEta" class="btn btn-sm btn-emerald" style="box-shadow:0 4px 12px rgba(16,185,129,0.35);" onclick="queryAllLivePortStatus('')">⚡ 一鍵全查所有船隻最新港務靠泊 & AIS ETA (免帳密)</button>
-          <button class="btn btn-sm btn-outline" style="color:#fb7185; border-color:rgba(244,63,94,0.4);" onclick="purgeExpiredShipments()">🧹 一鍵徹底清除已到期批次</button>
+          <button id="btnBatchPortEta" class="btn btn-sm btn-emerald" onclick="queryAllLivePortStatus('')">⚡ 一鍵全查所有船隻最新港務靠泊 & AIS ETA (免帳密)</button>
+          <button class="btn btn-sm btn-outline" style="color:var(--rose); border-color:var(--rose);" onclick="purgeExpiredShipments()">🧹 一鍵清除已到期</button>
         </div>
       </div>
 
       <!-- 一鍵全查港務與 AIS 最新到港動態結果面板 -->
-      <div id="livePortResultBox" style="display:none; margin-bottom:14px; background:rgba(16,185,129,0.1); border:1px solid #10b981; border-radius:10px; padding:12px 16px;"></div>
+      <div id="livePortResultBox" style="display:none; margin-bottom:14px; background:var(--surface-subtle); border:1px solid var(--emerald); border-radius:10px; padding:12px 16px;"></div>
 
       <!-- 船期追蹤清單表格 -->
       <div class="table-wrap">
@@ -723,31 +891,33 @@
   </div>
 
   <!-- 內建即時 AIS 單船衛星海圖與一鍵綁定船名彈窗 -->
-  <div id="aisMapModal" style="display:none; position:fixed; inset:0; background:rgba(11,17,32,0.85); z-index:20000; align-items:center; justify-content:center; padding:18px; backdrop-filter:blur(6px);">
-    <div style="background:#1e293b; border:1px solid #38bdf8; border-radius:14px; width:100%; max-width:960px; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.6);">
-      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:14px 20px; background:#0f172a; border-bottom:1px solid #334155;">
+  <div id="aisMapModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.72); z-index:20000; align-items:center; justify-content:center; padding:18px; backdrop-filter:blur(4px);">
+    <div style="background:var(--card); border:1px solid var(--primary); border-radius:14px; width:100%; max-width:960px; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.35);">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:14px 20px; background:linear-gradient(135deg, #024982, #036eb8); color:#ffffff;">
         <div>
-          <strong id="aisModalTitle" style="font-size:16px; color:#38bdf8;">🛰️ 即時 AIS 單船海圖定位</strong>
-          <p id="aisModalSub" style="font-size:12px; color:#94a3b8; margin-top:2px;">已透過國際 IMO 船籍碼直接鎖定該船即時座標（免手動輸入船名）</p>
+          <strong id="aisModalTitle" style="font-size:16px; color:#ffffff;">🛰️ 即時 AIS 單船海圖定位</strong>
+          <p id="aisModalSub" style="font-size:12px; color:#dbeafe; margin-top:2px;">已透過國際 IMO 船籍碼直接鎖定該船即時座標（免手動輸入船名）</p>
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
-          <a id="aisDirectExternalBtn" href="#" target="_blank" class="btn btn-sm btn-primary">🚀 新分頁開全螢幕單船海圖 (免打字直達)</a>
-          <button class="btn btn-sm btn-outline" onclick="closeAisModal()">✕ 關閉視窗</button>
+          <a id="aisDirectExternalBtn" href="#" target="_blank" class="btn btn-sm btn-emerald">🚀 新分頁開全螢幕單船海圖 (免打字直達)</a>
+          <button class="btn btn-sm btn-outline" style="background:rgba(255,255,255,0.15); color:#fff; border-color:rgba(255,255,255,0.4);" onclick="closeAisModal()">✕ 關閉視窗</button>
         </div>
       </div>
 
       <!-- 快速切換或綁定該批次船名工具列 -->
-      <div style="padding:10px 20px; background:rgba(15,23,42,0.55); border-bottom:1px solid #334155; display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:12.5px;">
-        <span style="color:#bae6fd; font-weight:700;">✏️ 鴻勝台中港主力船名一鍵切換：</span>
+      <div style="padding:10px 20px; background:var(--surface-subtle); border-bottom:1px solid var(--border); display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:12.5px;">
+        <span style="color:var(--primary); font-weight:700;">✏️ 台中港主力船名一鍵切換：</span>
         <button class="btn btn-sm btn-outline" onclick="quickAssignVessel('KMTC SINGAPORE', '9217412')">KMTC SINGAPORE (IMO:9217412)</button>
         <button class="btn btn-sm btn-outline" onclick="quickAssignVessel('WAN HAI 315', '9302695')">WAN HAI 315 (IMO:9302695)</button>
         <button class="btn btn-sm btn-outline" onclick="quickAssignVessel('TS PUSAN', '9854844')">TS PUSAN (IMO:9854844)</button>
         <button class="btn btn-sm btn-outline" onclick="quickAssignVessel('WAN HAI 308', '9536985')">WAN HAI 308 (IMO:9536985)</button>
       </div>
 
-      <div id="aisIframeContainer" style="width:100%; height:500px; background:#0b1120; position:relative;"></div>
+      <div id="aisIframeContainer" style="width:100%; height:500px; background:var(--bg); position:relative;"></div>
     </div>
   </div>
+
+  <div class="version-footer">v2.1.3 ｜ Cloudflare D1 雲端正式版 ｜ 製作人 shihwei0809</div>
 
   <!-- 引入標準離線優先佇列模組 -->
   <script src="pwa_offline_sync_template.js"></script>
@@ -763,6 +933,148 @@
     };
     let currentChartUnit = 'twd_kg'; // 預設看台幣/公斤 (TWD/KG)
     let currentChartDays = 14;       // 預設看近 14 日 (可切換 7 / 14 / 30 / 60 / 90 日)
+    let ipaScheduleState = { status: 'loading', months: [], days: {}, updated_at_tw: '' };
+    let currentScheduleSource = 'ipa_pwa'; // 'ipa_pwa' | 'shipments'
+    let currentScheduleMonth = 'upcoming';
+    let currentChemFilter = 'all'; // 'all' | 'IPA' | 'CPN' | 'OTHER'
+
+    function getTaiwanCurrentYm() {
+      return new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Asia/Taipei',
+        year: 'numeric',
+        month: '2-digit'
+      }).format(new Date()).slice(0, 7);
+    }
+
+    function getNextMonths(baseYm, count) {
+      const [y, m] = baseYm.split('-').map(Number);
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        const dt = new Date(y, m - 1 + i, 1);
+        list.push(`${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`);
+      }
+      return list;
+    }
+
+    function updateThemeBtn() {
+      const theme = document.documentElement.getAttribute('data-theme') || 'light';
+      const icon = document.getElementById('theme-toggle-icon');
+      const label = document.getElementById('theme-toggle-label');
+      if (icon) icon.textContent = theme === 'dark' ? '🌙' : '☀️';
+      if (label) label.textContent = theme === 'dark' ? '深色' : '淺色';
+    }
+
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute('data-theme') || 'light';
+      const next = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('ipa_vessel_theme', next);
+      updateThemeBtn();
+      renderChart(dashboardState.cards || [], currentChartUnit);
+    }
+    updateThemeBtn();
+
+    function updateQtyTanksHint() {
+      const mt = parseFloat(document.getElementById('sQtyMt').value) || 0;
+      const el = document.getElementById('sQtyTanksHint');
+      if (el) el.textContent = `≈ ${(mt / 17.5).toFixed(1)} 槽車`;
+    }
+
+    function getChemCategory(chemItem, orderNo) {
+      const text = `${chemItem || ''} ${orderNo || ''}`.toUpperCase();
+      if (text.includes('CPN') || text.includes('環戊酮')) return 'CPN';
+      if (text.includes('IPA') || text.includes('異丙醇') || /\d{4}-I\d+/.test(text)) return 'IPA';
+      return 'OTHER';
+    }
+
+    function switchChemFilter(cat) {
+      currentChemFilter = cat;
+      const map = { all: 'chemFilterAll', IPA: 'chemFilterIPA', CPN: 'chemFilterCPN', OTHER: 'chemFilterOther' };
+      Object.entries(map).forEach(([k, id]) => {
+        const btn = document.getElementById(id);
+        if (btn) btn.className = k === cat ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline';
+      });
+      renderShipmentTable(dashboardState.shipments || []);
+    }
+
+    function switchScheduleSource(src) {
+      currentScheduleSource = src;
+      const b1 = document.getElementById('btnSourceIpa');
+      const b2 = document.getElementById('btnSourceShip');
+      if (b1) b1.className = src === 'ipa_pwa' ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline';
+      if (b2) b2.className = src === 'shipments' ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline';
+      renderScheduleCalendarAndGantt(dashboardState.shipments || []);
+    }
+
+    function switchScheduleMonth(m) {
+      currentScheduleMonth = m;
+      renderScheduleMonthPills();
+      renderScheduleCalendarAndGantt(dashboardState.shipments || []);
+    }
+
+    function renderScheduleMonthPills() {
+      const bar = document.getElementById('scheduleMonthFilterBar');
+      if (!bar) return;
+      const currentYm = getTaiwanCurrentYm();
+      const monthsSet = new Set([
+        ...getNextMonths(currentYm, 3),
+        ...(ipaScheduleState.months || [])
+      ]);
+      Object.keys(ipaScheduleState.days || {}).forEach(d => monthsSet.add(d.slice(0, 7)));
+      (dashboardState.shipments || []).forEach(s => {
+        extractDateRangeList(s.status || '').forEach(d => monthsSet.add(d.slice(0, 7)));
+      });
+
+      const allMonths = Array.from(monthsSet).sort();
+      const upcomingMonths = allMonths.filter(m => m >= currentYm);
+      const historyMonths = allMonths.filter(m => m < currentYm).reverse();
+
+      let html = `<span style="font-size:12px; color:var(--muted); font-weight:700;">📆 月份篩選：</span>`;
+      html += `<button class="btn btn-sm ${currentScheduleMonth === 'upcoming' ? 'btn-primary' : 'btn-outline'}" onclick="switchScheduleMonth('upcoming')">📅 本月起 (未來排程)</button>`;
+      upcomingMonths.forEach(m => {
+        html += `<button class="btn btn-sm ${currentScheduleMonth === m ? 'btn-primary' : 'btn-outline'}" onclick="switchScheduleMonth('${m}')">${m}</button>`;
+      });
+
+      if (historyMonths.length) {
+        const isHist = currentScheduleMonth !== 'upcoming' && currentScheduleMonth < currentYm;
+        html += `<select onchange="if(this.value) switchScheduleMonth(this.value)" title="查看過去歷史月份排程" style="background:${isHist ? 'var(--primary)' : 'var(--card)'}; color:${isHist ? '#fff' : 'var(--muted)'}; border:1px solid var(--border); border-radius:6px; padding:4px 8px; font-size:12px; font-weight:700; cursor:pointer;">`;
+        html += `<option value="" ${!isHist ? 'selected' : ''}>📂 歷史月份 (${historyMonths.length})</option>`;
+        historyMonths.forEach(m => {
+          html += `<option value="${m}" ${currentScheduleMonth === m ? 'selected' : ''} style="background:var(--card); color:var(--text);">📂 ${m} (歷史)</option>`;
+        });
+        html += `</select>`;
+      }
+      bar.innerHTML = html;
+    }
+
+    async function fetchIpaSchedule(showToast = false) {
+      const badge = document.getElementById('ipaScheduleStatusBadge');
+      try {
+        const res = await fetch('/api/ipa_schedule?_t=' + Date.now());
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (data && data.status === 'ok') {
+          ipaScheduleState = data;
+          localStorage.setItem('ipa_schedule_proxy_cache', JSON.stringify(data));
+          const dayCount = Object.keys(data.days || {}).length;
+          if (badge) badge.innerHTML = `✅ 已連動 IPA 排程 (${dayCount} 天有入料台數｜更新: ${(data.updated_at_tw || '').slice(11, 16)})`;
+          if (showToast) syncMgr.showToast(`✅ 已同步 IPA 排程系統每日入料台數 (共 ${dayCount} 天)`, 'success');
+        } else {
+          throw new Error(data.message || 'upstream error');
+        }
+      } catch (e) {
+        const cached = localStorage.getItem('ipa_schedule_proxy_cache');
+        if (cached) {
+          ipaScheduleState = JSON.parse(cached);
+          if (badge) badge.innerHTML = `⚠️ 使用本機快取之 IPA 排程台數`;
+        } else {
+          ipaScheduleState = { status: 'error', months: [], days: {} };
+          if (badge) badge.innerHTML = `⚠️ 暫無法連線 IPA 排程（已切換船期預估）`;
+        }
+      }
+      renderScheduleMonthPills();
+      renderScheduleCalendarAndGantt(dashboardState.shipments || []);
+    }
 
     // 船公司與 ISO Tank 前 4 碼前端即時識別字典
     const PREFIX_DICT = {
@@ -879,6 +1191,7 @@
     }
 
     async function loadDashboard() {
+      fetchIpaSchedule(false);
       try {
         const res = await fetch('/api/dashboard');
         if (!res.ok) throw new Error('API unreachable');
@@ -919,6 +1232,7 @@
       renderQuoteCards(dashboardState.cards || []);
       renderChart(dashboardState.cards || [], currentChartUnit);
       renderBatchSummary(dashboardState.shipments || []);
+      renderScheduleMonthPills();
       renderScheduleCalendarAndGantt(dashboardState.shipments || []);
       renderShipmentTable(dashboardState.shipments || []);
       updateLiveConverter();
@@ -933,30 +1247,57 @@
       document.getElementById('scheduleGanttView').style.display = mode === 'gantt' ? 'block' : 'none';
     }
 
-    // 解析採購表格的入廠日期字串 (例如 "預計入廠: 11/24-25" 或 "🔴 異動延後入廠: 12/4-7" 或 "11/27")
+    // 解析採購表格的入廠日期字串 (支援跨年 12/31-1/2 與 1/x、2/x 自動進位至明年)
+    function inferYearForMonth(month) {
+      const [curY, curM] = getTaiwanCurrentYm().split('-').map(Number);
+      if (month < curM - 2) return curY + 1;
+      if (month > curM + 9) return curY - 1;
+      return curY;
+    }
+
     function extractDateRangeList(text) {
       if (!text || text.includes('待定')) return [];
       const m = text.match(/(\d{1,2})\/(\d{1,2})(?:\s*-\s*(?:(\d{1,2})\/)?(\d{1,2}))?/);
       if (!m) return [];
-      const month = parseInt(m[1], 10);
+      const startMonth = parseInt(m[1], 10);
       const startDay = parseInt(m[2], 10);
+      const startYear = inferYearForMonth(startMonth);
+      let endMonth = m[3] ? parseInt(m[3], 10) : startMonth;
       const endDay = m[4] ? parseInt(m[4], 10) : startDay;
-      const list = [];
-      for (let d = startDay; d <= endDay; d++) {
-        const mm = String(month).padStart(2, '0');
-        const dd = String(d).padStart(2, '0');
-        list.push(`2026-${mm}-${dd}`);
+      let endYear = startYear;
+      if (!m[3] && endDay < startDay) {
+        endMonth = startMonth === 12 ? 1 : startMonth + 1;
+        if (startMonth === 12) endYear += 1;
+      } else if (m[3] && endMonth < startMonth) {
+        endYear += 1;
       }
-      return list;
+
+      const startDt = new Date(startYear, startMonth - 1, startDay);
+      const endDt = new Date(endYear, endMonth - 1, endDay);
+      const allList = [];
+      const weekdayList = [];
+      for (let dt = new Date(startDt); dt <= endDt && allList.length < 31; dt.setDate(dt.getDate() + 1)) {
+        const y = dt.getFullYear();
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
+        const iso = `${y}-${mm}-${dd}`;
+        allList.push(iso);
+        if (dt.getDay() !== 0 && dt.getDay() !== 6) {
+          weekdayList.push(iso);
+        }
+      }
+      return weekdayList.length ? weekdayList : allList;
     }
 
     function extractSingleDate(text) {
       if (!text || text.includes('待定')) return null;
-      const iso = text.match(/202\d-(\d{2})-(\d{2})/);
-      if (iso) return `2026-${iso[1]}-${iso[2]}`;
+      const iso = text.match(/(202\d)-(\d{2})-(\d{2})/);
+      if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
       const m = text.match(/(\d{1,2})\/(\d{1,2})/);
       if (!m) return null;
-      return `2026-${String(m[1]).padStart(2, '0')}-${String(m[2]).padStart(2, '0')}`;
+      const mon = parseInt(m[1], 10);
+      const yr = inferYearForMonth(mon);
+      return `${yr}-${String(mon).padStart(2, '0')}-${String(parseInt(m[2], 10)).padStart(2, '0')}`;
     }
 
     function renderScheduleCalendarAndGantt(shipments) {
@@ -964,7 +1305,7 @@
       const ganttBox = document.getElementById('scheduleGanttView');
       if (!calBox || !ganttBox) return;
 
-      const dayMap = {};
+      const shipDayMap = {};
       const weekDays = ['日', '一', '二', '三', '四', '五', '六'];
 
       shipments.filter(s => !isShipmentExpired(s)).forEach(s => {
@@ -973,80 +1314,141 @@
           : extractDateRangeList(s.note || '');
         if (!dates.length) return;
 
-        const totalTanks = Math.round((Number(s.qty_mt) || 0) / 17.5) || 1;
-        const tanksPerDay = Number((totalTanks / dates.length).toFixed(1));
-        const mtPerDay = Number(((Number(s.qty_mt) || 0) / dates.length).toFixed(1));
+        const totalTanks = Math.max(1, Math.round((Number(s.qty_mt) || 0) / 17.5));
+        const n = dates.length;
+        const base = Math.floor(totalTanks / n);
+        const rem = totalTanks % n;
         const isChanged = (s.status || '').includes('異動') || (s.note || '').includes('紅字');
+        const chemCat = getChemCategory(s.chem_item, s.order_no);
 
-        dates.forEach(dStr => {
-          if (!dayMap[dStr]) {
-            dayMap[dStr] = { tanks: 0, mt: 0, items: [] };
+        dates.forEach((dStr, idx) => {
+          const dayTanks = base + (idx < rem ? 1 : 0);
+          if (dayTanks <= 0) return;
+          const dayMt = Number((dayTanks * 17.5).toFixed(1));
+          if (!shipDayMap[dStr]) {
+            shipDayMap[dStr] = { tanks: 0, mt: 0, items: [] };
           }
-          dayMap[dStr].tanks = Number((dayMap[dStr].tanks + tanksPerDay).toFixed(1));
-          dayMap[dStr].mt = Number((dayMap[dStr].mt + mtPerDay).toFixed(1));
-          dayMap[dStr].items.push({
+          shipDayMap[dStr].tanks += dayTanks;
+          shipDayMap[dStr].mt = Number((shipDayMap[dStr].mt + dayMt).toFixed(1));
+          shipDayMap[dStr].items.push({
             order_no: s.order_no,
-            tanks: tanksPerDay,
-            mt: mtPerDay,
+            chemCat,
+            tanks: dayTanks,
+            mt: dayMt,
             isChanged
           });
         });
       });
 
-      const sortedDates = Object.keys(dayMap).sort();
+      const currentYm = getTaiwanCurrentYm();
+      const ipaDays = (currentScheduleSource === 'ipa_pwa' && ipaScheduleState && ipaScheduleState.days) ? ipaScheduleState.days : {};
+      const mergedDatesSet = new Set([
+        ...Object.keys(shipDayMap),
+        ...Object.keys(ipaDays)
+      ]);
+      const sortedDates = Array.from(mergedDatesSet)
+        .filter(dStr => currentScheduleMonth === 'upcoming'
+          ? dStr.slice(0, 7) >= currentYm
+          : dStr.startsWith(currentScheduleMonth))
+        .sort();
+
       if (!sortedDates.length) {
-        calBox.innerHTML = '<div style="color:var(--muted); padding:12px;">尚無已排定之入廠日期</div>';
+        const emptyTitle = currentScheduleMonth === 'upcoming'
+          ? `📆 ${currentYm} 起目前尚無已排定之入廠排程或船期`
+          : `📆 ${currentScheduleMonth} 目前尚未在 IPA 排程系統或船期表建立入廠資料`;
+        calBox.innerHTML = `<div style="color:var(--muted); padding:16px; grid-column:1 / -1; text-align:center; background:var(--surface-subtle); border-radius:8px; border:1px dashed var(--border);">${emptyTitle}</div>`;
       } else {
         calBox.innerHTML = sortedDates.map(dStr => {
-          const info = dayMap[dStr];
+          const shipInfo = shipDayMap[dStr];
+          const ipaInfo = ipaDays[dStr];
+          const useIpaPrimary = currentScheduleSource === 'ipa_pwa' && ipaInfo && ipaInfo.total_trucks > 0;
+          const ipaIntTrucks = ipaInfo ? Math.round(ipaInfo.total_trucks) : 0;
+          const mainTrucks = useIpaPrimary ? ipaIntTrucks : (shipInfo ? Math.round(shipInfo.tanks) : 0);
+          const mainMt = useIpaPrimary ? ipaInfo.total_mt : (shipInfo ? shipInfo.mt : 0);
+
           const dt = new Date(dStr + 'T00:00:00');
           const wk = weekDays[dt.getDay()];
           const shortDate = dStr.slice(5).replace('-', '/');
 
-          let borderCol = '#334155', bgCol = '#1e293b', loadBadge = '';
-          if (info.tanks >= 10) {
-            borderCol = '#f43f5e';
-            bgCol = 'rgba(244, 63, 94, 0.12)';
+          let loadClass = 'load-card-ok', loadBadge = '<span class="badge badge-eta-ok">✅ 正常進廠</span>';
+          if (mainTrucks >= 10) {
+            loadClass = 'load-card-delay';
             loadBadge = '<span class="badge badge-eta-delay">🔥 洪峰負荷</span>';
-          } else if (info.tanks >= 5) {
-            borderCol = '#f59e0b';
-            bgCol = 'rgba(245, 158, 11, 0.1)';
+          } else if (mainTrucks >= 5) {
+            loadClass = 'load-card-warn';
             loadBadge = '<span class="badge badge-eta-warn">⚡ 中度負荷</span>';
-          } else {
-            borderCol = '#10b981';
-            bgCol = 'rgba(16, 185, 129, 0.08)';
-            loadBadge = '<span class="badge badge-eta-ok">✅ 正常進廠</span>';
           }
 
-          const itemsHtml = info.items.map(it => `
-            <div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px; padding:3px 6px; border-radius:4px; margin-top:4px; background:rgba(15,23,42,0.75); border-left:3px solid ${it.isChanged ? '#f43f5e' : '#38bdf8'};">
-              <span style="font-weight:700; color:${it.isChanged ? '#fda4af' : '#e2e8f0'};">${it.isChanged ? '🔴 ' : ''}${it.order_no}</span>
-              <span style="color:#38bdf8; font-weight:700;">${it.tanks}槽 (${it.mt}T)</span>
+          let tankPillsHtml = '';
+          if (useIpaPrimary && ipaInfo.by_tank && ipaInfo.by_tank.length) {
+            tankPillsHtml = `<div style="margin-top:4px; margin-bottom:6px;">` +
+              ipaInfo.by_tank.map(t => `<span class="tank-pill">${t.tank_id}: ${Math.round(t.trucks)}台 (${t.mt}T)</span>`).join('') +
+              `</div>`;
+          }
+
+          let shipDiffHtml = '';
+          if (useIpaPrimary && shipInfo && ipaIntTrucks !== Math.round(shipInfo.tanks)) {
+            shipDiffHtml = `<div style="font-size:11px; color:var(--amber); background:var(--accent-soft); border:1px solid var(--amber); padding:2px 6px; border-radius:4px; margin-bottom:4px;">⚖️ 船期預估 ${Math.round(shipInfo.tanks)} 台 vs 排程 ${ipaIntTrucks} 台</div>`;
+          }
+
+          const itemsHtml = shipInfo ? shipInfo.items.map(it => `
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px; padding:3px 6px; border-radius:4px; margin-top:4px; background:var(--card); border:1px solid var(--border); border-left:3px solid ${it.isChanged ? 'var(--rose)' : 'var(--primary)'};">
+              <span style="font-weight:700; color:${it.isChanged ? 'var(--rose)' : 'var(--text)'};">${it.isChanged ? '🔴 ' : ''}<span class="chem-badge chem-${it.chemCat === 'CPN' ? 'cpn' : (it.chemCat === 'IPA' ? 'ipa' : 'other')}">${it.chemCat}</span>${it.order_no}</span>
+              <span style="color:var(--primary); font-weight:700;">${it.tanks}槽 (${it.mt}T)</span>
             </div>
-          `).join('');
+          `).join('') : '';
+
+          const srcTag = useIpaPrimary
+            ? `<span style="font-size:10.5px; background:var(--primary-soft); color:var(--primary); padding:1px 6px; border-radius:4px; font-weight:700;">🔗 IPA排程</span>`
+            : `<span style="font-size:10.5px; background:var(--surface-subtle); color:var(--muted); padding:1px 6px; border-radius:4px; font-weight:700;">📦 船期推算</span>`;
 
           return `
-            <div style="background:${bgCol}; border:1px solid ${borderCol}; border-radius:10px; padding:11px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                <strong style="font-size:15px; color:#f8fafc;">📅 ${shortDate} (${wk})</strong>
+            <div class="${loadClass}" style="border-radius:10px; padding:11px; box-shadow:0 2px 6px rgba(15,23,42,0.06);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                <strong style="font-size:14.5px; color:var(--text);">📅 ${shortDate} (${wk})</strong>
                 ${loadBadge}
               </div>
-              <div style="font-size:18px; font-weight:800; color:#38bdf8; margin-bottom:6px;">
-                🚚 ${info.tanks} 槽車 <span style="font-size:12.5px; color:#94a3b8; font-weight:600;">(${info.mt} MT)</span>
+              <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px;">
+                <div style="font-size:18px; font-weight:800; color:var(--price-twd);">
+                  🚚 ${mainTrucks} 台 <span style="font-size:12px; color:var(--muted); font-weight:600;">(${mainMt} MT)</span>
+                </div>
+                ${srcTag}
               </div>
+              ${tankPillsHtml}
+              ${shipDiffHtml}
               <div>${itemsHtml}</div>
             </div>
           `;
         }).join('');
       }
 
-      // 渲染視圖 2：開航(ETD) ➔ 到港(ETA) ➔ 入廠日 三段式甘特圖 (11/17 ~ 12/18)
-      const axisStart = new Date('2026-11-17T00:00:00');
-      const totalDays = 32; // 11/17 ~ 12/18
+      // 渲染視圖 2：開航(ETD) ➔ 到港(ETA) ➔ 入廠日 三段式甘特圖 (動態計算日期範圍)
+      const ganttMinIso = currentScheduleMonth === 'upcoming' ? `${currentYm}-01` : `${currentScheduleMonth}-01`;
+      const allGanttDates = [...sortedDates];
+      shipments.forEach(s => {
+        const e1 = extractSingleDate(s.vessel_name || '') || extractSingleDate(s.etd || '');
+        const e2 = extractSingleDate(s.pod || '') || extractSingleDate(s.eta || '');
+        if (e1 && e1 >= ganttMinIso) allGanttDates.push(e1);
+        if (e2 && e2 >= ganttMinIso) allGanttDates.push(e2);
+      });
+      allGanttDates.sort();
+      const axisStart = allGanttDates.length
+        ? new Date(allGanttDates[0] + 'T00:00:00')
+        : new Date(Date.now() - 7 * 86400000);
+      const axisEnd = allGanttDates.length
+        ? new Date(allGanttDates[allGanttDates.length - 1] + 'T00:00:00')
+        : new Date(Date.now() + 24 * 86400000);
+      const totalDays = Math.min(45, Math.max(21, Math.round((axisEnd - axisStart) / 86400000) + 2));
+
       const dayLabels = [];
+      const dayIsos = [];
       for (let i = 0; i < totalDays; i++) {
         const d = new Date(axisStart.getTime() + i * 86400000);
         dayLabels.push(`${d.getMonth() + 1}/${d.getDate()}`);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        dayIsos.push(`${y}-${m}-${dd}`);
       }
 
       const dayIdx = (isoStr) => {
@@ -1056,17 +1458,20 @@
       };
 
       let ganttHtml = `
-        <div style="min-width:920px; font-size:12px;">
-          <div style="display:flex; gap:16px; margin-bottom:8px; color:var(--muted);">
-            <span><strong style="color:#38bdf8;">■ 藍色段</strong>：海上航程 (開航 ETD ➔ 到港 ETA)</span>
-            <span><strong style="color:#f59e0b;">■ 橘色段</strong>：港區報關與拖車排程 (ETA ➔ 入廠前)</span>
-            <span><strong style="color:#10b981;">■ 綠色段</strong>：正常預計入廠日</span>
-            <span><strong style="color:#f43f5e;">■ 紅色段</strong>：採購紅字改期/延後入廠日</span>
+        <div style="min-width:940px; font-size:12px;">
+          <div style="display:flex; flex-wrap:wrap; gap:16px; margin-bottom:8px; color:var(--muted);">
+            <span><strong style="color:#005bac;">■ 深藍段</strong>：海上航程 (開航 ETD ➔ 到港 ETA)</span>
+            <span><strong style="color:#d97706;">■ 琥珀段</strong>：港區報關與拖車排程 (ETA ➔ 入廠前)</span>
+            <span><strong style="color:#059669;">■ 翠綠段</strong>：正常預計入廠日</span>
+            <span><strong style="color:#dc2626;">■ 紅色段</strong>：採購紅字改期/延後入廠日</span>
           </div>
-          <div style="display:grid; grid-template-columns: 185px 1fr; border-bottom:1px solid #334155; padding-bottom:6px; font-weight:700; color:#94a3b8;">
-            <div>採購批次 (槽數 / 噸數)</div>
+          <div style="display:grid; grid-template-columns: 205px 1fr; border-bottom:1px solid var(--border); padding-bottom:6px; font-weight:700; color:var(--muted);">
+            <div>採購批次 / 每日 IPA 排程台數</div>
             <div style="display:grid; grid-template-columns: repeat(${totalDays}, 1fr); text-align:center; font-size:10px;">
-              ${dayLabels.map((lbl, idx) => `<span>${idx % 2 === 0 ? lbl : ''}</span>`).join('')}
+              ${dayLabels.map((lbl, idx) => {
+                const ipaCnt = ipaDays[dayIsos[idx]] ? Math.round(ipaDays[dayIsos[idx]].total_trucks) : 0;
+                return `<div><div>${idx % 2 === 0 ? lbl : ''}</div>${ipaCnt ? `<div style="color:var(--price-twd); font-weight:800;">${ipaCnt}台</div>` : ''}</div>`;
+              }).join('')}
             </div>
           </div>
       `;
@@ -1077,6 +1482,7 @@
         const inDates = extractDateRangeList(s.status || '');
         const isChanged = (s.status || '').includes('異動') || (s.vessel_name || '').includes('異動');
         const tanks = Math.round((Number(s.qty_mt) || 0) / 17.5);
+        const chemCat = getChemCategory(s.chem_item, s.order_no);
 
         const etdI = dayIdx(etdIso);
         const etaI = dayIdx(etaIso);
@@ -1085,30 +1491,30 @@
 
         let cells = '';
         if (inStartI === -1) {
-          cells = `<div style="grid-column: 1 / span ${totalDays}; color:#64748b; padding:3px 8px; background:rgba(30,41,59,0.4); border-radius:4px;">⏳ 船期與入廠日待定</div>`;
+          cells = `<div style="grid-column: 1 / span ${totalDays}; color:var(--muted); padding:3px 8px; background:var(--surface-subtle); border-radius:4px;">⏳ 船期與入廠日待定</div>`;
         } else {
           for (let i = 0; i < totalDays; i++) {
             let bg = 'transparent', title = dayLabels[i];
             if (i >= inStartI && i <= inEndI) {
-              bg = isChanged ? '#f43f5e' : '#10b981';
+              bg = isChanged ? '#dc2626' : '#059669';
               title = `${dayLabels[i]} 預計入廠`;
             } else if (etaI !== -1 && i >= etaI && i < inStartI) {
-              bg = 'rgba(245, 158, 11, 0.55)';
+              bg = '#f59e0b';
               title = `${dayLabels[i]} 到港報關/拆提中`;
             } else if (etdI !== -1 && etaI !== -1 && i >= etdI && i < etaI) {
-              bg = 'rgba(56, 189, 248, 0.65)';
+              bg = '#036eb8';
               title = `${dayLabels[i]} 海上航行中`;
             }
-            cells += `<div title="${s.order_no}: ${title}" style="height:18px; background:${bg}; border-right:1px solid rgba(51,65,85,0.35);"></div>`;
+            cells += `<div title="${s.order_no}: ${title}" style="height:18px; background:${bg}; border-right:1px solid var(--border-light);"></div>`;
           }
         }
 
         ganttHtml += `
-          <div style="display:grid; grid-template-columns: 185px 1fr; align-items:center; padding:5px 0; border-bottom:1px solid rgba(51,65,85,0.45);">
-            <div style="font-weight:700; color:${isChanged ? '#fda4af' : '#e2e8f0'};">
-              ${isChanged ? '🔴 ' : ''}${s.order_no} <span style="font-size:11px; color:#38bdf8;">(${tanks}槽)</span>
+          <div style="display:grid; grid-template-columns: 205px 1fr; align-items:center; padding:5px 0; border-bottom:1px solid var(--border-light);">
+            <div style="font-weight:700; color:${isChanged ? 'var(--rose)' : 'var(--text)'};">
+              ${isChanged ? '🔴 ' : ''}<span class="chem-badge chem-${chemCat === 'CPN' ? 'cpn' : (chemCat === 'IPA' ? 'ipa' : 'other')}">${chemCat}</span>${s.order_no} <span style="font-size:11px; color:var(--price-twd);">(${tanks}槽)</span>
             </div>
-            <div style="display:grid; grid-template-columns: repeat(${totalDays}, 1fr); border-radius:4px; overflow:hidden; background:rgba(15,23,42,0.5);">
+            <div style="display:grid; grid-template-columns: repeat(${totalDays}, 1fr); border-radius:4px; overflow:hidden; background:var(--surface-subtle); border:1px solid var(--border-light);">
               ${cells}
             </div>
           </div>
@@ -1140,21 +1546,21 @@
       const pendingTanks = Math.round(pendingMt / 17.5);
 
       bar.innerHTML = `
-        <div style="background:#0f172a; border:1px solid #334155; border-radius:8px; padding:10px 14px;">
-          <div style="font-size:11.5px; color:var(--muted);">10-11月採購總量 (共 ${shipments.length} 批)</div>
-          <div style="font-size:18px; font-weight:800; color:#38bdf8;">${totalMt.toLocaleString()} MT <span style="font-size:13px; color:#bae6fd;">(約 ${totalTanks} 槽車)</span></div>
+        <div style="background:var(--card); border:1px solid var(--border); border-radius:8px; padding:10px 14px;">
+          <div style="font-size:11.5px; color:var(--muted);">船期追蹤總量 (共 ${shipments.length} 批)</div>
+          <div style="font-size:18px; font-weight:800; color:var(--price-twd);">${totalMt.toLocaleString()} MT <span style="font-size:13px; color:var(--muted);">(約 ${totalTanks} 槽車)</span></div>
         </div>
-        <div style="background:#0f172a; border:1px solid #334155; border-radius:8px; padding:10px 14px;">
+        <div style="background:var(--card); border:1px solid var(--border); border-radius:8px; padding:10px 14px;">
           <div style="font-size:11.5px; color:var(--muted);">已排定船期與入廠日</div>
-          <div style="font-size:18px; font-weight:800; color:#34d399;">${confirmedMt.toLocaleString()} MT <span style="font-size:13px;">(${confirmedTanks} 槽車)</span></div>
+          <div style="font-size:18px; font-weight:800; color:var(--price-usd);">${confirmedMt.toLocaleString()} MT <span style="font-size:13px;">(${confirmedTanks} 槽車)</span></div>
         </div>
-        <div style="background:#0f172a; border:1px solid #334155; border-radius:8px; padding:10px 14px;">
+        <div style="background:var(--card); border:1px solid var(--border); border-radius:8px; padding:10px 14px;">
           <div style="font-size:11.5px; color:var(--muted);">船期/入廠日「待定」批次</div>
-          <div style="font-size:18px; font-weight:800; color:#f59e0b;">${pendingMt.toLocaleString()} MT <span style="font-size:13px;">(${pendingTanks} 槽車)</span></div>
+          <div style="font-size:18px; font-weight:800; color:var(--amber);">${pendingMt.toLocaleString()} MT <span style="font-size:13px;">(${pendingTanks} 槽車)</span></div>
         </div>
-        <div style="background:#0f172a; border:1px solid rgba(244,63,94,0.45); border-radius:8px; padding:10px 14px;">
-          <div style="font-size:11.5px; color:#fda4af;">🔴 採購紅字改期/延後批次</div>
-          <div style="font-size:18px; font-weight:800; color:#fb7185;">${changedCount} 批異動 <span style="font-size:12px; font-weight:600;">(點擊下方明細檢視)</span></div>
+        <div class="load-card-delay" style="border-radius:8px; padding:10px 14px;">
+          <div style="font-size:11.5px; color:var(--rose);">🔴 採購紅字改期/延後批次</div>
+          <div style="font-size:18px; font-weight:800; color:var(--rose);">${changedCount} 批異動 <span style="font-size:12px; font-weight:600;">(點擊下方明細檢視)</span></div>
         </div>
       `;
     }
@@ -1410,12 +1816,23 @@
         alert('請先貼上採購 Email / Excel 船期總表文字，或直接 Ctrl+V 貼上截圖進行 AI 辨識！');
         return;
       }
+      const chemTagSel = (document.getElementById('emailChemTag') && document.getElementById('emailChemTag').value) || 'AUTO';
+      const importMode = (document.getElementById('emailImportMode') && document.getElementById('emailImportMode').value) || 'append';
+      const detectChemLabel = (lineText) => {
+        if (chemTagSel !== 'AUTO') return chemTagSel;
+        const up = lineText.toUpperCase();
+        if (up.includes('CPN') || up.includes('環戊酮')) return 'CPN 環戊酮';
+        if (up.includes('NMP')) return 'NMP 甲基吡咯烷酮';
+        if (up.includes('PMA') || up.includes('PGMEA')) return 'PMA / PGMEA';
+        return 'IPA 異丙醇';
+      };
+
       const fx = dashboardState.fx || { USD_TWD: 32.97 };
       const lines = raw.split(/\r?\n/).filter(l => l.trim().length > 0);
       const oldMap = {};
       (dashboardState.shipments || []).forEach(s => {
         oldMap[s.order_no] = s;
-        const mPi = (s.order_no || '').match(/(\d{4}-I\d+)/);
+        const mPi = (s.order_no || '').match(/(\d{4}-[A-Z]\d+)/);
         if (mPi) oldMap[mPi[1]] = s;
       });
 
@@ -1428,7 +1845,7 @@
 
         // 格式 B：支援 10 欄完整船期總表 (SC/PO | Packing | Q'ty | Customer | PI/PO | POD | CLOSED | ETD | ETA | Vessel & Voyage)
         // 以及 8 欄精簡船期表 (Q'ty | Customer | PI/PO | POD | CLOSED | ETD | ETA | Vessel & Voyage)
-        if (line.includes('ISO-Tank') || line.includes('E-SHINE') || line.includes('TAICHUNG')) {
+        if (line.includes('ISO-Tank') || line.includes('E-SHINE') || line.includes('TAICHUNG') || line.includes('CPN') || line.includes('KAOHSIUNG')) {
           const cols = line.split('\t');
           if (cols.length >= 6) {
             const isEightCol = /^\s*\d+(?:\.\d+)?\s*$/.test(cols[0] || '') && (cols[1] || '').toUpperCase().includes('E-SHINE');
@@ -1447,13 +1864,14 @@
             const orderNo = `${piPo}${suffix}`;
             const tanks = Math.round(qtyMt / 17.5);
             const isFob = scPo.includes('FOB');
+            const chemLabel = detectChemLabel(`${line} ${piPo} ${scPo}`);
 
             const imo = extractImoFromVessel(vesselVoy, '');
             const vDisplay = vesselVoy
               ? (imo ? `${vesselVoy} (IMO:${imo})` : vesselVoy)
               : '待定船班 (點擊可綁定船名)';
 
-            const shortKey = (piPo.match(/(\d{4}-I\d+)/) || [])[1] || piPo;
+            const shortKey = (piPo.match(/(\d{4}-[A-Z]\d+)/) || [])[1] || piPo;
             const prev = oldMap[orderNo] || oldMap[shortKey];
             let statusStr = '⏳ 船期與入廠待定';
             if (etaRaw) {
@@ -1477,12 +1895,12 @@
               vessel_name: vDisplay,
               imo: imo,
               voyage: closedRaw ? `結關 CLOSED: ${closedRaw}` : '待排結關',
-              chem_item: `E-SHINE 進口 IPA (${tanks}槽×17.5MT)`,
+              chem_item: `${chemLabel} (${tanks}槽×17.5MT)`,
               qty_mt: qtyMt,
               buy_price_usd_mt: isFob ? 1018.0 : 1025.0,
               buy_price_twd_kg: Number((((isFob ? 1018.0 : 1025.0) * fx.USD_TWD) / 1000).toFixed(2)),
-              pol: `韓國起運港 (ETD: ${etdRaw || '待定'})`,
-              pod: `${podRaw} 台中港 (ETA: ${etaRaw || '待定'})`,
+              pol: `起運港 (ETD: ${etdRaw || '待定'})`,
+              pod: `${podRaw} (ETA: ${etaRaw || '待定'})`,
               eta: etaRaw || '待定',
               days_left: etaRaw ? Math.round((new Date(etaRaw) - new Date()) / 86400000) : 99,
               status: statusStr,
@@ -1496,13 +1914,14 @@
         }
 
         // 格式 A：採購 4 欄入廠通知表
-        const m = line.trim().match(/^((?:CIF|FOB)-\d+\s+\d{4}-[A-Z]\d+)\s+([\d.]+)\s*MT[\s\t]+(\S+)[\s\t]+(\S+)[\s\t]+(.+)$/i);
+        const m = line.trim().match(/^((?:CIF|FOB|CPN|NMP|IPA)-\S+(?:\s+\S+)?)\s+([\d.]+)\s*MT[\s\t]+(\S+)[\s\t]+(\S+)[\s\t]+(.+)$/i);
         if (!m) return;
         let orderNo = m[1].toUpperCase().trim();
         const qtyMt = parseFloat(m[2]) || 175.0;
         const etdRaw = m[3].trim();
         const etaRaw = m[4].trim();
         const inPlantRaw = m[5].trim();
+        const chemLabel = detectChemLabel(`${line} ${orderNo}`);
 
         seenOrders[orderNo] = (seenOrders[orderNo] || 0) + 1;
         if (seenOrders[orderNo] > 1) {
@@ -1514,7 +1933,7 @@
         const tanks = Math.round(qtyMt / 17.5);
         const isCif = orderNo.startsWith('CIF');
         const isPending = etaRaw.includes('待定') || inPlantRaw.includes('待定');
-        const shortKey = (orderNo.match(/(\d{4}-I\d+)/) || [])[1] || orderNo;
+        const shortKey = (orderNo.match(/(\d{4}-[A-Z]\d+)/) || [])[1] || orderNo;
         const prev = oldMap[orderNo] || oldMap[shortKey];
         const isChanged = inPlantRaw.includes('紅字') || inPlantRaw.includes('異動') ||
           (prev && !prev.status.includes(inPlantRaw.replace(/\s*\(.*?\)/g, '')));
@@ -1527,22 +1946,22 @@
 
         parsedList.push({
           order_no: orderNo,
-          container_no: prev ? prev.container_no : `${orderNo.split(' ')[1] || orderNo} (${tanks}槽)`,
+          container_no: prev ? prev.container_no : `${orderNo.split(' ').pop() || orderNo} (${tanks}槽)`,
           carrier: prev ? prev.carrier : (isCif ? '賣方安排船運 (CIF)' : '買方指定貨代 (FOB)'),
           box_type: `ISO-Tank (${tanks}槽 / ${qtyMt}MT)`,
           vessel_name: prev ? prev.vessel_name : `開航 ETD: ${etdRaw}`,
           imo: prev ? prev.imo : '',
-          voyage: prev ? prev.voyage : (orderNo.includes('2610') ? '10月批次 (綠)' : '11月批次 (藍)'),
-          chem_item: `E-SHINE 進口 IPA (${tanks}槽×17.5MT)`,
+          voyage: prev ? prev.voyage : (orderNo.includes('2610') ? '10月批次' : '最新批次'),
+          chem_item: `${chemLabel} (${tanks}槽×17.5MT)`,
           qty_mt: qtyMt,
           buy_price_usd_mt: isCif ? 1025.0 : 1018.0,
           buy_price_twd_kg: Number((((isCif ? 1025.0 : 1018.0) * fx.USD_TWD) / 1000).toFixed(2)),
-          pol: `韓國起運港 (ETD: ${etdRaw})`,
+          pol: `起運港 (ETD: ${etdRaw})`,
           pod: `TAICHUNG 台中港 (ETA: ${etaRaw})`,
           eta: isPending ? '待定' : `2026-${etaRaw.replace('/', '-')}`,
           days_left: isPending ? 99 : 3,
           status: statusStr,
-          note: `${etdRaw}開航 ➔ ${etaRaw}到台中港 ➔ ${cleanInPlant}入廠`,
+          note: `${etdRaw}開航 ➔ ${etaRaw}到港 ➔ ${cleanInPlant}入廠`,
           ais_url: prev && prev.ais_url ? prev.ais_url : 'https://www.vesselfinder.com/?p=TWTXG',
           twport_url: 'https://tpnet.twport.com.tw/IFAWeb/Function/ShipTrk',
           carrier_url: 'https://www.track-trace.com/container'
@@ -1554,7 +1973,14 @@
         return;
       }
 
-      dashboardState.shipments = parsedList;
+      if (importMode === 'append') {
+        const mergedMap = {};
+        (dashboardState.shipments || []).forEach(s => { mergedMap[s.container_no] = s; });
+        parsedList.forEach(s => { mergedMap[s.container_no] = s; });
+        dashboardState.shipments = Object.values(mergedMap);
+      } else {
+        dashboardState.shipments = parsedList;
+      }
       localStorage.setItem('ipa_dashboard_cache', JSON.stringify(dashboardState));
       renderAll();
       document.getElementById('emailPasteBox').style.display = 'none';
@@ -1562,10 +1988,10 @@
         await fetch('/api/shipments/batch_sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ shipments: parsedList })
+          body: JSON.stringify({ shipments: parsedList, mode: importMode })
         });
       } catch (e) {}
-      syncMgr.showToast(`✅ 成功解析匯入 ${parsedList.length} 批鴻勝台中港 IPA 船期排程並同步至雲端 D1！`, 'success');
+      syncMgr.showToast(`✅ 成功${importMode === 'append' ? '附加' : '覆蓋'}匯入 ${parsedList.length} 批船期排程並同步至雲端 D1！`, 'success');
     }
 
     function renderSpreadAlert(sp) {
@@ -1664,11 +2090,14 @@
       const getX = (idx) => padL + (idx / Math.max(1, dates.length - 1)) * (w - padL - padR);
       const getY = (val) => padT + (1 - (val - minV) / Math.max(0.01, maxV - minV)) * (h - padT - padB);
 
+      const isDark = (document.documentElement.getAttribute('data-theme') || 'light') === 'dark';
+      const gridStroke = isDark ? '#52657b' : '#cbd5e1';
+      const axisTextFill = isDark ? '#bec9cd' : '#52657b';
       const colorMap = {
-        "IPA_CFR": { color: "#38bdf8", dash: "" },
-        "IPA_CN": { color: "#34d399", dash: "" },
-        "ACETONE": { color: "#f59e0b", dash: "6,4" },
-        "PROPYLENE": { color: "#a855f7", dash: "4,4" }
+        "IPA_CFR": { color: isDark ? "#7dd3fc" : "#036eb8", dash: "" },
+        "IPA_CN": { color: isDark ? "#6ee7b7" : "#059669", dash: "" },
+        "ACETONE": { color: isDark ? "#fbbf24" : "#d97706", dash: "6,4" },
+        "PROPYLENE": { color: isDark ? "#c084fc" : "#7c3aed", dash: "4,4" }
       };
 
       let gridHtml = '';
@@ -1676,8 +2105,8 @@
         const val = minV + ((maxV - minV) * (4 - i)) / 4;
         const y = padT + ((h - padT - padB) * i) / 4;
         const label = unitKey === 'twd_kg' ? `NT$${val.toFixed(1)}` : `$${val.toFixed(0)}`;
-        gridHtml += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#334155" stroke-dasharray="3,3" />`;
-        gridHtml += `<text x="${padL - 6}" y="${y + 4}" fill="#94a3b8" font-size="11" text-anchor="end">${label}</text>`;
+        gridHtml += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="${gridStroke}" stroke-dasharray="3,3" />`;
+        gridHtml += `<text x="${padL - 6}" y="${y + 4}" fill="${axisTextFill}" font-size="11" text-anchor="end">${label}</text>`;
       }
 
       let pathsHtml = '';
@@ -1710,8 +2139,8 @@
       dates.forEach((d, idx) => {
         if (dates.length <= 14 || idx % step === 0 || idx === dates.length - 1) {
           const x = getX(idx);
-          dateLabels += `<line x1="${x}" y1="${h - padB}" x2="${x}" y2="${h - padB + 4}" stroke="#475569" />`;
-          dateLabels += `<text x="${x}" y="${h - 8}" fill="#94a3b8" font-size="${dates.length === 14 ? '10' : '11'}" text-anchor="middle">${d.slice(5)}</text>`;
+          dateLabels += `<line x1="${x}" y1="${h - padB}" x2="${x}" y2="${h - padB + 4}" stroke="${gridStroke}" />`;
+          dateLabels += `<text x="${x}" y="${h - 8}" fill="${axisTextFill}" font-size="${dates.length === 14 ? '10' : '11'}" text-anchor="middle">${d.slice(5)}</text>`;
         }
       });
 
@@ -2004,24 +2433,28 @@
 
     function renderShipmentTable(shipments) {
       const tbody = document.getElementById('shipmentTableBody');
-      const activeList = shipments.filter(s => !isShipmentExpired(s));
-      const archivedList = shipments.filter(s => isShipmentExpired(s));
+      const chemFiltered = currentChemFilter === 'all'
+        ? shipments
+        : shipments.filter(s => getChemCategory(s.chem_item, s.order_no) === currentChemFilter);
+
+      const activeList = chemFiltered.filter(s => !isShipmentExpired(s));
+      const archivedList = chemFiltered.filter(s => isShipmentExpired(s));
 
       const elAct = document.getElementById('countActive');
       const elArc = document.getElementById('countArchived');
       const elAll = document.getElementById('countAll');
       if (elAct) elAct.textContent = activeList.length;
       if (elArc) elArc.textContent = archivedList.length;
-      if (elAll) elAll.textContent = shipments.length;
+      if (elAll) elAll.textContent = chemFiltered.length;
 
       let displayList = activeList;
       if (currentShipmentTab === 'archived') displayList = archivedList;
-      if (currentShipmentTab === 'all') displayList = shipments;
+      if (currentShipmentTab === 'all') displayList = chemFiltered;
 
       if (!displayList.length) {
         const emptyMsg = currentShipmentTab === 'archived'
           ? '📂 目前尚無已過期或已完成入廠之歸檔批次（當系統日期超過各批次「預計最後入廠日」時，會自動移入此處）'
-          : '🟢 目前沒有進行中之船期批次';
+          : '🟢 目前沒有符合篩選條件之船期批次';
         tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--muted); padding:22px;">${emptyMsg}</td></tr>`;
         return;
       }
@@ -2032,26 +2465,42 @@
           ? `<span class="badge badge-tank">🟣 ${s.box_type}</span>`
           : `<span class="badge badge-box">🔵 ${s.box_type}</span>`;
 
+        const chemCat = getChemCategory(s.chem_item, s.order_no);
+        const chemBadgeClass = chemCat === 'CPN' ? 'chem-cpn' : (chemCat === 'IPA' ? 'chem-ipa' : 'chem-other');
+
         const expired = isShipmentExpired(s);
+        const etdIso = extractSingleDate(s.etd || '') || extractSingleDate(s.pol || '');
         const etaIso = extractSingleDate(s.eta || '') || extractSingleDate(s.pod || '');
-        const liveAis = parseLiveAisEta(s.note || '', etaIso);
+        const isNotDeparted = Boolean(etdIso && etdIso > todayIso);
+
+        const rawLiveAis = parseLiveAisEta(s.note || '', etaIso);
+        const isLiveAisValid = Boolean(
+          rawLiveAis &&
+          !isNotDeparted &&
+          (!rawLiveAis.isoDate || !etdIso || rawLiveAis.isoDate >= etdIso) &&
+          (!rawLiveAis.isoDate || !etaIso || Math.abs(Date.parse(rawLiveAis.isoDate) - Date.parse(etaIso)) <= 10 * 86400000)
+        );
+        const liveAis = isLiveAisValid ? rawLiveAis : null;
+
         const effectiveEtaIso = (liveAis && liveAis.isoDate) ? liveAis.isoDate : etaIso;
-        const arrivedPort = !expired && (
+        const arrivedPort = !expired && !isNotDeparted && (
           (liveAis && liveAis.type === 'ATA') ||
           (effectiveEtaIso && effectiveEtaIso <= todayIso)
         );
 
-        let podHtml = `<div style="font-size:12.5px; color:#38bdf8; font-weight:600;">迄: ${s.pod}</div>`;
-        if (liveAis) {
+        let podHtml = `<div style="font-size:12.5px; color:var(--price-twd); font-weight:700;">迄: ${s.pod}</div>`;
+        if (isNotDeparted) {
+          podHtml += `<div style="font-size:11.5px; color:var(--muted); margin-top:2px;">⏳ 預計 ${etdIso.slice(5)} 開航（尚未開航）</div>`;
+        } else if (liveAis) {
           const podWithStrike = (s.pod || '').replace(
             /(\(ETA\s*[:：][^)]+\))/i,
-            '<span style="text-decoration:line-through; color:#94a3b8; font-weight:400; opacity:0.85;">$1</span>'
+            '<span style="text-decoration:line-through; color:var(--muted); font-weight:400; opacity:0.85;">$1</span>'
           );
           const updatedTitle = s.updated_at ? `最後更新: ${s.updated_at}` : 'AIS即時更新';
-          const liveColor = liveAis.type === 'ATA' ? '#34d399' : '#fbbf24';
+          const liveColor = liveAis.type === 'ATA' ? 'var(--price-usd)' : 'var(--amber)';
           const liveLabel = liveAis.type === 'ATA' ? '⚓ 實際到港' : '🔄 最新ETA';
           podHtml = `
-            <div style="font-size:12.5px; color:#38bdf8; font-weight:600;">迄: ${podWithStrike}</div>
+            <div style="font-size:12.5px; color:var(--price-twd); font-weight:700;">迄: ${podWithStrike}</div>
             <div style="font-size:12px; color:${liveColor}; font-weight:700; margin-top:2px;" title="${updatedTitle}">${liveLabel}: ${liveAis.formatted}</div>
           `;
         }
@@ -2067,7 +2516,7 @@
           etaBadge = `<span class="badge badge-eta-ok">⏳ ${s.status}</span>`;
         }
         if (arrivedPort) {
-          etaBadge = `<div style="margin-bottom:4px;"><span class="badge" style="background:rgba(56,189,248,0.2); color:#38bdf8; border:1px solid #38bdf8;">⚓ 船已到港報關中</span></div>` + etaBadge;
+          etaBadge = `<div style="margin-bottom:4px;"><span class="badge badge-box">⚓ 船已到港報關中</span></div>` + etaBadge;
         }
 
         const imo = extractImoFromVessel(s.vessel_name, s.imo);
@@ -2078,18 +2527,18 @@
         return `
           <tr style="${expired ? 'opacity:0.68;' : ''}">
             <td>
-              <div style="font-weight:700; color:#f8fafc;">${s.order_no}</div>
-              <div style="font-size:12px; color:var(--muted);">${s.chem_item} (${s.qty_mt} MT)</div>
+              <div style="font-weight:800; color:var(--text);"><span class="chem-badge ${chemBadgeClass}">${chemCat}</span>${s.order_no}</div>
+              <div style="font-size:12px; color:var(--muted); margin-top:2px;">${s.chem_item} (${s.qty_mt} MT)</div>
             </td>
             <td>
-              <code style="font-size:13.5px; font-weight:800; color:#38bdf8; background:#0f172a; padding:4px 8px; border-radius:6px; border:1px solid #334155;">${s.container_no}</code>
+              <code style="font-size:13px; font-weight:800; color:var(--code-text); background:var(--code-bg); padding:4px 8px; border-radius:6px; border:1px solid var(--code-border);">${s.container_no}</code>
             </td>
             <td>
-              <div style="font-weight:700; margin-bottom:4px;">${s.carrier}</div>
+              <div style="font-weight:700; color:var(--text); margin-bottom:4px;">${s.carrier}</div>
               ${boxBadge}
             </td>
             <td>
-              <div style="font-weight:700; color:${imo ? '#fde68a' : '#94a3b8'}; cursor:pointer;" onclick="promptChangeVessel('${s.container_no}', '${s.vessel_name}')" title="點擊可修改或綁定提單船名">
+              <div style="font-weight:700; color:${imo ? 'var(--amber)' : 'var(--muted)'}; cursor:pointer;" onclick="promptChangeVessel('${s.container_no}', '${s.vessel_name}')" title="點擊可修改或綁定提單船名">
                 🚢 ${s.vessel_name}
               </div>
               <div style="display:flex; align-items:center; gap:6px; margin-top:3px;">
@@ -2098,12 +2547,12 @@
               </div>
             </td>
             <td>
-              <div style="font-size:12.5px;">起: ${s.pol}</div>
+              <div style="font-size:12.5px; color:var(--muted);">起: ${s.pol}</div>
               ${podHtml}
             </td>
             <td>
-              <div style="font-weight:800; color:#38bdf8;">NT$ ${Number(s.buy_price_twd_kg).toFixed(2)} /KG</div>
-              <div style="font-size:12px; color:#34d399; font-weight:700;">$ ${Number(s.buy_price_usd_mt).toFixed(1)} USD/MT</div>
+              <div style="font-weight:800; color:var(--price-twd);">NT$ ${Number(s.buy_price_twd_kg).toFixed(2)} /KG</div>
+              <div style="font-size:12px; color:var(--price-usd); font-weight:700;">$ ${Number(s.buy_price_usd_mt).toFixed(1)} USD/MT</div>
             </td>
             <td>
               ${etaBadge}
@@ -2113,9 +2562,9 @@
               <div class="track-links">
                 <button class="btn btn-sm btn-primary" onclick="openAisModal('${s.container_no}')" title="直接在看板內彈出該船即時 AIS 衛星海圖">🗺️ 看板內看船位</button>
                 <a href="${directAisUrl}" target="_blank" class="btn btn-sm btn-emerald" title="新分頁直接鎖定該船海圖座標 (?imo=${imo || 'TWKHH'})，免自己打字">🛰️ 直達單船海圖</a>
-                <button class="btn btn-sm btn-outline" style="color:#38bdf8; border-color:rgba(56,189,248,0.45);" onclick="queryAllLivePortStatus('${s.container_no}')" title="免帳密一鍵抓取該船最新靠泊港口、航速與 AIS 預計到港時間 (ETA)">⚓ 即時查港務ETA</button>
-                ${!expired ? `<button class="btn btn-sm btn-outline" style="color:#34d399;" title="提早入廠完畢可點此一鍵歸檔" onclick="markShipmentCompleted('${s.container_no}')">✅ 完畢歸檔</button>` : ''}
-                <button class="btn btn-sm btn-outline" style="color:#fb7185;" title="永久刪除此筆" onclick="deleteShipment('${s.container_no}')">✕</button>
+                <button class="btn btn-sm btn-outline" style="color:var(--price-twd); border-color:var(--primary);" onclick="queryAllLivePortStatus('${s.container_no}')" title="免帳密一鍵抓取該船最新靠泊港口、航速與 AIS 預計到港時間 (ETA)">⚓ 即時查港務ETA</button>
+                ${!expired ? `<button class="btn btn-sm btn-outline" style="color:var(--price-usd); border-color:var(--emerald);" title="提早入廠完畢可點此一鍵歸檔" onclick="markShipmentCompleted('${s.container_no}')">✅ 完畢歸檔</button>` : ''}
+                <button class="btn btn-sm btn-outline" style="color:var(--rose); border-color:var(--rose);" title="永久刪除此筆" onclick="deleteShipment('${s.container_no}')">✕</button>
               </div>
             </td>
           </tr>
@@ -2146,13 +2595,13 @@
         }
         if (box && data.live_vessels) {
           const itemsHtml = Object.values(data.live_vessels).map(v => `
-            <div style="padding:6px 10px; background:rgba(15,23,42,0.75); border-radius:6px; border-left:3px solid #10b981; font-size:12.5px;">
-              <strong style="color:#fde68a;">IMO ${v.imo}</strong>：${v.live_summary}
+            <div style="padding:6px 10px; background:var(--card); border-radius:6px; border:1px solid var(--border); border-left:3px solid var(--emerald); font-size:12.5px; color:var(--text);">
+              <strong style="color:var(--price-twd);">IMO ${v.imo}</strong>：${v.live_summary}
             </div>
           `).join('');
           box.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <strong style="color:#6ee7b7; font-size:14px;">⚡ 免帳密即時港務靠泊 & AIS 船長廣播 ETA 查詢結果（已自動寫入下方各批次明細）</strong>
+              <strong style="color:var(--price-usd); font-size:14px;">⚡ 免帳密即時港務靠泊 & AIS 船長廣播 ETA 查詢結果（已自動寫入下方各批次明細）</strong>
               <button class="btn btn-sm btn-outline" onclick="document.getElementById('livePortResultBox').style.display='none'">✕ 收合</button>
             </div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:8px;">${itemsHtml}</div>
@@ -2239,6 +2688,8 @@
         alert('請至少輸入出貨單上的「櫃號」或「船名」其中一項！');
         return;
       }
+      const chemItem = (document.getElementById('sChemItem') && document.getElementById('sChemItem').value) || 'IPA 異丙醇';
+      const qtyMt = parseFloat((document.getElementById('sQtyMt') && document.getElementById('sQtyMt').value) || '175') || 175.0;
       const payload = {
         container_no: cNo || 'TANK-' + Math.floor(1000 + Math.random() * 9000),
         vessel_name: vName || '待確認船名',
@@ -2249,9 +2700,9 @@
         pod: document.getElementById('sPod').value,
         eta: document.getElementById('sEta').value,
         status: document.getElementById('sStatus').value,
-        chem_item: '異丙醇 (IPA 99.9%)',
-        qty_mt: 20.0,
-        note: '出貨單自動識別追蹤'
+        chem_item: chemItem,
+        qty_mt: qtyMt,
+        note: `出貨單自動識別追蹤 (${chemItem})`
       };
       const res = await syncMgr.request('/api/shipments', {
         method: 'POST',
@@ -2349,9 +2800,15 @@
     // 8. PWA 安裝提示與 Service Worker 自動更新監聽 (Rule 8 強制必備)
     // =========================================================================
     let deferredPrompt = null;
+    function dismissInstallBanner() {
+      sessionStorage.setItem('pwa_banner_dismissed', '1');
+      const b = document.getElementById('pwa-install-banner');
+      if (b) b.style.display = 'none';
+    }
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
+      if (sessionStorage.getItem('pwa_banner_dismissed') === '1') return;
       document.getElementById('pwa-install-banner').style.display = 'flex';
     });
 

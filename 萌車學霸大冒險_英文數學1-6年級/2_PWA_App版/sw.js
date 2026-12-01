@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chibi-race-academy-v1.5.1';
+const CACHE_NAME = 'chibi-race-academy-v1.8.1';
 const ASSETS = [
   './',
   './index.html',

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ipa-quote-vessel-tracker-v1.9.2';
+const CACHE_NAME = 'ipa-quote-vessel-tracker-v2.1.3';
 const ASSETS = [
   './',
   './index.html',
@@ -33,19 +33,7 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
 
-  // API 請求採用 Network First，斷網時回退快取
-  if (req.url.includes('/api/')) {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, clone));
-          return res;
-        })
-        .catch(() => caches.match(req))
-    );
-    return;
-  }
+  if (new URL(req.url).pathname.startsWith('/api/')) return;
 
   // 靜態資源採用 Stale-While-Revalidate
   event.respondWith(
