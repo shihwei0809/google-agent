@@ -1,0 +1,27 @@
+﻿[Script Info]
+Title: 六位固定演員班底・30秒自我介紹
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Nameplate,Microsoft JhengHei,38,&H00FFE699,&H00FFFFFF,&H00121212,&H99000000,1,0,0,0,100,100,2,0,3,2.0,1.5,7,54,54,44,1
+Style: Dialogue,Microsoft JhengHei,50,&H00FFFFFF,&H0000D7FF,&H00141414,&H80000000,1,0,0,0,100,100,2,0,1,3.0,2.0,2,80,80,58,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 1,0:00:00.00,0:00:05.00,Nameplate,,0,0,0,,{\fad(250,250)}f25 林若晴｜25歲・青春都會 MV / 新人 SOP
+Dialogue: 0,0:00:00.00,0:00:05.00,Dialogue,,0,0,0,,{\fad(200,200)}嗨大家好，我是林若晴！青春都會 MV 還是新人 SOP，就交給我吧。
+Dialogue: 1,0:00:05.00,0:00:10.00,Nameplate,,0,0,0,,{\fad(250,250)}m25 許承恩｜25歲・流行男主 / 年輕工程師
+Dialogue: 0,0:00:05.00,0:00:10.00,Dialogue,,0,0,0,,{\fad(200,200)}哈囉我是許承恩！無論是流行男主還是現場工程師，我都全力以赴。
+Dialogue: 1,0:00:10.00,0:00:15.00,Nameplate,,0,0,0,,{\fad(250,250)}f35 蘇品妍｜35歲・職場主管 / 簡報講師
+Dialogue: 0,0:00:10.00,0:00:15.00,Dialogue,,0,0,0,,{\fad(200,200)}你好，我是蘇品妍。職場簡報、品管行政與輕熟劇情，都能放心交給我。
+Dialogue: 1,0:00:15.00,0:00:20.00,Nameplate,,0,0,0,,{\fad(250,250)}m35 林致遠｜35歲・資深工程師 / 課長主管
+Dialogue: 0,0:00:15.00,0:00:20.00,Dialogue,,0,0,0,,{\fad(200,200)}大家好，我是林致遠。企業 SOP 實務示範與主管角色，帶你一次到位。
+Dialogue: 1,0:00:20.00,0:00:25.00,Nameplate,,0,0,0,,{\fad(250,250)}f45 陳雅慧｜45歲・高階主管 / 企業形象
+Dialogue: 0,0:00:20.00,0:00:25.00,Dialogue,,0,0,0,,{\fad(200,200)}您好，我是陳雅慧。企業形象宣導與溫暖的人生故事，讓我為您娓娓道來。
+Dialogue: 1,0:00:25.00,0:00:30.00,Nameplate,,0,0,0,,{\fad(250,250)}m45 張維誠｜45歲・資深廠長 / 工安職人
+Dialogue: 0,0:00:25.00,0:00:30.00,Dialogue,,0,0,0,,{\fad(200,200)}各位好，我是張維誠。工安管理、職人精神與成熟故事，交給我最穩當。

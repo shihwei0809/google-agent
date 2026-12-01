@@ -1,5 +1,25 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-01 N系列BARCODE出貨核對 v35.1 試算表動態規則引擎 + 動態廠區清單 + PWA/Cloudflare Pages 上雲)
+* **專案位置**：`第二類_生產管理與API串接\N系列BARCODE出貨核對\`（`Code.gs`、`Index.html`、`2_PWA_App版\`、`3_Cloudflare_Pages版\`）
+* **正式站與雲端端點**：
+  - **Cloudflare Pages 正式網址**：`https://n-series-barcode-check.pages.dev`（專案名：`n-series-barcode-check`）
+  - **GAS Web App 網址**：`https://script.google.com/macros/s/AKfycbzJ3_OUBRFZd4VDHtfpmzRS_xJ2B0YMK-meTCOaEliMC7wScFD4Ll3ylXZxLLfbY4yT/exec`
+* **已完成開發與驗證 (`v35.1`)**：
+  1. **試算表規則驅動引擎（取代寫死 `M76` 儲槽判斷）**：
+     - `Code.gs` 改為讀取同試算表 `條碼規則設定` 分頁（含 60 秒快取 `CacheService`），預設通用規則為 `1` 開頭 20 碼（`TS/TW`）、`7` 開頭 29 碼（含 `-T0` + 反向開頭檢查）。
+     - 支援無限擴充特例列（`適用產品/關鍵字` 比對、`*` 通用預設、多碼前綴優先權），新增台積電同規格產品免改程式。
+  2. **同分頁動態廠區清單 (`廠區清單`)**：
+     - 於 `條碼規則設定` 新增 `廠區 | 廠區清單 | 彰濱二廠,彰濱一廠` 列，`Code.gs` (`getWorkLocations()` / `?action=rules`)、GAS `Index.html` 與 PWA/Cloudflare 前端全數動態載入與離線快取，未來增減廠區 0 改程式。
+  3. **PWA 離線版與 Cloudflare Pages 雲端版上雲**：
+     - 建置 `2_PWA_App版\`（離線優先 `OfflineSyncManager`、本機 `validateLocally()` 即時抓錯、安裝/更新橫幅、`run_server.py` 與 `.bat`）與 `3_Cloudflare_Pages版\`（`/api/gas` Pages Function 代理轉發至 GAS，白名單鎖定 `https://script.google.com/macros/s/`）。
+     - 實測對真實 Google 試算表 2026-09~12 共 `1,715` 筆出貨紀錄回放驗證（啟用 `L1400251` 24 碼特例後 `1,715 / 1,715` 全數通過），並實測 GAS 直連與 Cloudflare `/api/gas?action=rules` 皆回傳 HTTP 200 `v35.1` JSON。
+* **避坑指南**：
+  - `L1400251` 現場仍以 24 碼 1 字頭條碼出貨（`1L1400251     00000000TS`），需於試算表 `條碼規則設定` 第 4 列啟用特例（`Y | L1400251專用24碼 | L1400251 | 1 | 24 | TS,TW | | N`），其餘產品維持通用 20 碼。
+  - 瀏覽器直連 GAS `POST` 必須使用 `Content-Type: text/plain;charset=utf-8` 避開 CORS 預檢；Cloudflare Pages 環境則自動走同源 `/api/gas` 代理。
+
+---
+
 ## 今日進度與交接事項 (2026-11-30 《萌車學霸大冒險》國小 1–6 年級 英文 × 數學 216 單元 3D 賽車學習平台上雲 v1.5.1)
 * **專案位置**：`萌車學霸大冒險_英文數學1-6年級\`（三軌架構 `1_Web_網頁版` / `2_PWA_App版` / `3_Cloudflare_D1版` + 四件套 `README.md`、`SKILL.md`、`setup_env.ps1`、`build_manual_doc.py`、`萌車學霸大冒險_操作手冊.docx`）
 * **正式站與雲端資料庫**：

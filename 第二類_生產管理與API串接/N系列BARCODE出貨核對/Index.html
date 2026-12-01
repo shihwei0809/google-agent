@@ -80,7 +80,7 @@
 
     <div class="container">
       <h3>
-          <span>🔍 N系列BARCODE現場作業檢點</span>
+          <span>🔍 N系列BARCODE現場作業檢點 V35.1</span>
           <a href="<?= ScriptApp.getService().getUrl() ?>?page=query" target="_blank" class="query-link">📊 查詢出貨紀錄</a>
       </h3>
       
@@ -170,6 +170,23 @@
       var currentInputId = '';
       var inputTimer = null;
 
+      function renderWorkLocations(locations) {
+        if (!Array.isArray(locations) || locations.length === 0) return;
+        var sel = document.getElementById('workLocation');
+        if (!sel) return;
+        var savedLoc = localStorage.getItem('s_workLocation') || sel.value;
+        sel.innerHTML = '';
+        locations.forEach(function(loc) {
+          var opt = document.createElement('option');
+          opt.value = loc;
+          opt.textContent = loc;
+          sel.appendChild(opt);
+        });
+        if (savedLoc && locations.indexOf(savedLoc) !== -1) {
+          sel.value = savedLoc;
+        }
+      }
+
       function initPage() { 
         setupAutoHide();
         $('input[name="checkMode"]').change(function() { setMode(this.value); });
@@ -178,6 +195,7 @@
         var savedLoc = localStorage.getItem('s_workLocation');
         if(savedLoc) $('#workLocation').val(savedLoc);
         $('#workLocation').change(function() { localStorage.setItem('s_workLocation', $(this).val()); });
+        google.script.run.withSuccessHandler(renderWorkLocations).getWorkLocations();
 
         setupSmartJump(); 
         setTimeout(function() { var f = document.getElementById('f0'); if(f) f.focus(); }, 300);

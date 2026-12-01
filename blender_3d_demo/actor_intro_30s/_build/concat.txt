@@ -1,0 +1,6 @@
+file 'C:/GOOGLE ANGET/blender_3d_demo/actor_intro_30s/_build/s01_norm.mp4'
+file 'C:/GOOGLE ANGET/blender_3d_demo/actor_intro_30s/_build/s02_norm.mp4'
+file 'C:/GOOGLE ANGET/blender_3d_demo/actor_intro_30s/_build/s03_norm.mp4'
+file 'C:/GOOGLE ANGET/blender_3d_demo/actor_intro_30s/_build/s04_norm.mp4'
+file 'C:/GOOGLE ANGET/blender_3d_demo/actor_intro_30s/_build/s05_norm.mp4'
+file 'C:/GOOGLE ANGET/blender_3d_demo/actor_intro_30s/_build/s06_norm.mp4'

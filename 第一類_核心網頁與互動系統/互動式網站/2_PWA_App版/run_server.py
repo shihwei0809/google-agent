@@ -1,4 +1,5 @@
 """本機 PWA 測試伺服器 (零外部依賴，自動切換可用 Port 並顯示區網 IP，支援 SQLite + Rule 10 動態 Gemini 模型查詢)"""
+import base64
 import http.server
 import json
 import os
@@ -60,6 +61,19 @@ def init_db():
             CREATE TABLE IF NOT EXISTS edu_live_votes (
               session_key TEXT PRIMARY KEY, course_id TEXT, round_id INTEGER, slide_index INTEGER,
               learner_name TEXT, answer TEXT, is_correct INTEGER, created_at TEXT
+            );
+            CREATE TABLE IF NOT EXISTS edu_live_audio (
+              course_id TEXT PRIMARY KEY, active INTEGER DEFAULT 0, sfu_session_id TEXT DEFAULT '',
+              track_name TEXT DEFAULT '', started_at TEXT DEFAULT '', updated_at TEXT
+            );
+            CREATE TABLE IF NOT EXISTS edu_live_presence (
+              course_id TEXT NOT NULL, client_id TEXT NOT NULL, learner_name TEXT DEFAULT '未填姓名學員',
+              role TEXT DEFAULT 'student', listening INTEGER DEFAULT 0, last_seen_ms INTEGER NOT NULL,
+              updated_at TEXT NOT NULL, PRIMARY KEY (course_id, client_id)
+            );
+            CREATE TABLE IF NOT EXISTS edu_live_audio_chunks (
+              course_id TEXT NOT NULL, seq INTEGER NOT NULL, data_b64 TEXT NOT NULL,
+              created_at TEXT NOT NULL, PRIMARY KEY (course_id, seq)
             );
             """
         )
@@ -190,7 +204,54 @@ class EduHandler(http.server.SimpleHTTPRequestHandler):
                     if v["answer"] in ans:
                         ans[v["answer"]] += 1
                     voters.append(v["learner_name"])
-                return self.send_json({"courseId": cid, "currentSlide": cur_s, "roundId": rnd, "answers": ans, "voters": voters, "totalVotes": len(voters)})
+                cutoff_ms = int(time.time() * 1000) - 20000
+                pres_rows = conn.execute(
+                    "SELECT client_id, learner_name, listening, updated_at FROM edu_live_presence WHERE course_id=? AND role='student' AND last_seen_ms>=? ORDER BY last_seen_ms DESC",
+                    (cid, cutoff_ms)
+                ).fetchall()
+                online_students = [{
+                    "clientId": r["client_id"], "name": r["learner_name"] or "未填姓名學員",
+                    "listening": bool(r["listening"]), "lastSeenAt": r["updated_at"]
+                } for r in pres_rows]
+                aud = conn.execute("SELECT active, sfu_session_id, track_name, started_at FROM edu_live_audio WHERE course_id=?", (cid,)).fetchone()
+                mode = "https" if (aud and aud["sfu_session_id"] == "https-chunked") else "webrtc"
+                latest_seq = int(aud["track_name"] or 0) if (aud and mode == "https") else 0
+                return self.send_json({
+                    "courseId": cid, "currentSlide": cur_s, "roundId": rnd,
+                    "answers": ans, "voters": voters, "totalVotes": len(voters),
+                    "onlineCount": len(online_students),
+                    "listeningCount": sum(1 for x in online_students if x["listening"]),
+                    "onlineStudents": online_students,
+                    "audio": {
+                        "configured": True,
+                        "active": bool(aud and aud["active"]),
+                        "mode": mode,
+                        "latestSeq": latest_seq,
+                        "sfuSessionId": aud["sfu_session_id"] if aud else "",
+                        "trackName": aud["track_name"] if aud else "",
+                        "startedAt": aud["started_at"] if aud else ""
+                    }
+                })
+            if route == "live/audio/chunk":
+                cid = qs.get("courseId", [""])[0]
+                seq_p = qs.get("seq", [None])[0]
+                if seq_p is not None and seq_p != "":
+                    row = conn.execute("SELECT seq, data_b64 FROM edu_live_audio_chunks WHERE course_id=? AND seq=?", (cid, int(seq_p))).fetchone()
+                else:
+                    row = conn.execute("SELECT seq, data_b64 FROM edu_live_audio_chunks WHERE course_id=? ORDER BY seq DESC LIMIT 1", (cid,)).fetchone()
+                if not row:
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                wav_bytes = base64.b64decode(row["data_b64"])
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/wav")
+                self.send_header("X-Audio-Seq", str(row["seq"]))
+                self.send_header("Content-Length", str(len(wav_bytes)))
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self.wfile.write(wav_bytes)
+                return
         return self.send_json({"error": "Not found"}, 404)
 
     def is_admin(self) -> bool:
@@ -261,6 +322,47 @@ class EduHandler(http.server.SimpleHTTPRequestHandler):
                 if cur.rowcount == 0:
                     return self.send_json({"error": "您已經提交過答案囉", "duplicate": True}, 409)
                 return self.send_json({"ok": True})
+            if route == "live/presence":
+                cid = str(data.get("courseId") or "").strip()
+                clid = str(data.get("clientId") or "").strip()
+                if not cid or not clid:
+                    return self.send_json({"error": "缺少 courseId 或 clientId"}, 400)
+                if data.get("leaving"):
+                    conn.execute("DELETE FROM edu_live_presence WHERE course_id=? AND client_id=?", (cid, clid))
+                    return self.send_json({"ok": True, "left": True})
+                now_ms = int(time.time() * 1000)
+                conn.execute(
+                    """INSERT INTO edu_live_presence (course_id, client_id, learner_name, role, listening, last_seen_ms, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)
+                       ON CONFLICT(course_id, client_id) DO UPDATE SET
+                         learner_name=excluded.learner_name, role=excluded.role, listening=excluded.listening,
+                         last_seen_ms=excluded.last_seen_ms, updated_at=excluded.updated_at""",
+                    (cid, clid, str(data.get("learnerName") or "未填姓名學員").strip() or "未填姓名學員",
+                     "tutor" if data.get("role") == "tutor" else "student", 1 if data.get("listening") else 0, now_ms, ts)
+                )
+                return self.send_json({"ok": True, "updatedAt": ts})
+            if route == "live/audio/chunk":
+                cid = str(data.get("courseId") or "").strip()
+                b64 = str(data.get("dataB64") or "").strip()
+                if not cid or not b64:
+                    return self.send_json({"error": "缺少 courseId 或 dataB64"}, 400)
+                next_seq = conn.execute("SELECT COALESCE(MAX(seq), 0) + 1 FROM edu_live_audio_chunks WHERE course_id=?", (cid,)).fetchone()[0]
+                conn.execute("INSERT INTO edu_live_audio_chunks (course_id, seq, data_b64, created_at) VALUES (?, ?, ?, ?)", (cid, next_seq, b64, ts))
+                conn.execute("DELETE FROM edu_live_audio_chunks WHERE course_id=? AND seq<=?", (cid, next_seq - 8))
+                conn.execute(
+                    """INSERT INTO edu_live_audio (course_id, active, sfu_session_id, track_name, started_at, updated_at)
+                       VALUES (?, 1, 'https-chunked', ?, ?, ?)
+                       ON CONFLICT(course_id) DO UPDATE SET
+                         active=1, sfu_session_id='https-chunked', track_name=excluded.track_name, updated_at=excluded.updated_at""",
+                    (cid, str(next_seq), ts, ts)
+                )
+                return self.send_json({"ok": True, "seq": next_seq})
+            if route == "live/audio/stop":
+                cid = str(data.get("courseId") or "").strip()
+                if cid:
+                    conn.execute("UPDATE edu_live_audio SET active=0, updated_at=? WHERE course_id=?", (ts, cid))
+                    conn.execute("DELETE FROM edu_live_audio_chunks WHERE course_id=?", (cid,))
+                return self.send_json({"ok": True, "courseId": cid})
             if route == "ai/generate-course":
                 if not self.is_admin():
                     return self.send_json({"error": "此功能僅限管理員使用，請先驗證管理密碼"}, 401)

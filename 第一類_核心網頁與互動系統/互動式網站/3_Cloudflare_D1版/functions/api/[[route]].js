@@ -52,6 +52,33 @@ async function ensureLiveAudioTable(db) {
   `).run();
 }
 
+async function ensureLivePresenceTable(db) {
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS edu_live_presence (
+      course_id TEXT NOT NULL,
+      client_id TEXT NOT NULL,
+      learner_name TEXT NOT NULL DEFAULT '未填姓名學員',
+      role TEXT NOT NULL DEFAULT 'student',
+      listening INTEGER NOT NULL DEFAULT 0,
+      last_seen_ms INTEGER NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (course_id, client_id)
+    )
+  `).run();
+}
+
+async function ensureLiveAudioChunksTable(db) {
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS edu_live_audio_chunks (
+      course_id TEXT NOT NULL,
+      seq INTEGER NOT NULL,
+      data_b64 TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (course_id, seq)
+    )
+  `).run();
+}
+
 async function cfCallsFetch(env, path, method = 'POST', body = undefined) {
   const appId = String(env.CF_CALLS_APP_ID || '').trim();
   const appSecret = String(env.CF_CALLS_APP_SECRET || '').trim();
@@ -401,6 +428,23 @@ export async function onRequest(context) {
         audioRow = await db.prepare('SELECT active, sfu_session_id, track_name, started_at FROM edu_live_audio WHERE course_id = ?').bind(courseId).first();
       } catch { /* ignore if table not ready */ }
 
+      let onlineStudents = [];
+      try {
+        await ensureLivePresenceTable(db);
+        const cutoffMs = Date.now() - 20000;
+        const { results: presRows } = await db.prepare(
+          "SELECT client_id, learner_name, listening, updated_at FROM edu_live_presence WHERE course_id = ? AND role = 'student' AND last_seen_ms >= ? ORDER BY last_seen_ms DESC"
+        ).bind(courseId, cutoffMs).all();
+        onlineStudents = (presRows || []).map(r => ({
+          clientId: r.client_id,
+          name: r.learner_name || '未填姓名學員',
+          listening: Boolean(r.listening),
+          lastSeenAt: r.updated_at
+        }));
+      } catch { /* ignore if table not ready */ }
+
+      const listeningCount = onlineStudents.filter(s => s.listening).length;
+
       return json({
         courseId,
         currentSlide: session.current_slide,
@@ -408,14 +452,60 @@ export async function onRequest(context) {
         answers,
         voters,
         totalVotes: voters.length,
+        onlineCount: onlineStudents.length,
+        listeningCount,
+        onlineStudents,
         audio: {
           configured: Boolean(env.CF_CALLS_APP_ID && env.CF_CALLS_APP_SECRET),
           active: Boolean(audioRow?.active),
+          mode: audioRow?.sfu_session_id === 'https-chunked' ? 'https' : 'webrtc',
+          latestSeq: audioRow?.sfu_session_id === 'https-chunked' ? Number(audioRow?.track_name || 0) : 0,
           sfuSessionId: audioRow?.sfu_session_id || '',
           trackName: audioRow?.track_name || '',
           startedAt: audioRow?.started_at || ''
         }
       });
+    }
+
+    // 6.5 Lv.5 學員在線心跳 / 離開：POST /api/live/presence (高併發單列原子寫入)
+    if (route === 'live/presence' && method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const courseId = String(body.courseId || '').trim();
+      const clientId = String(body.clientId || '').trim();
+      if (!courseId || !clientId) {
+        return json({ error: '缺少 courseId 或 clientId' }, 400);
+      }
+      await ensureLivePresenceTable(db);
+
+      if (body.leaving === true) {
+        await db.prepare('DELETE FROM edu_live_presence WHERE course_id = ? AND client_id = ?')
+          .bind(courseId, clientId).run();
+        return json({ ok: true, left: true });
+      }
+
+      const learnerName = String(body.learnerName || '').trim() || '未填姓名學員';
+      const role = body.role === 'tutor' ? 'tutor' : 'student';
+      const listening = body.listening ? 1 : 0;
+      const nowMs = Date.now();
+      const ts = nowTaipei();
+
+      await db.prepare(`
+        INSERT INTO edu_live_presence (course_id, client_id, learner_name, role, listening, last_seen_ms, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(course_id, client_id) DO UPDATE SET
+          learner_name = excluded.learner_name,
+          role = excluded.role,
+          listening = excluded.listening,
+          last_seen_ms = excluded.last_seen_ms,
+          updated_at = excluded.updated_at
+      `).bind(courseId, clientId, learnerName, role, listening, nowMs, ts).run();
+
+      if (Math.random() < 0.05) {
+        await db.prepare('DELETE FROM edu_live_presence WHERE last_seen_ms < ?')
+          .bind(nowMs - 600000).run().catch(() => {});
+      }
+
+      return json({ ok: true, updatedAt: ts });
     }
 
     // 7. Lv.5 講師切頁或重置本題：POST /api/live/slide
@@ -504,9 +594,85 @@ export async function onRequest(context) {
       try { courseId = JSON.parse(rawText || '{}').courseId || ''; } catch { courseId = ''; }
       if (!courseId) return json({ error: '缺少 courseId' }, 400);
       await ensureLiveAudioTable(db);
+      await ensureLiveAudioChunksTable(db);
       const ts = nowTaipei();
       await db.prepare('UPDATE edu_live_audio SET active = 0, updated_at = ? WHERE course_id = ?').bind(ts, courseId).run();
+      await db.prepare('DELETE FROM edu_live_audio_chunks WHERE course_id = ?').bind(courseId).run();
       return json({ ok: true, courseId });
+    }
+
+    // 8.2.1 Lv.5 HTTPS 內網穿透語音上傳分段：POST /api/live/audio/chunk
+    if (route === 'live/audio/chunk' && method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const courseId = String(body.courseId || '').trim();
+      const dataB64 = String(body.dataB64 || '').trim();
+      if (!courseId || !dataB64) {
+        return json({ error: '缺少 courseId 或 dataB64' }, 400);
+      }
+      if (dataB64.length > 400000) {
+        return json({ error: '音訊分段過大' }, 413);
+      }
+      await ensureLiveAudioTable(db);
+      await ensureLiveAudioChunksTable(db);
+      const ts = nowTaipei();
+
+      const row = await db.prepare(`
+        INSERT INTO edu_live_audio_chunks (course_id, seq, data_b64, created_at)
+        VALUES (?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM edu_live_audio_chunks WHERE course_id = ?), ?, ?)
+        RETURNING seq
+      `).bind(courseId, courseId, dataB64, ts).first();
+      const nextSeq = Number(row?.seq || 1);
+
+      await db.prepare('DELETE FROM edu_live_audio_chunks WHERE course_id = ? AND seq <= ?')
+        .bind(courseId, nextSeq - 10).run();
+
+      await db.prepare(`
+        INSERT INTO edu_live_audio (course_id, active, sfu_session_id, track_name, started_at, updated_at)
+        VALUES (?, 1, 'https-chunked', ?, ?, ?)
+        ON CONFLICT(course_id) DO UPDATE SET
+          active = 1,
+          sfu_session_id = 'https-chunked',
+          track_name = excluded.track_name,
+          updated_at = excluded.updated_at
+      `).bind(courseId, String(nextSeq), ts, ts).run();
+
+      return json({ ok: true, seq: nextSeq });
+    }
+
+    // 8.2.2 Lv.5 HTTPS 內網穿透語音下載分段：GET /api/live/audio/chunk?courseId=...&seq=...
+    if (route === 'live/audio/chunk' && method === 'GET') {
+      const courseId = String(url.searchParams.get('courseId') || '').trim();
+      const seqParam = url.searchParams.get('seq');
+      if (!courseId) return json({ error: '缺少 courseId' }, 400);
+      await ensureLiveAudioChunksTable(db);
+
+      let chunk = null;
+      if (seqParam !== null && seqParam !== '') {
+        chunk = await db.prepare('SELECT seq, data_b64 FROM edu_live_audio_chunks WHERE course_id = ? AND seq = ?')
+          .bind(courseId, Number(seqParam)).first();
+      } else {
+        chunk = await db.prepare('SELECT seq, data_b64 FROM edu_live_audio_chunks WHERE course_id = ? ORDER BY seq DESC LIMIT 1')
+          .bind(courseId).first();
+      }
+      if (!chunk || !chunk.data_b64) {
+        return new Response('', { status: 404, headers: { 'Access-Control-Allow-Origin': '*' } });
+      }
+
+      const binStr = atob(chunk.data_b64);
+      const bytes = new Uint8Array(binStr.length);
+      for (let i = 0; i < binStr.length; i++) {
+        bytes[i] = binStr.charCodeAt(i);
+      }
+
+      return new Response(bytes, {
+        status: 200,
+        headers: {
+          'Content-Type': 'audio/wav',
+          'X-Audio-Seq': String(chunk.seq),
+          'Cache-Control': 'public, max-age=15',
+          'Access-Control-Allow-Origin': '*'
+        }
+      });
     }
 
     // 8.3 Lv.5 學員訂閱講師語音：POST /api/live/audio/subscribe

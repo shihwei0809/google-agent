@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1a73e8" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <title>N系列 BARCODE 出貨作業檢點 V35.1</title>
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet" />
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <script src="./pwa_offline_sync_template.js"></script>
+    <style>
+      body { font-family: 'Noto Sans TC', sans-serif; background-color: #f0f2f5; padding: 10px; margin: 0; color: #444; }
+      .container { max-width: 600px; margin: 0 auto; padding-bottom: 120px; }
+
+      /* PWA 安裝橫幅 (可關閉) */
+      #pwa-install-banner {
+        display: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+        background: #e8f0fe; border: 1px solid #d2e3fc; color: #1967d2;
+        padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; font-size: 13px; font-weight: bold;
+      }
+      .banner-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      .btn-install { background: #1a73e8; color: #fff; border: none; border-radius: 6px; padding: 6px 12px; font-weight: bold; cursor: pointer; font-size: 12px; }
+      .btn-dismiss { background: #fff; color: #5f6368; border: 1px solid #dadce0; border-radius: 6px; padding: 6px 10px; font-weight: bold; cursor: pointer; font-size: 12px; }
+
+      /* PWA 新版本自動更新橫幅 */
+      #updateBanner {
+        display: none; background: #137333; color: #fff; text-align: center;
+        padding: 10px 14px; border-radius: 10px; margin-bottom: 12px;
+        font-size: 13px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 6px rgba(19,115,51,0.3);
+      }
+
+      .header-bar { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 14px; }
+      h3 {
+        text-align: center; color: #1a73e8; margin: 0; font-weight: 700; font-size: 19px;
+      }
+      .header-actions {
+        display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; width: 100%;
+      }
+      .query-link, .settings-btn {
+        font-size: 13px; text-decoration: none; color: #555; font-weight: bold;
+        background: #fff; border: 1px solid #ddd; padding: 5px 12px; border-radius: 15px;
+        white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,0.08); cursor: pointer;
+      }
+      .query-link:hover, .settings-btn:hover { background: #f8f9fa; }
+
+      .top-control-bar { margin-bottom: 10px; display: flex; flex-direction: column; gap: 10px; }
+      .mode-switch { display: flex; gap: 5px; width: 100%; justify-content: space-between; }
+      .sub-control-bar { display: flex; gap: 5px; width: 100%; align-items: center; }
+
+      .mode-option {
+        background: white; padding: 10px 2px; border: 1px solid #dadce0; border-radius: 8px; cursor: pointer;
+        font-size: 13px; font-weight: bold; color: #5f6368; transition: all 0.2s ease;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; text-align: center; height: 50px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+      }
+      .mode-option:hover { border-color: #1a73e8; color: #1a73e8; }
+      .mode-option.active { border: 2px solid #1a73e8; background: #e8f0fe; color: #1a73e8; box-shadow: 0 2px 5px rgba(26, 115, 232, 0.2); }
+
+      input[type="radio"] { display: none; }
+
+      .select-wrapper { flex: 1; display: flex; align-items: center; padding: 8px 12px; background: white; border: 1px solid #dadce0; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); height: 40px; box-sizing: border-box; }
+      .select-wrapper label { font-size: 14px; font-weight: bold; color: #333; margin-right: 8px; white-space: nowrap; }
+      .custom-select { border: none; background: transparent; font-size: 15px; font-weight: bold; color: #1a73e8; outline: none; width: 100%; cursor: pointer; }
+      .qty-wrapper { display: none; background: #fff8e1; border-color: #fbbc04; }
+
+      .card { background: white; border-radius: 12px; padding: 15px; margin-bottom: 15px; box-shadow: 0 2px 4px rgba(0,0,0,0.08); border-left: 5px solid #ccc; }
+      .card-title { font-size: 16px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; color: #202124; }
+      .c-blue { border-left-color: #4285f4; } .c-green { border-left-color: #34a853; } .c-orange { border-left-color: #fbbc04; }
+
+      .input-group { display: flex; flex-direction: column; width: 100%; margin-bottom: 12px; }
+      .input-group label { font-size: 13px; color: #5f6368; margin-bottom: 5px; font-weight: 600; margin-left: 2px; }
+      .input-wrapper { position: relative; display: flex; align-items: center; width: 100%; }
+      .input-wrapper input { width: 100%; padding: 12px 75px 12px 12px; border: 1px solid #dadce0; border-radius: 8px; font-size: 16px; box-sizing: border-box; background: #fff; transition: border 0.2s; height: 48px; }
+      .input-wrapper input:focus { border-color: #4285f4; border-width: 2px; outline: none; padding-left: 11px; }
+      .action-icons { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: flex; gap: 6px; }
+      .icon-btn { cursor: pointer; border-radius: 6px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+      .scan-btn { background-color: #e8f0fe; color: #1a73e8; }
+      .clear-btn { background-color: #fce8e6; color: #d93025; }
+
+      .hidden-force { display: none !important; }
+      .toggle-btn { font-size: 13px; color: #1a73e8; cursor: pointer; background: #e8f0fe; padding: 4px 10px; border-radius: 12px; text-decoration: none; display: inline-block; }
+
+      #reader-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 9999; display: none; flex-direction: column; align-items: center; justify-content: center; }
+      #reader { width: 90%; max-width: 500px; background: #000; border-radius: 12px; overflow: hidden; }
+      #close-reader { margin-top: 20px; padding: 12px 30px; background: white; color: black; border: none; border-radius: 30px; font-weight: bold; font-size: 16px; cursor: pointer; }
+
+      .btn-check { width: 100%; padding: 15px; background: #1a73e8; color: white; font-size: 18px; font-weight: bold; border: none; border-radius: 8px; margin-top: 10px; cursor: pointer; box-shadow: 0 4px 6px rgba(26, 115, 232, 0.3); }
+      .btn-check:active { transform: scale(0.98); background: #185abc; }
+      .btn-check:disabled { background: #93c5fd; cursor: not-allowed; }
+      .btn-clear { background: none; color: #5f6368; margin-top: 14px; width: 100%; border: none; text-decoration: underline; cursor: pointer; font-size: 14px; padding: 10px; }
+
+      #result { position: fixed; bottom: 20px; left: 5%; right: 5%; width: 90%; max-width: 560px; margin: 0 auto; padding: 15px; text-align: left; font-weight: bold; border-radius: 12px; display: none; z-index: 999; box-shadow: 0 4px 15px rgba(0,0,0,0.3); box-sizing: border-box; cursor: pointer; }
+      .success { background-color: #e6f4ea; color: #137333; border: 1px solid #ceead6; text-align: center !important; }
+      .error { background-color: #fce8e6; color: #c5221f; border: 1px solid #fad2cf; }
+      .offline-saved { background-color: #fef3c7; color: #92400e; border: 1px solid #fcd34d; text-align: center !important; }
+
+      /* 設定 Modal */
+      #settings-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 9500; display: none; align-items: center; justify-content: center; padding: 16px; }
+      .settings-box { background: #fff; border-radius: 12px; padding: 18px; width: 100%; max-width: 480px; box-shadow: 0 8px 30px rgba(0,0,0,0.25); }
+      .settings-box h4 { margin: 0 0 12px 0; color: #1a73e8; font-size: 17px; }
+      .settings-box label { display: block; font-size: 12px; font-weight: bold; color: #555; margin-bottom: 6px; }
+      .settings-box input[type="text"] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font-size: 13px; margin-bottom: 10px; }
+      .settings-info { font-size: 12px; color: #5f6368; background: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 8px; padding: 10px; margin-bottom: 12px; line-height: 1.5; }
+      .settings-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+      .s-btn { padding: 8px 14px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; font-size: 13px; }
+      .s-btn-primary { background: #1a73e8; color: #fff; }
+      .s-btn-secondary { background: #e8f0fe; color: #1a73e8; }
+      .s-btn-warn { background: #fef3c7; color: #92400e; }
+      .s-btn-cancel { background: #eee; color: #333; }
+
+      .footer-meta {
+        margin-top: 24px; text-align: right; font-size: 12px; color: #80868b;
+        border-top: 1px solid #e0e0e0; padding-top: 10px;
+      }
+    </style>
+  </head>
+  <body onload="initPage()">
+    <div id="reader-modal"><div id="reader"></div><button id="close-reader" onclick="stopScanner()">關閉鏡頭</button></div>
+
+    <div id="settings-modal">
+      <div class="settings-box">
+        <h4>⚙️ 系統與 Google 試算表連線設定</h4>
+        <label for="gasUrlInput">Google Apps Script Web App 網址 (寫入 Google 試算表)：</label>
+        <input type="text" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
+        <div class="settings-info" id="rulesStatusBox">規則狀態讀取中...</div>
+        <div class="settings-btns">
+          <button class="s-btn s-btn-secondary" onclick="syncRulesFromCloud(true)">🔄 同步試算表規則</button>
+          <button class="s-btn s-btn-warn" onclick="manualFlushQueue()">🚀 立即補傳離線佇列</button>
+          <button class="s-btn s-btn-cancel" onclick="closeSettingsModal()">關閉</button>
+          <button class="s-btn s-btn-primary" onclick="saveSettings()">💾 儲存網址</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="container">
+      <div id="pwa-install-banner">
+        <span>📱 可將本系統安裝到手機/電腦桌面，離線也能掃描！</span>
+        <div class="banner-actions">
+          <button class="btn-install" id="btnInstallPwa">立即安裝</button>
+          <button class="btn-dismiss" id="btnDismissPwa">稍後</button>
+        </div>
+      </div>
+
+      <div id="updateBanner">🎉 系統已發布新版本！點擊此處立即更新 🔄</div>
+
+      <div class="header-bar">
+        <h3>🔍 N系列BARCODE出貨作業檢點 V35.1</h3>
+        <div class="header-actions">
+          <span id="syncBadge"></span>
+          <a href="#" id="queryHistoryLink" target="_blank" class="query-link">📊 查詢出貨紀錄</a>
+          <button type="button" class="settings-btn" onclick="openSettingsModal()">⚙️ 設定</button>
+        </div>
+      </div>
+
+      <div class="top-control-bar">
+        <div class="mode-switch">
+          <label class="mode-option active" id="opt-full"><input type="radio" name="checkMode" value="ship_full" checked><span>整板出貨</span></label>
+          <label class="mode-option" id="opt-mixed"><input type="radio" name="checkMode" value="ship_mixed"><span>混板出貨</span></label>
+          <label class="mode-option" id="opt-loose"><input type="radio" name="checkMode" value="ship_loose"><span>散桶</span></label>
+          <label class="mode-option" id="opt-az"><input type="radio" name="checkMode" value="ship_az"><span>AZ檢查</span></label>
+        </div>
+
+        <div class="sub-control-bar">
+          <div class="select-wrapper">
+            <label>場所:</label>
+            <select id="workLocation" class="custom-select">
+              <option value="彰濱二廠" selected>彰濱二廠</option>
+              <option value="彰濱一廠">彰濱一廠</option>
+            </select>
+          </div>
+          <div class="select-wrapper qty-wrapper" id="qty-wrapper">
+            <label>數量:</label>
+            <select id="barrelCount" class="custom-select" onchange="updateLayout()">
+              <option value="1">1 桶</option>
+              <option value="2">2 桶</option>
+              <option value="3">3 桶</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <script>
+        function createInput(label, id, placeholder, wrapperId) {
+          var wrapAttr = wrapperId ? `id="${wrapperId}"` : '';
+          return `<div class="input-group" ${wrapAttr}><label>${label}</label><div class="input-wrapper"><input type="text" id="${id}" placeholder="${placeholder}"><div class="action-icons"><div class="icon-btn scan-btn" onclick="startScanner('${id}')">📷</div><div class="icon-btn clear-btn" onclick="clearOne('${id}')">✕</div></div></div></div>`;
+        }
+      </script>
+
+      <div class="card c-blue">
+        <div class="card-title">📦 1. 現場作業桶槽</div>
+        <script>document.write(createInput('桶1 批號','f0','掃描批號QR'));</script>
+        <script>document.write(createInput('桶1 料號','f1','掃描料號貼紙'));</script>
+        <div id="row-tank-2">
+          <script>document.write(createInput('桶2 批號','f2','掃描批號QR'));</script>
+          <script>document.write(createInput('桶2 料號','f3','掃描料號貼紙'));</script>
+        </div>
+        <div id="row-tank-3">
+          <script>document.write(createInput('桶3 批號','f4','掃描批號QR'));</script>
+          <script>document.write(createInput('桶3 料號','f5','掃描料號貼紙'));</script>
+        </div>
+        <div id="row-tank-4">
+          <script>document.write(createInput('桶4 批號','f6','掃描批號QR'));</script>
+          <script>document.write(createInput('桶4 料號','f7','掃描料號貼紙'));</script>
+        </div>
+      </div>
+
+      <div class="card c-green" id="card-master">
+        <div class="card-title">🧩 2. 四合一標籤</div>
+        <script>document.write(createInput('四合一 料號 (必填)','f8','掃描'));</script>
+        <script>document.write(createInput('4in1 批號1 (對應桶1)','f9','掃描'));</script>
+        <div id="wrap-batch-2"><script>document.write(createInput('4in1 批號2 (對應桶2)','f10','掃描'));</script></div>
+        <div id="wrap-batch-3"><script>document.write(createInput('4in1 批號3 (對應桶3)','f11','掃描'));</script></div>
+        <div id="wrap-batch-4"><script>document.write(createInput('4in1 批號4 (對應桶4)','f12','掃描'));</script></div>
+      </div>
+
+      <div class="card c-orange" id="card-wh">
+        <div class="card-title">
+          📄 3. 繳庫單
+          <span class="toggle-btn" onclick="toggleThirdBatch()" id="btn-toggle-3">+ 新增第3批</span>
+        </div>
+        <script>document.write(createInput('繳庫 料號','f13','掃描'));</script>
+        <script>document.write(createInput('繳庫 批號1','f14','掃描'));</script>
+        <script>document.write(createInput('繳庫 批號2','f15','掃描'));</script>
+        <div class="hidden-force" id="row-wh-3">
+          <script>document.write(createInput('繳庫 批號3 (選填)','f16','極少數混3批時使用'));</script>
+        </div>
+      </div>
+
+      <button class="btn-check" id="btnSubmit" onclick="handleSubmit()">🚀 巡檢核對並寫入 Google 試算表</button>
+      <button class="btn-clear" onclick="manualClear()">清空重掃</button>
+
+      <div class="footer-meta">
+        <span id="envLabel">PWA 獨立安裝版</span> ｜ <span>v35.1.0 ｜ 製作人 shihwei0809</span>
+      </div>
+    </div>
+
+    <div id="result"></div>
+
+    <script>
+      var DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzJ3_OUBRFZd4VDHtfpmzRS_xJ2B0YMK-meTCOaEliMC7wScFD4Ll3ylXZxLLfbY4yT/exec';
+      var STORAGE_GAS_URL = 'n_series_gas_url';
+      var STORAGE_RULES_KEY = 'n_series_barcode_rules';
+      var STORAGE_RULES_TIME_KEY = 'n_series_barcode_rules_sync_at';
+      var STORAGE_LOCATIONS_KEY = 'n_series_work_locations';
+
+      var currentMode = 'ship_full';
+      var html5QrCode;
+      var currentInputId = '';
+      var inputTimer = null;
+      var deferredPrompt = null;
+      var syncMgr = null;
+
+      function getGasUrl() {
+        return (localStorage.getItem(STORAGE_GAS_URL) || DEFAULT_GAS_URL).trim();
+      }
+
+      function isCloudflarePagesEnv() {
+        var host = window.location.hostname || '';
+        return host.endsWith('.pages.dev') || (window.location.protocol === 'https:' && host !== 'localhost' && host !== '127.0.0.1');
+      }
+
+      function getDefaultRules() {
+        return [
+          { enabled: true, name: '1字頭通用預設', keywords: ['*'], prefix: '1', lengths: [20], suffixes: ['TS', 'TW'], mustContain: [], reversePrefixCheck: false },
+          { enabled: true, name: '7字頭通用預設', keywords: ['*'], prefix: '7', lengths: [29], suffixes: [], mustContain: ['-T0'], reversePrefixCheck: true }
+        ];
+      }
+
+      function getCachedRules() {
+        try {
+          var raw = localStorage.getItem(STORAGE_RULES_KEY);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          }
+        } catch (e) {}
+        return getDefaultRules();
+      }
+
+      // ==========================================
+      // 與 Code.gs v35.0 一致的本地條碼檢查與交叉核對邏輯 (支援離線即時卡控)
+      // ==========================================
+      function toHalfWidth(str) {
+        if (!str) return '';
+        return str.toString().replace(/[\uff01-\uff5e]/g, function(ch) {
+          return String.fromCharCode(ch.charCodeAt(0) - 0xfee0);
+        }).replace(/\u3000/g, ' ');
+      }
+      function normalizeBatch(str) {
+        if (!str) return '';
+        return toHalfWidth(str).replace(/[^a-zA-Z0-9]/g, '');
+      }
+      function extractRealBatch(fullString) {
+        if (!fullString) return '';
+        var s = fullString.toString().trim();
+        if (s.indexOf('@') !== -1 && s.indexOf('+') !== -1) {
+          var parts = s.split('@');
+          if (parts.length > 1) return parts[1];
+        }
+        return s;
+      }
+      function extractBatchForWarehouse(fullString) {
+        var s = extractRealBatch(fullString);
+        if (s.indexOf('+') !== -1) s = s.split('+')[0];
+        if (s.indexOf(' ') !== -1) s = s.split(/\s+/)[0];
+        return s;
+      }
+      function cleanMatMaster(str) {
+        if (!str) return '';
+        var s = str.toString().trim().toUpperCase();
+        if (s.indexOf(' ') > -1) s = s.split(' ')[0];
+        return s.replace(/^\d+L/, 'L');
+      }
+      function parse1SeriesBarcode(boxBarcode) {
+        if (!boxBarcode) return null;
+        var s = String(boxBarcode).trim();
+        var len = s.length;
+        if (!s.startsWith('1') || (len !== 20 && len !== 24)) return null;
+        return {
+          len: len,
+          mat: (len === 24) ? s.substring(1, 14).trim() : s.substring(1, 10).trim(),
+          expiry: (len === 24) ? s.substring(14, 22) : s.substring(10, 18),
+          suffix: s.substring(len - 2).toUpperCase()
+        };
+      }
+      function extractRealMat(fullString) {
+        if (!fullString) return '';
+        var s = fullString.toString().trim();
+        if (s.indexOf('@') !== -1) {
+          var parts = s.split('@');
+          var part1 = parts[0];
+          if (part1.length > 14) return part1.substring(14);
+          return part1;
+        }
+        if (s.startsWith('1') && (s.length === 20 || s.length === 24)) {
+          var p1 = parse1SeriesBarcode(s);
+          if (p1 && p1.mat) return cleanMatMaster(p1.mat);
+        }
+        return cleanMatMaster(s);
+      }
+      function getBatchBase(str) {
+        var s = String(str).trim();
+        if (s.indexOf('+') !== -1) return s.split('+')[0];
+        if (s.indexOf(' ') !== -1) return s.split(' ')[0];
+        return s;
+      }
+      function ruleMatchesKeywords(rule, allFieldsUpper) {
+        if (!rule || !rule.keywords) return false;
+        for (var i = 0; i < rule.keywords.length; i++) {
+          var kw = rule.keywords[i];
+          if (kw === '*') return true;
+          if (allFieldsUpper && allFieldsUpper.indexOf(kw) !== -1) return true;
+        }
+        return false;
+      }
+      function resolveRuleForCode(code, allFieldsUpper, rules) {
+        if (!code || !rules || rules.length === 0) return null;
+        var sUpper = String(code).trim().toUpperCase();
+        var specific = [];
+        var generic = [];
+        for (var i = 0; i < rules.length; i++) {
+          var r = rules[i];
+          if (!r.enabled || !r.prefix) continue;
+          if (sUpper.indexOf(r.prefix) !== 0) continue;
+          var isGeneric = (r.keywords.indexOf('*') !== -1);
+          if (!isGeneric && ruleMatchesKeywords(r, allFieldsUpper)) specific.push(r);
+          else if (isGeneric) generic.push(r);
+        }
+        var candidates = specific.length > 0 ? specific : generic;
+        if (candidates.length === 0) return null;
+        var best = candidates[0];
+        for (var j = 1; j < candidates.length; j++) {
+          if (candidates[j].prefix.length > best.prefix.length) best = candidates[j];
+        }
+        return best;
+      }
+      function checkBarcodeFormatByRules(code, allFieldsUpper, rules) {
+        var s = String(code).trim();
+        if (s === '') return 'OK';
+        var sUpper = s.toUpperCase();
+        var len = s.length;
+        var rule = resolveRuleForCode(s, allFieldsUpper, rules);
+        if (rule) {
+          if (rule.lengths && rule.lengths.length > 0 && rule.lengths.indexOf(len) === -1) {
+            return '❌ 格式錯誤！\n👉 [' + rule.name + ' / ' + rule.prefix + '開頭] 長度需為 ' + rule.lengths.join(' 或 ') + ' 碼 (目前 ' + len + ' 碼)';
+          }
+          if (rule.suffixes && rule.suffixes.length > 0) {
+            var suffixOk = rule.suffixes.some(function(suf) { return len >= suf.length && sUpper.substring(len - suf.length) === suf; });
+            if (!suffixOk) {
+              var actualSuf = (len >= 2) ? sUpper.substring(len - 2) : sUpper;
+              return '❌ 格式錯誤！\n👉 [' + rule.name + ' / ' + rule.prefix + '開頭] 必須以 \'' + rule.suffixes.join('\' 或 \'') + '\' 結尾 (目前為 ' + actualSuf + ')';
+            }
+          }
+          if (rule.mustContain && rule.mustContain.length > 0) {
+            var containOk = rule.mustContain.some(function(tok) { return sUpper.indexOf(tok) !== -1; });
+            if (!containOk) {
+              return '❌ 格式錯誤！\n👉 [' + rule.name + ' / ' + rule.prefix + '開頭] 需包含 \'' + rule.mustContain.join('\' 或 \'') + '\'';
+            }
+          }
+        }
+        for (var rIdx = 0; rIdx < rules.length; rIdx++) {
+          var revRule = rules[rIdx];
+          if (!revRule.enabled || !revRule.reversePrefixCheck || !revRule.mustContain || revRule.mustContain.length === 0) continue;
+          if (!ruleMatchesKeywords(revRule, allFieldsUpper)) continue;
+          for (var m = 0; m < revRule.mustContain.length; m++) {
+            var token = revRule.mustContain[m];
+            if (sUpper.indexOf(token) !== -1 && sUpper.indexOf(revRule.prefix) !== 0) {
+              return '❌ 格式錯誤！\n👉 含有 \'' + token + '\' 必須以 \'' + revRule.prefix + '\' 開頭';
+            }
+          }
+        }
+        return 'OK';
+      }
+      function validate17SeriesLocal(val, label, errors, allFieldsUpper, rules) {
+        if (!val || String(val).trim() === '') return;
+        var realVal = extractRealBatch(val);
+        if (realVal.indexOf('+') !== -1) realVal = realVal.split('+')[0];
+        var res = checkBarcodeFormatByRules(realVal, allFieldsUpper, rules);
+        if (res !== 'OK') errors.push('❌ [' + label + '] ' + res);
+      }
+      function verifyPairStrictLocal(scanVal, masterVal, allFieldsUpper, rules) {
+        var scan = String(scanVal).trim();
+        var master = String(masterVal).trim();
+        if (scan === '' || master === '') return { pass: false, msg: '資料空白' };
+        var matchedRule = resolveRuleForCode(scan, allFieldsUpper, rules);
+        var is1Series = scan.startsWith('1') && matchedRule && (checkBarcodeFormatByRules(scan, allFieldsUpper, rules) === 'OK');
+        if (is1Series) {
+          if (scan === master) return { pass: true, msg: 'OK' };
+          if (scan.indexOf(master) !== -1 && master.length > 5) return { pass: true, msg: 'OK' };
+          return { pass: false, msg: '1字頭比對失敗' };
+        }
+        if (scan.indexOf('@') !== -1) {
+          var parts = scan.split('@');
+          var processedScan = (parts.length > 1 ? parts[1] : scan).replace(/\+/g, '').replace(/\s+/g, '');
+          var processedMaster = (master.length > 0 ? master.substring(1) : master).replace(/\s+/g, '');
+          return processedScan === processedMaster ? { pass: true, msg: 'OK' } : { pass: false, msg: 'QR比對失敗' };
+        }
+        if (scan.replace(/\s+/g, '') === master.replace(/\s+/g, '')) return { pass: true, msg: 'OK' };
+        return { pass: false, msg: '數值不一致' };
+      }
+
+      function validateLocally(f, mode) {
+        var rules = getCachedRules();
+        var allFieldsUpper = f.join(' ').toUpperCase();
+        var allErrors = [];
+        var tankMap = [
+          { batch: 0, mat: 1, name: '第一桶', masterBatchIdx: 9 },
+          { batch: 2, mat: 3, name: '第二桶', masterBatchIdx: 10 },
+          { batch: 4, mat: 5, name: '第三桶', masterBatchIdx: 11 },
+          { batch: 6, mat: 7, name: '第四桶', masterBatchIdx: 12 }
+        ];
+
+        if (mode === 'ship_az') {
+          var activeTankCount = 0;
+          var firstTankMaterial = '';
+          var rawBatches = [];
+          var seenAz = {};
+          for (var i = 0; i < tankMap.length; i++) {
+            var item = tankMap[i];
+            var rawBatch = f[item.batch].trim();
+            var rawMat = f[item.mat].trim();
+            if (rawBatch !== '' || rawMat !== '') {
+              activeTankCount++;
+              rawBatches.push(rawBatch);
+              validate17SeriesLocal(rawBatch, item.name + ' 批號', allErrors, allFieldsUpper, rules);
+              var norm = normalizeBatch(rawBatch);
+              if (norm !== '') {
+                if (seenAz[norm]) allErrors.push('❌ [' + item.name + '] 重複掃描！(與 ' + seenAz[norm] + ' 相同)');
+                else seenAz[norm] = item.name;
+              }
+              var cleanMat = cleanMatMaster(rawMat);
+              if (firstTankMaterial === '') firstTankMaterial = cleanMat;
+              if (cleanMat !== firstTankMaterial) allErrors.push('❌ [' + item.name + '] 料號異常！與第一桶不同。');
+              if (rawBatch.indexOf('@') !== -1) {
+                var qrMat = extractRealMat(rawBatch);
+                if (qrMat !== '' && qrMat !== cleanMat) allErrors.push('❌ [' + item.name + '] 貼紙錯誤！QR料號與掃描料號不符');
+              }
+            }
+          }
+          if (activeTankCount === 0) return { status: 'error', message: '⚠️ 未偵測到任何資料' };
+          if (rawBatches.length > 1) {
+            var base1 = getBatchBase(rawBatches[0]);
+            var len1 = rawBatches[0].length;
+            for (var k = 1; k < rawBatches.length; k++) {
+              if (getBatchBase(rawBatches[k]) !== base1) allErrors.push('❌ AZ批號不一致！第' + (k + 1) + '桶與第1桶批號主體不同。');
+              if (Math.abs(len1 - rawBatches[k].length) > 10) allErrors.push('❌ AZ長度異常！');
+            }
+          }
+        } else {
+          var rawMasterMat = f[8].trim();
+          var masterMaterial = cleanMatMaster(rawMasterMat);
+          if (!masterMaterial) return { status: 'error', message: '❌ [四合一料號] 為必填項目！' };
+          validate17SeriesLocal(rawMasterMat, '四合一料號', allErrors, allFieldsUpper, rules);
+
+          var activeCount = 0;
+          var activeBatchesShort = [];
+          var collectedBatchBases = [];
+          var seenDrums = {};
+          for (var t = 0; t < tankMap.length; t++) {
+            var tk = tankMap[t];
+            var tankRawBatch = f[tk.batch].trim();
+            var tankInputMat = f[tk.mat].trim();
+            var masterBatchVal = f[tk.masterBatchIdx].trim();
+            if (tankRawBatch !== '' || tankInputMat !== '') {
+              activeCount++;
+              validate17SeriesLocal(tankRawBatch, tk.name + ' 批號', allErrors, allFieldsUpper, rules);
+              var normBatch = normalizeBatch(tankRawBatch);
+              if (normBatch !== '') {
+                if (seenDrums[normBatch]) allErrors.push('❌ [' + tk.name + '] 重複掃描！(與' + seenDrums[normBatch] + '相同)');
+                else seenDrums[normBatch] = tk.name;
+              }
+              var tankCleanMat = cleanMatMaster(tankInputMat);
+              if (tankCleanMat !== masterMaterial) allErrors.push('❌ [' + tk.name + '] 料號異常！\n👉 現場: ' + tankCleanMat + '\n👉 單據: ' + masterMaterial);
+              if (tankRawBatch.indexOf('@') !== -1) {
+                var qMat = extractRealMat(tankRawBatch);
+                if (qMat !== '' && qMat !== tankCleanMat) allErrors.push('❌ [' + tk.name + '] 貼紙錯誤！\nQR內碼: ' + qMat + '\n與掃描不符。');
+              }
+              if (masterBatchVal === '') {
+                allErrors.push('❌ [' + tk.name + '] 對應的「四合一單據批號」未輸入！');
+              } else {
+                var vr = verifyPairStrictLocal(tankRawBatch, masterBatchVal, allFieldsUpper, rules);
+                if (!vr.pass) allErrors.push('❌ [' + tk.name + '] 與四合一單據不符！\n👉 現場: ' + tankRawBatch + '\n👉 單據: ' + masterBatchVal);
+              }
+              collectedBatchBases.push({ base: getBatchBase(tankRawBatch) });
+              activeBatchesShort.push(extractBatchForWarehouse(tankRawBatch));
+            }
+          }
+          if (activeCount === 0) return { status: 'error', message: '⚠️ 未偵測到任何現場桶槽資料！' };
+          if (mode === 'ship_full' && collectedBatchBases.length > 1) {
+            var stdBase = collectedBatchBases[0].base;
+            for (var c = 1; c < collectedBatchBases.length; c++) {
+              if (collectedBatchBases[c].base !== stdBase) allErrors.push('❌ 整板批號異常！不同批號不可混在同板');
+            }
+          }
+          var activeMasterCount = 0;
+          for (var m = 9; m <= 12; m++) if (f[m].trim() !== '') activeMasterCount++;
+          if (activeCount !== activeMasterCount) allErrors.push('❌ 數量異常！現場 ' + activeCount + ' 桶 vs 四合一 ' + activeMasterCount + ' 筆');
+          if (cleanMatMaster(f[13].trim()) !== masterMaterial) allErrors.push('❌ [繳庫單] 料號異常！');
+
+          var whB1 = f[14].trim(), whB2 = f[15].trim(), whB3 = f[16].trim();
+          if (whB1 === '' && whB2 === '' && whB3 === '') {
+            allErrors.push('❌ [繳庫單] 未掃描任何批號！');
+          } else {
+            var tempBatches = activeBatchesShort.slice();
+            var checkRemove = function(val) {
+              if (val === '') return true;
+              var whNorm = normalizeBatch(extractBatchForWarehouse(val));
+              for (var idx = 0; idx < tempBatches.length; idx++) {
+                var fNorm = normalizeBatch(tempBatches[idx]);
+                if (fNorm === whNorm || fNorm === '2' + whNorm || whNorm === '2' + fNorm) {
+                  tempBatches.splice(idx, 1);
+                  return true;
+                }
+              }
+              return false;
+            };
+            if (!checkRemove(whB1)) allErrors.push('❌ [繳庫單批號1] 異常！現場沒掃到。');
+            if (!checkRemove(whB2)) allErrors.push('❌ [繳庫單批號2] 異常！現場沒掃到。');
+            if (!checkRemove(whB3)) allErrors.push('❌ [繳庫單批號3] 異常！現場沒掃到。');
+
+            var whInputs = [whB1, whB2, whB3].filter(Boolean).map(function(x) { return normalizeBatch(extractBatchForWarehouse(x)); });
+            var uniq = [];
+            activeBatchesShort.forEach(function(b) {
+              var n = normalizeBatch(b);
+              if (uniq.indexOf(n) === -1) uniq.push(n);
+            });
+            uniq.forEach(function(needed) {
+              var ok = whInputs.some(function(inp) { return inp === needed || inp === '2' + needed || needed === '2' + inp; });
+              if (!ok) allErrors.push('❌ 繳庫單漏打！現場有但繳庫單沒填。');
+            });
+          }
+        }
+        return allErrors.length > 0 ? { status: 'error', message: allErrors.join('\n\n') } : { status: 'ok' };
+      }
+
+      // ==========================================
+      // 傳輸層：Cloudflare Pages 走 /api/gas 代理；本機 PWA 直連 GAS (text/plain 避開 CORS 預檢)
+      // ==========================================
+      async function postToGas(payloadObj) {
+        var gasUrl = getGasUrl();
+        var useProxy = isCloudflarePagesEnv();
+        var endpoint = useProxy ? '/api/gas' : gasUrl;
+        var headers = { 'Content-Type': 'text/plain;charset=utf-8' };
+        if (useProxy) headers['X-GAS-URL'] = gasUrl;
+
+        var res = await fetch(endpoint, {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify(payloadObj),
+          redirect: 'follow'
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        var txt = await res.text();
+        return JSON.parse(txt);
+      }
+
+      function getCachedLocations() {
+        try {
+          var raw = localStorage.getItem(STORAGE_LOCATIONS_KEY);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          }
+        } catch (e) {}
+        return ['彰濱二廠', '彰濱一廠'];
+      }
+
+      function renderWorkLocations(locations) {
+        if (!Array.isArray(locations) || locations.length === 0) return;
+        var sel = document.getElementById('workLocation');
+        if (!sel) return;
+        var savedLoc = localStorage.getItem('s_workLocation') || sel.value;
+        sel.innerHTML = '';
+        locations.forEach(function(loc) {
+          var opt = document.createElement('option');
+          opt.value = loc;
+          opt.textContent = loc;
+          sel.appendChild(opt);
+        });
+        if (savedLoc && locations.indexOf(savedLoc) !== -1) {
+          sel.value = savedLoc;
+        }
+      }
+
+      async function syncRulesFromCloud(showAlert) {
+        if (!navigator.onLine) {
+          if (showAlert) alert('目前處於離線狀態，無法同步試算表規則。');
+          updateRulesStatusBox();
+          return;
+        }
+        try {
+          var gasUrl = getGasUrl();
+          var useProxy = isCloudflarePagesEnv();
+          var url = useProxy ? '/api/gas?action=rules' : (gasUrl + (gasUrl.indexOf('?') === -1 ? '?' : '&') + 'action=rules');
+          var headers = useProxy ? { 'X-GAS-URL': gasUrl } : {};
+          var res = await fetch(url, { method: 'GET', headers: headers, redirect: 'follow' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          var data = await res.json();
+          if (data && data.status === 'ok' && Array.isArray(data.rules)) {
+            localStorage.setItem(STORAGE_RULES_KEY, JSON.stringify(data.rules));
+            localStorage.setItem(STORAGE_RULES_TIME_KEY, new Date().toLocaleString('zh-TW'));
+            if (Array.isArray(data.locations) && data.locations.length > 0) {
+              localStorage.setItem(STORAGE_LOCATIONS_KEY, JSON.stringify(data.locations));
+              renderWorkLocations(data.locations);
+            }
+            updateRulesStatusBox();
+            if (showAlert) alert('✅ 已從 Google 試算表同步 ' + data.rules.length + ' 條規則與 ' + getCachedLocations().length + ' 個廠區！');
+          } else {
+            throw new Error('回傳格式不符（請確認 GAS 已更新至 v35.1）');
+          }
+        } catch (err) {
+          updateRulesStatusBox();
+          if (showAlert) alert('⚠️ 同步規則失敗（將先使用本機快取規則）：\n' + err.message);
+        }
+      }
+
+      function updateRulesStatusBox() {
+        var box = document.getElementById('rulesStatusBox');
+        if (!box) return;
+        var rules = getCachedRules();
+        var locs = getCachedLocations();
+        var syncAt = localStorage.getItem(STORAGE_RULES_TIME_KEY) || '尚未同步（使用預設通用規則）';
+        box.innerHTML = '📋 目前已載入 <b>' + rules.length + '</b> 條有效規則<br>🏭 廠區清單：' + locs.join('、') + '<br>🕒 最後同步時間：' + syncAt;
+      }
+
+      function initPage() {
+        document.getElementById('envLabel').textContent = isCloudflarePagesEnv() ? 'Cloudflare 雲端正式版' : 'PWA 獨立安裝版';
+        updateQueryLink();
+        setupPwaInstallAndSw();
+        initOfflineSync();
+
+        setupAutoHide();
+        $('input[name="checkMode"]').change(function() { setMode(this.value); });
+        setMode('ship_full');
+
+        renderWorkLocations(getCachedLocations());
+        var savedLoc = localStorage.getItem('s_workLocation');
+        if (savedLoc) $('#workLocation').val(savedLoc);
+        $('#workLocation').change(function() { localStorage.setItem('s_workLocation', $(this).val()); });
+
+        setupSmartJump();
+        syncRulesFromCloud(false);
+        setTimeout(function() { var f = document.getElementById('f0'); if (f) f.focus(); }, 300);
+      }
+
+      function updateQueryLink() {
+        var link = document.getElementById('queryHistoryLink');
+        if (link) {
+          var gasUrl = getGasUrl();
+          link.href = gasUrl + (gasUrl.indexOf('?') === -1 ? '?' : '&') + 'page=query';
+        }
+      }
+
+      function initOfflineSync() {
+        if (typeof OfflineSyncManager === 'undefined') return;
+        syncMgr = new OfflineSyncManager({
+          storageKey: 'n_series_barcode_offline_queue',
+          badgeElementId: 'syncBadge',
+          syncHandler: async function(item) {
+            var res = await postToGas(item.body);
+            if (res && res.status === 'error') {
+              throw new Error(res.message || '雲端核對失敗');
+            }
+            return res;
+          }
+        });
+      }
+
+      function setupPwaInstallAndSw() {
+        var banner = document.getElementById('pwa-install-banner');
+        var btnInstall = document.getElementById('btnInstallPwa');
+        var btnDismiss = document.getElementById('btnDismissPwa');
+
+        window.addEventListener('beforeinstallprompt', function(e) {
+          e.preventDefault();
+          deferredPrompt = e;
+          if (!sessionStorage.getItem('pwa_install_dismissed')) {
+            banner.style.display = 'flex';
+          }
+        });
+
+        btnInstall.addEventListener('click', async function() {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          await deferredPrompt.userChoice;
+          deferredPrompt = null;
+          banner.style.display = 'none';
+        });
+
+        btnDismiss.addEventListener('click', function() {
+          banner.style.display = 'none';
+          sessionStorage.setItem('pwa_install_dismissed', '1');
+        });
+
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.register('./sw.js').then(function(reg) {
+            reg.update();
+            reg.onupdatefound = function() {
+              var newWorker = reg.installing;
+              if (!newWorker) return;
+              newWorker.onstatechange = function() {
+                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                  var updateBanner = document.getElementById('updateBanner');
+                  updateBanner.style.display = 'block';
+                  updateBanner.onclick = function() { window.location.reload(true); };
+                }
+              };
+            };
+          }).catch(function(err) {
+            console.warn('SW 註冊失敗:', err);
+          });
+        }
+      }
+
+      function openSettingsModal() {
+        document.getElementById('gasUrlInput').value = getGasUrl();
+        updateRulesStatusBox();
+        document.getElementById('settings-modal').style.display = 'flex';
+      }
+      function closeSettingsModal() {
+        document.getElementById('settings-modal').style.display = 'none';
+      }
+      function saveSettings() {
+        var val = document.getElementById('gasUrlInput').value.trim();
+        if (!val || val.indexOf('https://script.google.com/') !== 0) {
+          alert('請輸入有效的 Google Apps Script Web App 網址（https://script.google.com/...）');
+          return;
+        }
+        localStorage.setItem(STORAGE_GAS_URL, val);
+        updateQueryLink();
+        alert('✅ 已儲存 GAS 網址！');
+        syncRulesFromCloud(true);
+      }
+      function manualFlushQueue() {
+        if (!syncMgr) return;
+        if (!navigator.onLine) {
+          alert('目前裝置離線，無法補傳。');
+          return;
+        }
+        syncMgr.flushQueue();
+      }
+
+      function toggleThirdBatch() {
+        var row = document.getElementById('row-wh-3');
+        var btn = document.getElementById('btn-toggle-3');
+        if (row.classList.contains('hidden-force')) {
+          row.classList.remove('hidden-force');
+          btn.innerText = '- 隱藏第3批';
+          document.getElementById('f16').focus();
+        } else {
+          row.classList.add('hidden-force');
+          btn.innerText = '+ 新增第3批';
+          document.getElementById('f16').value = '';
+        }
+      }
+
+      function setupAutoHide() {
+        $(document).ready(function() {
+          $(document).on('click touchstart', function(e) {
+            if (!$(e.target).closest('#result, .btn-check').length) {
+              if ($('#result').is(':visible') && $('#result').hasClass('error')) {
+                $('#result').fadeOut(300);
+              }
+            }
+          });
+          $('input, select').on('focus click', function() { $('#result').fadeOut(300); });
+        });
+      }
+
+      function setupSmartJump() {
+        document.addEventListener('input', function(e) {
+          if (e.target.tagName === 'INPUT' && e.target.type === 'text' && e.target.id !== 'gasUrlInput') {
+            if (inputTimer) clearTimeout(inputTimer);
+            inputTimer = setTimeout(function() {
+              if (e.target.value.trim() !== '') handleInputComplete(e.target.id, e.target.value.trim());
+            }, 250);
+          }
+        });
+        document.addEventListener('keydown', function(e) {
+          if (e.target.tagName === 'INPUT' && e.target.type === 'text' && e.target.id !== 'gasUrlInput') {
+            if (e.keyCode === 13 || e.key === 'Enter' || e.keyCode === 9) {
+              e.preventDefault();
+              if (inputTimer) clearTimeout(inputTimer);
+              handleInputComplete(e.target.id, e.target.value.trim());
+            }
+          }
+        });
+      }
+
+      function handleInputComplete(inputId, value) {
+        document.getElementById(inputId).value = value;
+        jumpToNext(inputId);
+      }
+
+      function setMode(mode) {
+        currentMode = mode;
+        $('.mode-option').removeClass('active');
+        if (mode === 'ship_full') $('#opt-full').addClass('active');
+        else if (mode === 'ship_mixed') $('#opt-mixed').addClass('active');
+        else if (mode === 'ship_az') $('#opt-az').addClass('active');
+        else $('#opt-loose').addClass('active');
+        var radios = document.getElementsByName('checkMode');
+        for (var i = 0; i < radios.length; i++) { if (radios[i].value === mode) radios[i].checked = true; }
+        updateLayout();
+      }
+
+      function updateLayout() {
+        var qtyWrapper = document.getElementById('qty-wrapper');
+        var qtySelect = document.getElementById('barrelCount');
+        var masterCard = document.getElementById('card-master');
+        var whCard = document.getElementById('card-wh');
+        var barrelCount = 4;
+
+        qtyWrapper.style.display = 'none';
+        masterCard.style.display = 'block';
+        whCard.style.display = 'block';
+
+        if (currentMode === 'ship_full' || currentMode === 'ship_mixed') barrelCount = 4;
+        else if (currentMode === 'ship_az') {
+          masterCard.style.display = 'none';
+          whCard.style.display = 'none';
+          barrelCount = 4;
+        } else {
+          qtyWrapper.style.display = 'flex';
+          barrelCount = parseInt(qtySelect.value, 10);
+        }
+
+        toggleVisibility('row-tank-2', barrelCount >= 2);
+        toggleVisibility('wrap-batch-2', barrelCount >= 2);
+        toggleVisibility('row-tank-3', barrelCount >= 3);
+        toggleVisibility('wrap-batch-3', barrelCount >= 3);
+        toggleVisibility('row-tank-4', barrelCount >= 4);
+        toggleVisibility('wrap-batch-4', barrelCount >= 4);
+      }
+
+      function toggleVisibility(elementId, isVisible) {
+        var el = document.getElementById(elementId);
+        if (el) {
+          if (isVisible) el.classList.remove('hidden-force');
+          else el.classList.add('hidden-force');
+        }
+      }
+
+      function startScanner(inputId) {
+        currentInputId = inputId;
+        document.getElementById('reader-modal').style.display = 'flex';
+        html5QrCode = new Html5Qrcode('reader');
+        html5QrCode.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 250, height: 250 } },
+          function(decodedText) {
+            document.getElementById(currentInputId).value = decodedText;
+            stopScanner();
+            handleInputComplete(currentInputId, decodedText);
+          },
+          function() {}
+        ).catch(function() {
+          alert('無法啟動相機。');
+          document.getElementById('reader-modal').style.display = 'none';
+        });
+      }
+
+      function stopScanner() {
+        if (html5QrCode) {
+          html5QrCode.stop().then(function() {
+            html5QrCode.clear();
+            document.getElementById('reader-modal').style.display = 'none';
+          });
+        } else {
+          document.getElementById('reader-modal').style.display = 'none';
+        }
+      }
+
+      function jumpToNext(currentId) {
+        var inputs = Array.from(document.querySelectorAll('.card input[type=text]'));
+        var visibleInputs = inputs.filter(function(input) { return input.offsetParent !== null; });
+        var currentIndex = visibleInputs.findIndex(function(input) { return input.id === currentId; });
+        if (currentIndex !== -1 && currentIndex < visibleInputs.length - 1) {
+          visibleInputs[currentIndex + 1].focus();
+        }
+      }
+
+      function clearOne(id) { var el = document.getElementById(id); if (el) { el.value = ''; el.focus(); } }
+
+      async function handleSubmit() {
+        var inputs = document.querySelectorAll('.card input[type=text]');
+        inputs.forEach(function(input) { if (input.offsetParent === null) input.value = ''; });
+        var fields = [];
+        for (var i = 0; i < 17; i++) fields.push(document.getElementById('f' + i).value);
+        var loc = $('#workLocation').val();
+
+        if (currentMode !== 'ship_az' && fields[8].trim() === '') { alert('四合一料號必填!'); return; }
+        if (!fields[1] && !fields[3] && !fields[5] && !fields[7]) { alert('請至少掃描一桶!'); return; }
+
+        // 先做本機即時規則核對（即使斷網也能立刻抓錯）
+        var localCheck = validateLocally(fields, currentMode);
+        if (localCheck.status === 'error') {
+          showResult('error', localCheck.message);
+          return;
+        }
+
+        var payload = { fields: fields, mode: currentMode, location: loc };
+        var btn = document.getElementById('btnSubmit');
+        btn.disabled = true;
+        btn.textContent = '⏳ 正在寫入 Google 試算表...';
+        $('#result').hide();
+
+        if (!navigator.onLine) {
+          enqueueOffline(payload);
+          btn.disabled = false;
+          btn.textContent = '🚀 巡檢核對並寫入 Google 試算表';
+          return;
+        }
+
+        try {
+          var response = await postToGas(payload);
+          if (response.status === 'success') {
+            showResult('success', response.message + '<br>(欄位已自動清空)');
+            clearInputsOnly();
+            setTimeout(function() { document.getElementById('f0').focus(); }, 100);
+            setTimeout(function() { $('#result').fadeOut(500); }, 3500);
+          } else {
+            showResult('error', response.message || '雲端核對失敗');
+          }
+        } catch (err) {
+          enqueueOffline(payload);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '🚀 巡檢核對並寫入 Google 試算表';
+        }
+      }
+
+      function enqueueOffline(payload) {
+        if (syncMgr) {
+          syncMgr.enqueue({
+            url: getGasUrl(),
+            method: 'POST',
+            body: payload,
+            title: (payload.location || '') + ' ' + (payload.mode || '')
+          });
+        }
+        showResult('offline-saved', '🟡 本機檢點合格！目前已離線暫存，連網後將自動補傳至 Google 試算表。<br>(欄位已自動清空)');
+        clearInputsOnly();
+        setTimeout(function() { document.getElementById('f0').focus(); }, 100);
+        setTimeout(function() { $('#result').fadeOut(500); }, 3500);
+      }
+
+      function showResult(type, htmlMsg) {
+        var resDiv = document.getElementById('result');
+        $(resDiv).removeClass('success error offline-saved').show();
+        resDiv.className = type;
+        resDiv.innerHTML = String(htmlMsg).replace(/\n/g, '<br>');
+      }
+
+      function clearInputsOnly() { for (var i = 0; i < 17; i++) document.getElementById('f' + i).value = ''; }
+      function manualClear() { clearInputsOnly(); $('#result').hide(); document.getElementById('f0').focus(); }
+    </script>
+  </body>
+</html>

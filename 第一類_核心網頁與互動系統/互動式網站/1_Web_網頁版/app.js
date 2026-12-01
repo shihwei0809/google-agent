@@ -75,9 +75,27 @@ const slideImageCache = new Map();
 const svgImageCache = new Map();
 let isRecordingWebm = false;
 
+// ---------------- Theme Toggle (Shiny Chemical Light / Dark) ----------------
+function updateThemeBtn() {
+  const theme = document.documentElement.getAttribute('data-theme') || 'light';
+  const icon = document.getElementById('theme-toggle-icon');
+  const label = document.getElementById('theme-toggle-label');
+  if (icon) icon.textContent = theme === 'dark' ? '🌙' : '☀️';
+  if (label) label.textContent = theme === 'dark' ? '深色' : '淺色';
+}
+
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') || 'light';
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('edu_theme', next);
+  updateThemeBtn();
+}
+
 // ---------------- Initialization ----------------
 window.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('env-footer-badge').textContent = ENV_LABEL;
+  updateThemeBtn();
   updateNetworkBadge();
   populateTtsVoices();
   if ('speechSynthesis' in window) {
@@ -132,6 +150,9 @@ function showToast(msg, icon = '✅') {
 
 function saveLearnerName(val) {
   localStorage.setItem(STORAGE_KEYS.LEARNER, val.trim());
+  if (typeof liveRole !== 'undefined' && liveRole === 'student' && typeof sendLivePresence === 'function') {
+    sendLivePresence(false);
+  }
 }
 
 let pendingNameAction = null;
@@ -365,8 +386,8 @@ function renderLobby() {
     <button type="button" onclick="activeCategory='${cat.replace(/'/g, "\\'")}'; renderLobby();"
       class="px-3 py-1 rounded-full text-xs font-semibold border transition ${
         activeCategory === cat
-          ? 'bg-sky-500 text-white border-sky-400'
-          : 'bg-[var(--card)] text-[var(--muted-foreground)] border-[var(--border)] hover:text-white'
+          ? 'bg-[#036eb8] text-white border-[#036eb8] shadow-sm'
+          : 'bg-[var(--card)] text-[var(--muted-foreground)] border-[var(--border)] hover:border-[#036eb8] hover:text-[var(--primary)]'
       }">${cat}</button>
   `).join('');
 
@@ -469,7 +490,7 @@ function setPlayerMediaMode(mode) {
     extWrap.className = isInteractiveHtml
       ? 'w-full h-[620px] sm:h-[660px] rounded-xl overflow-hidden border border-[var(--border)] bg-[#0b0f19]'
       : 'w-full aspect-video rounded-xl overflow-hidden border border-[var(--border)] bg-black';
-    btnE.className = 'px-2.5 py-1 bg-sky-600 text-white font-semibold';
+    btnE.className = 'px-2.5 py-1 bg-[#036eb8] text-white font-semibold';
     btnC.className = 'px-2.5 py-1 bg-[var(--background)] text-[var(--muted-foreground)] font-semibold';
     if (btnJump) btnJump.classList.toggle('hidden', !(isInteractiveHtml && hasQuiz));
     extWrap.innerHTML = buildExternalVideoEmbed(currentCourse.externalVideoUrl);
@@ -477,7 +498,7 @@ function setPlayerMediaMode(mode) {
     extWrap.classList.add('hidden');
     extWrap.innerHTML = '';
     canvasWrap.classList.remove('hidden');
-    btnC.className = 'px-2.5 py-1 bg-sky-600 text-white font-semibold';
+    btnC.className = 'px-2.5 py-1 bg-[#036eb8] text-white font-semibold';
     btnE.className = 'px-2.5 py-1 bg-[var(--background)] text-[var(--muted-foreground)] font-semibold';
     if (btnJump) btnJump.classList.add('hidden');
   }
@@ -512,8 +533,8 @@ function renderPlayerChapters() {
     <button type="button" onclick="loadPlayerSlide(${idx})"
       class="p-2 rounded-lg border text-left text-[11px] transition ${
         idx === currentSlideIdx
-          ? 'border-sky-400 bg-sky-500/15 text-white'
-          : 'border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-white'
+          ? 'border-[#fd7924] bg-[var(--accent-soft)] text-[var(--foreground)] font-semibold'
+          : 'border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:border-[#036eb8] hover:text-[var(--primary)]'
       }">
       <div class="font-bold">${idx + 1}. ${s.type === 'interactive' ? '📝 測驗' : '🎞️ 講解'}</div>
       <div class="truncate">${escapeHtml(s.title || '')}</div>
@@ -1378,36 +1399,97 @@ function populateLiveCourseSelect() {
 }
 
 function onLiveCourseChange() {
+  const prevCourseId = currentLiveCourseId;
+  if (liveRole === 'student' && prevCourseId) {
+    sendLivePresence(true, prevCourseId);
+  }
   if (livePubPc) stopLiveBroadcast(true);
   if (liveSubPc) stopLiveListen();
   currentLiveCourseId = document.getElementById('live-course-select').value;
+  if (liveRole === 'student') {
+    sendLivePresence(false);
+  }
   fetchLiveState();
 }
 
 function setLiveRole(role) {
+  const prevRole = liveRole;
   liveRole = role;
   document.getElementById('live-tutor-panel').classList.toggle('hidden', role !== 'tutor');
   document.getElementById('live-student-panel').classList.toggle('hidden', role !== 'student');
   document.getElementById('btn-role-tutor').className = role === 'tutor'
-    ? 'px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-bold'
+    ? 'px-3 py-1.5 rounded-lg bg-[#036eb8] text-white font-bold'
     : 'px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] font-semibold';
   document.getElementById('btn-role-student').className = role === 'student'
     ? 'px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold'
     : 'px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] font-semibold';
+  if (role === 'student') {
+    sendLivePresence(false);
+  } else if (prevRole === 'student') {
+    sendLivePresence(true);
+  }
   renderLiveUI();
+}
+
+const LIVE_CLIENT_ID = (() => {
+  let id = sessionStorage.getItem('edu_live_client_id');
+  if (!id) {
+    id = `stu-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    sessionStorage.setItem('edu_live_client_id', id);
+  }
+  return id;
+})();
+let livePresenceTimer = null;
+
+function sendLivePresence(leaving = false, overrideCourseId = null) {
+  const courseId = overrideCourseId || currentLiveCourseId;
+  if (IS_FILE_PROTO || !courseId) return;
+  const payload = {
+    courseId,
+    clientId: LIVE_CLIENT_ID,
+    learnerName: getLearnerName() || '未填姓名學員',
+    role: liveRole || 'student',
+    listening: Boolean(liveSubListening),
+    leaving: Boolean(leaving)
+  };
+  if (leaving && navigator.sendBeacon) {
+    try {
+      navigator.sendBeacon('/api/live/presence', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+      return;
+    } catch { /* fallback to fetch */ }
+  }
+  fetch('/api/live/presence', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    keepalive: Boolean(leaving)
+  }).catch(() => {});
 }
 
 function startLivePolling() {
   stopLivePolling();
   fetchLiveState();
+  if (liveRole === 'student') {
+    sendLivePresence(false);
+  }
   livePollTimer = setInterval(() => {
     if (!document.hidden) fetchLiveState();
   }, 3000);
+  livePresenceTimer = setInterval(() => {
+    if (!document.hidden && liveRole === 'student') {
+      sendLivePresence(false);
+    }
+  }, 6000);
 }
 
 function stopLivePolling() {
   clearInterval(livePollTimer);
   livePollTimer = null;
+  clearInterval(livePresenceTimer);
+  livePresenceTimer = null;
+  if (liveRole === 'student') {
+    sendLivePresence(true);
+  }
 }
 
 async function fetchLiveState() {
@@ -1457,7 +1539,7 @@ function renderLiveUI() {
   document.getElementById('live-tutor-slides').innerHTML = c.slides.map(s => `
     <button type="button" onclick="liveGoToSlide(${s.index})"
       class="w-full p-2.5 rounded-lg border text-left text-xs transition ${
-        s.index === sIdx ? 'border-indigo-400 bg-indigo-500/20 text-white' : 'border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]'
+        s.index === sIdx ? 'border-[#fd7924] bg-[var(--accent-soft)] text-[var(--foreground)] font-semibold' : 'border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:border-[#036eb8]'
       }">
       <div class="font-bold">${s.index}. ${s.type === 'interactive' ? '📝 測驗' : '🎞️ 投影片'}</div>
       <div class="truncate">${escapeHtml(s.title)}</div>
@@ -1471,7 +1553,7 @@ function renderLiveUI() {
   const tutorBody = document.getElementById('live-tutor-body');
   if (slide.type === 'slide') {
     tutorBody.innerHTML = `
-      <ul class="space-y-2 text-sm text-slate-200 list-disc pl-5">
+      <ul class="space-y-2 text-sm text-[var(--foreground)] list-disc pl-5">
         ${(slide.bullets || []).map(b => `<li>${escapeHtml(b)}</li>`).join('')}
       </ul>
       ${slide.callout ? `<div class="mt-4 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">💡 ${escapeHtml(slide.callout)}</div>` : ''}
@@ -1519,11 +1601,28 @@ function renderLiveUI() {
   const stuBody = document.getElementById('live-student-body');
   const roundKey = `${currentLiveCourseId}:${liveState.roundId}:${sIdx}`;
   if (slide.type === 'slide') {
+    const mediaHtml = slide.imageUrl
+      ? `<div class="rounded-lg border border-[var(--border)] bg-[#0a132e] overflow-hidden"><img src="${escapeAttr(slide.imageUrl)}" alt="${escapeAttr(slide.title)}" class="w-full max-h-72 object-contain mx-auto" /></div>`
+      : (slide.svgCode
+        ? `<div class="rounded-lg border border-[var(--border)] bg-[#0a132e] p-2 overflow-hidden flex items-center justify-center max-h-64">${sanitizeSvg(slide.svgCode)}</div>`
+        : '');
+    const bulletsHtml = (slide.bullets || []).length
+      ? `<ul class="space-y-1.5 text-xs sm:text-sm text-[var(--foreground)] list-disc pl-5">${slide.bullets.map(b => `<li>${escapeHtml(b)}</li>`).join('')}</ul>`
+      : '';
+    const calloutHtml = slide.callout
+      ? `<div class="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">💡 ${escapeHtml(slide.callout)}</div>`
+      : '';
     stuBody.innerHTML = `
-      <div class="text-center py-6 space-y-2">
-        <div class="text-2xl">📺</div>
-        <div class="text-sm font-bold">講師正在講解：${escapeHtml(slide.title)}</div>
-        <p class="text-xs text-[var(--muted-foreground)]">請看大螢幕，當講師切換至測驗題時本畫面會自動跳出選項！</p>
+      <div class="space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="px-2 py-0.5 rounded bg-[#036eb8]/15 text-[var(--primary)] text-[11px] font-bold">📺 講師即時同步畫面</span>
+          <span class="text-[11px] font-mono text-[var(--muted-foreground)]">第 ${sIdx} / ${c.slides.length} 頁</span>
+        </div>
+        <h4 class="text-base font-bold text-[var(--foreground)] leading-snug">${escapeHtml(slide.headline || slide.title)}</h4>
+        ${mediaHtml}
+        ${bulletsHtml}
+        ${calloutHtml}
+        <p class="text-[11px] text-[var(--muted-foreground)] pt-1 border-t border-[var(--border)]">畫面會隨講師翻頁即時同步；切換至隨堂測驗時將自動顯示作答選項</p>
       </div>
     `;
   } else {
@@ -1534,7 +1633,7 @@ function renderLiveUI() {
         ${Object.entries(slide.options || {}).map(([k, v]) => `
           <button type="button" onclick="studentSelectedOpt='${k}'; renderLiveUI();"
             class="w-full p-3 rounded-lg border text-left text-xs transition ${
-              studentSelectedOpt === k ? 'border-sky-400 bg-sky-500/20 text-white' : 'border-[var(--border)] bg-[var(--background)]'
+              studentSelectedOpt === k ? 'border-[#036eb8] bg-[var(--primary-soft)] text-[var(--foreground)] font-semibold' : 'border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]'
             }">
             <b>${k}.</b> ${escapeHtml(v)}
           </button>
@@ -1550,6 +1649,44 @@ function renderLiveUI() {
     `;
   }
   updateLiveAudioUI();
+
+  // Online presence board (Tutor & Student)
+  const onlineList = Array.isArray(liveState.onlineStudents) ? liveState.onlineStudents : [];
+  const onlineCount = typeof liveState.onlineCount === 'number' ? liveState.onlineCount : onlineList.length;
+  const listeningCount = typeof liveState.listeningCount === 'number'
+    ? liveState.listeningCount
+    : onlineList.filter(s => s.listening).length;
+
+  const onlineBadge = document.getElementById('live-online-count-badge');
+  const listenBadge = document.getElementById('live-listening-count-badge');
+  const onlineListEl = document.getElementById('live-online-list');
+  const stuOnlineBadge = document.getElementById('live-student-online-badge');
+
+  if (onlineBadge) {
+    onlineBadge.textContent = `🟢 ${onlineCount} 人在線`;
+  }
+  if (listenBadge) {
+    listenBadge.textContent = `🔊 ${listeningCount} 人收聽語音`;
+  }
+  if (stuOnlineBadge) {
+    stuOnlineBadge.textContent = onlineCount > 0 ? `👥 ${onlineCount} 人在線` : '';
+  }
+  if (onlineListEl) {
+    if (onlineList.length === 0) {
+      onlineListEl.innerHTML = '<span class="text-[var(--muted-foreground)]">目前尚無學員連線，請點擊上方「🔗 學員掃碼加入」讓學員掃碼進入</span>';
+    } else {
+      onlineListEl.innerHTML = onlineList.map(s => `
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${
+          s.listening
+            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+            : 'border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]'
+        }">
+          <span>${s.listening ? '🔊' : '🟢'}</span>
+          <span>${escapeHtml(s.name || '未填姓名學員')}</span>
+        </span>
+      `).join('');
+    }
+  }
 }
 
 async function submitLiveVote(slideIndex, correctAnswer) {
@@ -1584,46 +1721,161 @@ async function submitLiveVote(slideIndex, correctAnswer) {
   }
 }
 
-// ---------------- Lv.5 Cloudflare Realtime SFU 語音廣播 ----------------
+// ---------------- Lv.5 HTTPS 內網穿透 / Cloudflare Realtime SFU 語音廣播 ----------------
+let liveHttpsPubActive = false;
+let liveHttpsPubTimer = null;
+let liveHttpsPubSeq = 0;
+let liveHttpsPubPeak = 0;
+let liveHttpsPubBuffers = [];
+let liveHttpsPubCtx = null;
+let liveHttpsPubProc = null;
+
+let liveHttpsSubTimer = null;
+let liveHttpsSubSeq = 0;
+let liveHttpsSubPlayed = 0;
+let liveHttpsSubRxPeak = 0;
+let liveHttpsSubBusy = false;
+let liveHttpsAudioQueue = [];
+let liveHttpsPlaying = false;
+let liveHttpsPlayError = '';
+
+function encodeWav16k(float32Chunks, inputSampleRate) {
+  let totalLen = 0;
+  for (let i = 0; i < float32Chunks.length; i++) totalLen += float32Chunks[i].length;
+  const merged = new Float32Array(totalLen);
+  let offset = 0;
+  for (let i = 0; i < float32Chunks.length; i++) {
+    merged.set(float32Chunks[i], offset);
+    offset += float32Chunks[i].length;
+  }
+
+  const targetRate = 16000;
+  const ratio = (inputSampleRate || 48000) / targetRate;
+  const outLen = Math.max(1, Math.floor(merged.length / ratio));
+  const pcmBytes = outLen * 2;
+  const buf = new ArrayBuffer(44 + pcmBytes);
+  const view = new DataView(buf);
+
+  const writeStr = (pos, s) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(pos + i, s.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + pcmBytes, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, targetRate, true);
+  view.setUint32(28, targetRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, pcmBytes, true);
+
+  let maxAbs = 0;
+  for (let i = 0; i < outLen; i++) {
+    const srcIdx = i * ratio;
+    const i0 = Math.floor(srcIdx);
+    const i1 = Math.min(merged.length - 1, i0 + 1);
+    const frac = srcIdx - i0;
+    const sample = merged[i0] * (1 - frac) + merged[i1] * frac;
+    const clamped = Math.max(-1, Math.min(1, sample));
+    const absVal = Math.abs(clamped);
+    if (absVal > maxAbs) maxAbs = absVal;
+    view.setInt16(44 + i * 2, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true);
+  }
+  return { buffer: buf, peakPct: Math.min(100, Math.round(maxAbs * 100)) };
+}
+
+function getWavPeakPct(arrBuf) {
+  if (!arrBuf || arrBuf.byteLength <= 44) return 0;
+  const dv = new DataView(arrBuf);
+  let maxAbs = 0;
+  for (let off = 44; off + 1 < arrBuf.byteLength; off += 8) {
+    const s = Math.abs(dv.getInt16(off, true));
+    if (s > maxAbs) maxAbs = s;
+  }
+  return Math.min(100, Math.round((maxAbs / 32768) * 100));
+}
+
+function arrayBufferToBase64(buf) {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
 function updateLiveAudioUI() {
   const audioState = liveState.audio || {};
   const micBtn = document.getElementById('btn-live-mic-toggle');
   const muteBtn = document.getElementById('btn-live-mic-mute');
   const micStatus = document.getElementById('live-mic-status');
+  const modeSel = document.getElementById('live-audio-mode');
   const stuBar = document.getElementById('live-student-audio-bar');
   const stuStatus = document.getElementById('live-student-audio-status');
   const listenBtn = document.getElementById('btn-live-listen');
+  const isPublishing = Boolean(livePubPc || liveHttpsPubActive);
+
+  if (modeSel) modeSel.disabled = isPublishing;
 
   if (micBtn && micStatus && muteBtn) {
-    if (livePubPc) {
+    if (isPublishing) {
       micBtn.textContent = '⏹️ 停止廣播';
       micBtn.className = 'px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow cursor-pointer';
       muteBtn.classList.remove('hidden');
       muteBtn.textContent = livePubMuted ? '🔊 恢復收音' : '🔇 暫時靜音';
-      micStatus.textContent = livePubMuted ? '🟡 麥克風已暫時靜音（連線保持中）' : '🔴 正在向全體學員即時廣播中...';
+      if (liveHttpsPubActive) {
+        micStatus.textContent = livePubMuted
+          ? '🟡 麥克風已暫時靜音（HTTPS 廣播保持中）'
+          : `🔴 HTTPS 內網廣播中（已傳送第 ${liveHttpsPubSeq} 段｜收音峰值 ${liveHttpsPubPeak}%）`;
+      } else {
+        micStatus.textContent = livePubMuted ? '🟡 麥克風已暫時靜音（連線保持中）' : '🔴 正在向全體學員即時廣播中...';
+      }
     } else {
       micBtn.textContent = '🎙️ 開啟麥克風廣播';
-      micBtn.className = 'px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow cursor-pointer';
+      micBtn.className = 'px-3 py-1.5 rounded-lg bg-[#036eb8] hover:bg-[#025a99] text-white text-xs font-bold shadow cursor-pointer';
       muteBtn.classList.add('hidden');
       micStatus.textContent = audioState.active
         ? '🟡 其他裝置正在廣播中（點擊可接管開播）'
-        : '尚未開播（1 對多雲端 SFU，可同時支援數百人收聽）';
+        : '尚未開播（預設 HTTPS 443 穿透公司 Wi-Fi 防火牆）';
     }
   }
 
   if (stuBar && stuStatus && listenBtn) {
     if (audioState.active) {
       stuBar.classList.remove('hidden');
-      // 若講師重新開播（換了新 sessionId），自動斷開舊訂閱並提示學員
-      if (liveSubListening && liveSubRemoteSessionId && audioState.sfuSessionId && liveSubRemoteSessionId !== audioState.sfuSessionId) {
-        stopLiveListen(true);
+      // 若講師切換模式或重新開播，自動斷開舊訂閱
+      if (liveSubListening) {
+        if (liveHttpsSubTimer && audioState.mode !== 'https') {
+          stopLiveListen(true);
+        } else if (!liveHttpsSubTimer && audioState.mode === 'https') {
+          stopLiveListen(true);
+        } else if (!liveHttpsSubTimer && liveSubRemoteSessionId && audioState.sfuSessionId && liveSubRemoteSessionId !== audioState.sfuSessionId) {
+          stopLiveListen(true);
+        }
       }
       if (liveSubListening) {
-        stuStatus.textContent = '🟢 正在收聽講師即時語音';
+        if (liveHttpsSubTimer) {
+          if (liveHttpsPlayError) {
+            stuStatus.textContent = liveHttpsPlayError;
+          } else {
+            stuStatus.textContent = liveHttpsSubPlayed > 0
+              ? `🟢 已播放第 ${liveHttpsSubPlayed} 段｜語音訊號 ${liveHttpsSubRxPeak}%`
+              : '⏳ 正在接收講師語音封包（HTTPS 16kHz WAV）...';
+          }
+        } else if (livePubPc === null && liveSubPc && (liveSubPc.connectionState === 'connected' || liveSubPc.iceConnectionState === 'connected')) {
+          stuStatus.textContent = '🟢 已連線，正在收聽講師即時語音';
+        }
         listenBtn.textContent = '🔇 關閉聲音';
         listenBtn.className = 'px-3 py-1.5 rounded-lg border border-slate-500 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold cursor-pointer';
       } else {
-        stuStatus.textContent = '講師正在即時語音講解（點擊右側按鈕即可收聽）';
+        stuStatus.textContent = audioState.mode === 'https'
+          ? '講師正在語音講解（HTTPS 內網穿透，點擊右側收聽）'
+          : '講師正在即時語音講解（點擊右側按鈕即可收聽）';
         listenBtn.textContent = '🔊 點此收聽講師語音';
         listenBtn.className = 'px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow cursor-pointer';
       }
@@ -1635,7 +1887,7 @@ function updateLiveAudioUI() {
 }
 
 async function toggleLiveBroadcast() {
-  if (livePubPc) {
+  if (livePubPc || liveHttpsPubActive) {
     await stopLiveBroadcast(false);
   } else {
     await startLiveBroadcast();
@@ -1644,13 +1896,19 @@ async function toggleLiveBroadcast() {
 
 async function startLiveBroadcast() {
   if (IS_FILE_PROTO) {
-    showToast('本機 file:// 模式無法使用雲端 SFU 廣播', '⚠️');
+    showToast('本機 file:// 模式無法使用雲端廣播', '⚠️');
     return;
   }
   if (!currentLiveCourseId) {
     showToast('請先選擇同步課程', '⚠️');
     return;
   }
+  const mode = document.getElementById('live-audio-mode')?.value || 'https';
+  if (mode === 'https') {
+    await startLiveBroadcastHttps();
+    return;
+  }
+
   const micStatus = document.getElementById('live-mic-status');
   if (micStatus) micStatus.textContent = '⏳ 正在請求麥克風權限並連線 Cloudflare SFU...';
 
@@ -1668,6 +1926,12 @@ async function startLiveBroadcast() {
       iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }],
       bundlePolicy: 'max-bundle'
     });
+    livePubPc.onconnectionstatechange = () => {
+      const st = livePubPc?.connectionState;
+      if (st === 'failed' || st === 'disconnected') {
+        if (micStatus) micStatus.textContent = '⚠️ 語音廣播連線中斷，請改用「🛡️ 公司內網穿透模式」';
+      }
+    };
 
     const transceiver = livePubPc.addTransceiver(audioTrack, { direction: 'sendonly' });
     const offer = await livePubPc.createOffer();
@@ -1679,7 +1943,7 @@ async function startLiveBroadcast() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         courseId: livePubCourseId,
-        offerSdp: offer.sdp,
+        offerSdp: livePubPc.localDescription?.sdp || offer.sdp,
         mid: transceiver.mid || '0',
         trackName
       })
@@ -1691,7 +1955,93 @@ async function startLiveBroadcast() {
     startMicMeter(livePubStream);
     updateLiveAudioUI();
     await fetchLiveState();
-    showToast('麥克風廣播已開播！學員畫面會顯示收聽按鈕', '🎙️');
+    showToast('WebRTC 麥克風廣播已開播！', '🎙️');
+  } catch (err) {
+    await stopLiveBroadcast(true);
+    showToast(err.message || '麥克風開播失敗', '❌');
+  }
+}
+
+async function startLiveBroadcastHttps() {
+  const micStatus = document.getElementById('live-mic-status');
+  if (micStatus) micStatus.textContent = '⏳ 正在開啟麥克風並啟動 HTTPS 內網穿透廣播...';
+
+  try {
+    livePubStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: false
+    });
+    const audioTrack = livePubStream.getAudioTracks()[0];
+    if (!audioTrack) throw new Error('找不到可用的麥克風裝置');
+
+    livePubCourseId = currentLiveCourseId;
+    livePubMuted = false;
+    liveHttpsPubActive = true;
+    liveHttpsPubSeq = 0;
+    liveHttpsPubPeak = 0;
+    liveHttpsPubBuffers = [];
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) throw new Error('此瀏覽器不支援 Web Audio API');
+    liveHttpsPubCtx = new AudioCtx();
+    if (liveHttpsPubCtx.state === 'suspended') {
+      await liveHttpsPubCtx.resume();
+    }
+    const src = liveHttpsPubCtx.createMediaStreamSource(livePubStream);
+    const proc = liveHttpsPubCtx.createScriptProcessor(4096, 1, 1);
+    const silentGain = liveHttpsPubCtx.createGain();
+    silentGain.gain.value = 0.00001;
+
+    proc.onaudioprocess = (e) => {
+      if (!liveHttpsPubActive) return;
+      const input = e.inputBuffer.getChannelData(0);
+      let blockMax = 0;
+      if (!livePubMuted) {
+        for (let i = 0; i < input.length; i += 8) {
+          const a = Math.abs(input[i]);
+          if (a > blockMax) blockMax = a;
+        }
+      }
+      const bar = document.getElementById('live-mic-meter-bar');
+      if (bar) bar.style.width = `${livePubMuted ? 0 : Math.min(100, Math.round(blockMax * 180))}%`;
+
+      if (livePubMuted) {
+        liveHttpsPubBuffers.push(new Float32Array(input.length));
+      } else {
+        liveHttpsPubBuffers.push(new Float32Array(input));
+      }
+    };
+    src.connect(proc);
+    proc.connect(silentGain);
+    silentGain.connect(liveHttpsPubCtx.destination);
+    liveHttpsPubProc = proc;
+
+    updateLiveAudioUI();
+
+    const uploadChunk = async () => {
+      if (!liveHttpsPubActive || !livePubCourseId || liveHttpsPubBuffers.length === 0) return;
+      const chunks = liveHttpsPubBuffers.splice(0, liveHttpsPubBuffers.length);
+      const { buffer: wavBuf, peakPct } = encodeWav16k(chunks, liveHttpsPubCtx?.sampleRate || 48000);
+      liveHttpsPubPeak = peakPct;
+      const dataB64 = arrayBufferToBase64(wavBuf);
+      try {
+        const res = await fetch('/api/live/audio/chunk', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ courseId: livePubCourseId, dataB64 })
+        });
+        if (res.ok) {
+          const d = await res.json();
+          liveHttpsPubSeq = d.seq || (liveHttpsPubSeq + 1);
+          updateLiveAudioUI();
+        }
+      } catch { /* ignore transient error */ }
+    };
+
+    liveHttpsPubTimer = setInterval(uploadChunk, 1000);
+    setTimeout(uploadChunk, 350);
+    await fetchLiveState();
+    showToast('已啟動公司內網穿透語音廣播 (HTTPS 443)！', '🛡️');
   } catch (err) {
     await stopLiveBroadcast(true);
     showToast(err.message || '麥克風開播失敗', '❌');
@@ -1700,6 +2050,20 @@ async function startLiveBroadcast() {
 
 async function stopLiveBroadcast(silent = false) {
   const courseIdToStop = livePubCourseId || currentLiveCourseId;
+  liveHttpsPubActive = false;
+  if (liveHttpsPubTimer) {
+    clearInterval(liveHttpsPubTimer);
+    liveHttpsPubTimer = null;
+  }
+  liveHttpsPubBuffers = [];
+  if (liveHttpsPubProc) {
+    try { liveHttpsPubProc.disconnect(); } catch {}
+    liveHttpsPubProc = null;
+  }
+  if (liveHttpsPubCtx) {
+    try { await liveHttpsPubCtx.close(); } catch {}
+    liveHttpsPubCtx = null;
+  }
   if (liveMeterRaf) {
     cancelAnimationFrame(liveMeterRaf);
     liveMeterRaf = null;
@@ -1776,10 +2140,95 @@ async function toggleLiveListen() {
   }
 }
 
+let liveSubUnlockCtx = null;
+let silentWavBlobUrl = '';
+
+function getSilentWavUrl() {
+  if (!silentWavBlobUrl) {
+    const { buffer } = encodeWav16k([new Float32Array(1600)], 16000);
+    silentWavBlobUrl = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+  }
+  return silentWavBlobUrl;
+}
+
+function testStudentSpeaker() {
+  const audioEl = document.getElementById('live-remote-audio');
+  const audioWrap = document.getElementById('live-remote-audio-wrap');
+  const stuStatus = document.getElementById('live-student-audio-status');
+  if (!audioEl) return;
+
+  const rate = 16000;
+  const len = Math.floor(rate * 0.35);
+  const samples = new Float32Array(len);
+  for (let i = 0; i < len; i++) {
+    const env = Math.min(1, i / 400) * Math.min(1, (len - i) / 800);
+    samples[i] = Math.sin((2 * Math.PI * 440 * i) / rate) * 0.55 * env;
+  }
+  const { buffer } = encodeWav16k([samples], rate);
+  const url = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+  if (audioWrap) audioWrap.classList.remove('hidden');
+  audioEl.loop = false;
+  audioEl.muted = false;
+  audioEl.volume = 1.0;
+  audioEl.src = url;
+  audioEl.onended = () => {
+    URL.revokeObjectURL(url);
+    if (!liveSubListening && audioWrap) audioWrap.classList.add('hidden');
+  };
+  const p = audioEl.play();
+  if (p && typeof p.then === 'function') {
+    p.then(() => {
+      showToast('已播放測試提示音 (440Hz)，若沒聽到請確認手機未靜音', '🔔');
+    }).catch((err) => {
+      if (stuStatus) stuStatus.textContent = `⚠️ 瀏覽器阻擋播放 (${err?.name || 'NotAllowed'})，請點下方 ▶ 鍵`;
+      showToast('請點擊下方音訊條 ▶ 鍵測試喇叭', '⚠️');
+    });
+  }
+}
+
 async function startLiveListen() {
   if (IS_FILE_PROTO || !currentLiveCourseId) return;
   const stuStatus = document.getElementById('live-student-audio-status');
-  if (stuStatus) stuStatus.textContent = '⏳ 正在連線講師語音串流...';
+  const audioEl = document.getElementById('live-remote-audio');
+  const audioWrap = document.getElementById('live-remote-audio-wrap');
+
+  if (navigator.audioSession) {
+    try { navigator.audioSession.type = 'playback'; } catch {}
+  }
+
+  if (liveState.audio?.mode === 'https') {
+    if (audioWrap) audioWrap.classList.add('hidden');
+    if (audioEl) {
+      try {
+        audioEl.loop = false;
+        audioEl.muted = false;
+        audioEl.volume = 1.0;
+        audioEl.src = getSilentWavUrl();
+        const p = audioEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch { /* ignore */ }
+    }
+    startLiveListenHttps();
+    return;
+  }
+
+  // WebRTC mode: unlock AudioContext in click gesture
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) {
+      if (!liveSubUnlockCtx) liveSubUnlockCtx = new AudioCtx();
+      if (liveSubUnlockCtx.state === 'suspended') {
+        liveSubUnlockCtx.resume().catch(() => {});
+      }
+    }
+  } catch { /* ignore */ }
+
+  if (stuStatus) stuStatus.textContent = '⏳ 正在連線講師語音通道...';
+  if (audioWrap) audioWrap.classList.remove('hidden');
+  if (audioEl) {
+    audioEl.muted = false;
+    audioEl.volume = 1.0;
+  }
 
   try {
     const res = await fetch('/api/live/audio/subscribe', {
@@ -1797,11 +2246,30 @@ async function startLiveListen() {
       bundlePolicy: 'max-bundle'
     });
 
-    const audioEl = document.getElementById('live-remote-audio');
+    const updateConnStatus = () => {
+      if (!liveSubPc || !stuStatus) return;
+      const st = liveSubPc.connectionState || liveSubPc.iceConnectionState;
+      if (st === 'connected' || st === 'completed') {
+        stuStatus.textContent = '🟢 已連線，正在收聽講師即時語音';
+      } else if (st === 'failed' || st === 'disconnected') {
+        stuStatus.textContent = '⚠️ 語音連線不穩或被防火牆阻擋，請點「關閉聲音」後重試';
+      }
+    };
+    liveSubPc.onconnectionstatechange = updateConnStatus;
+    liveSubPc.oniceconnectionstatechange = updateConnStatus;
+
     liveSubPc.ontrack = (event) => {
-      if (audioEl && event.streams && event.streams[0]) {
-        audioEl.srcObject = event.streams[0];
-        audioEl.play().catch(() => {});
+      if (!audioEl) return;
+      const stream = (event.streams && event.streams[0]) ? event.streams[0] : new MediaStream([event.track]);
+      audioEl.srcObject = stream;
+      audioEl.muted = false;
+      audioEl.volume = 1.0;
+      const playPromise = audioEl.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          if (stuStatus) stuStatus.textContent = '⚠️ 瀏覽器阻擋自動播放，請點擊下方音訊列 ▶ 鍵開啟聲音';
+          showToast('請點擊音訊播放器 ▶ 鍵開啟講師語音', '🔊');
+        });
       }
     };
 
@@ -1814,7 +2282,7 @@ async function startLiveListen() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         subscriberSessionId: liveSubSessionId,
-        answerSdp: answer.sdp
+        answerSdp: liveSubPc.localDescription?.sdp || answer.sdp
       })
     });
     if (!ansRes.ok) {
@@ -1824,6 +2292,7 @@ async function startLiveListen() {
 
     liveSubListening = true;
     updateLiveAudioUI();
+    if (liveRole === 'student') sendLivePresence(false);
     showToast('已開啟即時語音收聽', '🔊');
   } catch (err) {
     stopLiveListen(true);
@@ -1831,25 +2300,138 @@ async function startLiveListen() {
   }
 }
 
+function playNextHttpsAudio() {
+  if (!liveSubListening || liveHttpsPlaying || liveHttpsAudioQueue.length === 0) return;
+  const audioEl = document.getElementById('live-remote-audio');
+  const audioWrap = document.getElementById('live-remote-audio-wrap');
+  if (!audioEl) return;
+
+  const item = liveHttpsAudioQueue.shift();
+  liveHttpsPlaying = true;
+  liveHttpsSubPlayed++;
+  liveHttpsSubRxPeak = item.rxPeakPct;
+  liveHttpsPlayError = '';
+  updateLiveAudioUI();
+
+  audioEl.loop = false;
+  audioEl.muted = false;
+  audioEl.volume = 1.0;
+  audioEl.src = item.url;
+  audioEl.onended = () => {
+    URL.revokeObjectURL(item.url);
+    liveHttpsPlaying = false;
+    playNextHttpsAudio();
+  };
+  audioEl.onerror = () => {
+    URL.revokeObjectURL(item.url);
+    liveHttpsPlaying = false;
+    liveHttpsPlayError = '⚠️ 音訊解碼失敗，請重試';
+    updateLiveAudioUI();
+    playNextHttpsAudio();
+  };
+
+  const p = audioEl.play();
+  if (p && typeof p.catch === 'function') {
+    p.catch((err) => {
+      liveHttpsPlaying = false;
+      liveHttpsPlayError = `⚠️ 瀏覽器阻擋播放 (${err?.name || 'NotAllowed'})，請點擊下方 ▶ 鍵`;
+      if (audioWrap) audioWrap.classList.remove('hidden');
+      updateLiveAudioUI();
+    });
+  }
+}
+
+function startLiveListenHttps() {
+  liveSubListening = true;
+  liveHttpsSubSeq = Math.max(0, Number(liveState.audio?.latestSeq || 0));
+  liveHttpsSubPlayed = 0;
+  liveHttpsSubRxPeak = 0;
+  liveHttpsSubBusy = false;
+  liveHttpsPlaying = false;
+  liveHttpsPlayError = '';
+  while (liveHttpsAudioQueue.length) {
+    const old = liveHttpsAudioQueue.shift();
+    if (old?.url) URL.revokeObjectURL(old.url);
+  }
+  updateLiveAudioUI();
+  if (liveRole === 'student') sendLivePresence(false);
+  showToast('已開啟公司內網穿透語音收聽 (16kHz WAV)', '🛡️');
+
+  const pollAndPlay = async () => {
+    if (!liveSubListening || liveHttpsSubBusy || !currentLiveCourseId) return;
+    const latest = Number(liveState.audio?.latestSeq || 0);
+    if (latest - liveHttpsSubSeq > 2) {
+      liveHttpsSubSeq = latest;
+    }
+    const targetSeq = liveHttpsSubSeq + 1;
+    liveHttpsSubBusy = true;
+    try {
+      const resp = await fetch(`/api/live/audio/chunk?courseId=${encodeURIComponent(currentLiveCourseId)}&seq=${targetSeq}`);
+      if (resp.ok) {
+        liveHttpsSubSeq = targetSeq;
+        const arrBuf = await resp.arrayBuffer();
+        if (arrBuf.byteLength > 44) {
+          const rxPeakPct = getWavPeakPct(arrBuf);
+          const url = URL.createObjectURL(new Blob([arrBuf], { type: 'audio/wav' }));
+          if (liveHttpsAudioQueue.length >= 2) {
+            const dropped = liveHttpsAudioQueue.shift();
+            if (dropped?.url) URL.revokeObjectURL(dropped.url);
+          }
+          liveHttpsAudioQueue.push({ url, seq: targetSeq, rxPeakPct });
+          playNextHttpsAudio();
+        }
+      }
+    } catch { /* ignore transient error */ } finally {
+      liveHttpsSubBusy = false;
+    }
+  };
+
+  liveHttpsSubTimer = setInterval(pollAndPlay, 450);
+  pollAndPlay();
+}
+
 function stopLiveListen(silent = false) {
+  if (liveHttpsSubTimer) {
+    clearInterval(liveHttpsSubTimer);
+    liveHttpsSubTimer = null;
+  }
+  liveHttpsSubBusy = false;
+  liveHttpsPlaying = false;
+  liveHttpsPlayError = '';
+  while (liveHttpsAudioQueue.length) {
+    const old = liveHttpsAudioQueue.shift();
+    if (old?.url) URL.revokeObjectURL(old.url);
+  }
   if (liveSubPc) {
     try { liveSubPc.close(); } catch {}
     liveSubPc = null;
   }
   const audioEl = document.getElementById('live-remote-audio');
   if (audioEl) {
-    try { audioEl.pause(); audioEl.srcObject = null; } catch {}
+    try {
+      audioEl.pause();
+      audioEl.loop = false;
+      audioEl.srcObject = null;
+      audioEl.removeAttribute('src');
+      audioEl.load();
+    } catch {}
   }
+  const audioWrap = document.getElementById('live-remote-audio-wrap');
+  if (audioWrap) audioWrap.classList.add('hidden');
   liveSubSessionId = '';
   liveSubRemoteSessionId = '';
   liveSubListening = false;
   updateLiveAudioUI();
+  if (liveRole === 'student') sendLivePresence(false);
   if (!silent) showToast('已關閉語音收聽', '🔇');
 }
 
 window.addEventListener('beforeunload', () => {
-  if (livePubPc && livePubCourseId && navigator.sendBeacon) {
+  if ((livePubPc || liveHttpsPubActive) && livePubCourseId && navigator.sendBeacon) {
     navigator.sendBeacon('/api/live/audio/stop', JSON.stringify({ courseId: livePubCourseId }));
+  }
+  if (liveRole === 'student' && currentLiveCourseId) {
+    sendLivePresence(true);
   }
 });
 
@@ -1862,9 +2444,52 @@ function showQrModal(courseId, isLiveStudent) {
   document.getElementById('qr-modal-title').textContent = isLiveStudent ? '掃碼加入 Lv.5 現場同步測驗' : '掃碼立即觀看 SOP 互動教學影片';
   document.getElementById('qr-url-text').textContent = currentQrUrl;
   document.getElementById('qr-modal').classList.remove('hidden');
-  if (typeof QRCode !== 'undefined') {
-    QRCode.toCanvas(document.getElementById('qr-canvas'), currentQrUrl, { width: 200, margin: 1 });
+
+  const canvas = document.getElementById('qr-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const size = 440;
+  canvas.width = size;
+  canvas.height = size;
+  canvas.style.width = '220px';
+  canvas.style.height = '220px';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, size, size);
+
+  if (typeof qrcode === 'function') {
+    try {
+      const qr = qrcode(0, 'M');
+      qr.addData(currentQrUrl);
+      qr.make();
+      const count = qr.getModuleCount();
+      const quiet = 4;
+      const cell = size / (count + quiet * 2);
+      ctx.fillStyle = '#0a132e';
+      for (let r = 0; r < count; r++) {
+        for (let c = 0; c < count; c++) {
+          if (qr.isDark(r, c)) {
+            const x = Math.floor((c + quiet) * cell);
+            const y = Math.floor((r + quiet) * cell);
+            const w = Math.ceil((c + quiet + 1) * cell) - x;
+            const h = Math.ceil((r + quiet + 1) * cell) - y;
+            ctx.fillRect(x, y, w, h);
+          }
+        }
+      }
+      return;
+    } catch (err) {
+      console.error('QR render error:', err);
+    }
   }
+
+  ctx.fillStyle = '#be123c';
+  ctx.font = 'bold 18px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('QR 產生器載入失敗', size / 2, size / 2 - 14);
+  ctx.fillStyle = '#52657b';
+  ctx.font = '14px sans-serif';
+  ctx.fillText('請使用下方「複製連結」按鈕', size / 2, size / 2 + 16);
 }
 
 function copyQrUrl() {

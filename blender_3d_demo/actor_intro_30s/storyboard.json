@@ -1,0 +1,74 @@
+{
+  "title": "六位固定演員班底・30秒自我介紹",
+  "flow_project_url": "https://flow.google.com/project/52feb772-f8f7-4f41-9f14-9fb51a6f91be",
+  "duration_sec": 30.0,
+  "actors": ["f25", "m25", "f35", "m35", "f45", "m45"],
+  "scenes": [
+    {
+      "id": "s01",
+      "section": "f25 林若晴・5秒自我介紹",
+      "start": 0.0,
+      "end": 5.0,
+      "chars": ["f25"],
+      "actor_label": "f25 林若晴｜25歲・青春都會 MV / 新人 SOP",
+      "dialogue_zh": "嗨大家好，我是林若晴！青春都會 MV 還是新人 SOP，就交給我吧。",
+      "flow_clip": "flow_clips/s01_flow.mp4",
+      "flow_prompt_en": "Medium close-up 35mm cinematic portrait in a bright, warm sunlit modern Taipei creative studio with soft shallow depth of field. She looks directly into the camera with a gentle friendly wave and bright natural smile, speaking clearly in natural Taiwanese Mandarin (zh-TW) with accurate lip-sync and warm youthful female voice: \"嗨大家好，我是林若晴！青春都會 MV 還是新人 SOP，就交給我吧。\" Smooth subtle slow dolly-in, photorealistic 24fps, crisp studio dialogue audio, no background music overpowering speech, no on-screen text or subtitles."
+    },
+    {
+      "id": "s02",
+      "section": "m25 許承恩・5秒自我介紹",
+      "start": 5.0,
+      "end": 10.0,
+      "chars": ["m25"],
+      "actor_label": "m25 許承恩｜25歲・流行男主 / 年輕工程師",
+      "dialogue_zh": "哈囉我是許承恩！無論是流行男主還是現場工程師，我都全力以赴。",
+      "flow_clip": "flow_clips/s02_flow.mp4",
+      "flow_prompt_en": "Medium close-up 35mm cinematic portrait in a clean, bright modern loft engineering studio with soft natural daylight and shallow depth of field. He looks directly into the camera with an energetic, capable smile and a confident slight nod, speaking clearly in natural Taiwanese Mandarin (zh-TW) with accurate lip-sync and crisp youthful male voice: \"哈囉我是許承恩！無論是流行男主還是現場工程師，我都全力以赴。\" Smooth subtle slow dolly-in, photorealistic 24fps, clean studio dialogue audio, no on-screen text or subtitles."
+    },
+    {
+      "id": "s03",
+      "section": "f35 蘇品妍・5秒自我介紹",
+      "start": 10.0,
+      "end": 15.0,
+      "chars": ["f35"],
+      "actor_label": "f35 蘇品妍｜35歲・職場主管 / 簡報講師",
+      "dialogue_zh": "你好，我是蘇品妍。職場簡報、品管行政與輕熟劇情，都能放心交給我。",
+      "flow_clip": "flow_clips/s03_flow.mp4",
+      "flow_prompt_en": "Medium close-up 35mm cinematic portrait in an elegant glass-walled modern conference studio with soft warm key light and creamy bokeh. She looks directly into the camera with poised, intelligent confidence and a natural open-hand gesture, speaking clearly in natural Taiwanese Mandarin (zh-TW) with accurate lip-sync and calm, articulate female voice: \"你好，我是蘇品妍。職場簡報、品管行政與輕熟劇情，都能放心交給我。\" Smooth subtle slow dolly-in, photorealistic 24fps, clean studio dialogue audio, no on-screen text or subtitles."
+    },
+    {
+      "id": "s04",
+      "section": "m35 林致遠・5秒自我介紹",
+      "start": 15.0,
+      "end": 20.0,
+      "chars": ["m35"],
+      "actor_label": "m35 林致遠｜35歲・資深工程師 / 課長主管",
+      "dialogue_zh": "大家好，我是林致遠。企業 SOP 實務示範與主管角色，帶你一次到位。",
+      "flow_clip": "flow_clips/s04_flow.mp4",
+      "flow_prompt_en": "Medium close-up 35mm cinematic portrait in a sleek modern corporate office with soft daylight and shallow depth of field. He looks directly into the camera with a steady trustworthy gaze and assured slight nod, speaking clearly in natural Taiwanese Mandarin (zh-TW) with accurate lip-sync and steady, confident mature male voice: \"大家好，我是林致遠。企業 SOP 實務示範與主管角色，帶你一次到位。\" Smooth subtle slow dolly-in, photorealistic 24fps, clean studio dialogue audio, no on-screen text or subtitles."
+    },
+    {
+      "id": "s05",
+      "section": "f45 陳雅慧・5秒自我介紹",
+      "start": 20.0,
+      "end": 25.0,
+      "chars": ["f45"],
+      "actor_label": "f45 陳雅慧｜45歲・高階主管 / 企業形象",
+      "dialogue_zh": "您好，我是陳雅慧。企業形象宣導與溫暖的人生故事，讓我為您娓娓道來。",
+      "flow_clip": "flow_clips/s05_flow.mp4",
+      "flow_prompt_en": "Medium close-up 35mm cinematic portrait in a warm sunlit executive lounge with soft golden rim light and refined shallow depth of field. She looks directly into the camera with serene dignified warmth and a gentle welcoming smile, speaking clearly in natural Taiwanese Mandarin (zh-TW) with accurate lip-sync and warm, graceful mature female voice: \"您好，我是陳雅慧。企業形象宣導與溫暖的人生故事，讓我為您娓娓道來。\" Smooth subtle slow dolly-in, photorealistic 24fps, clean studio dialogue audio, no on-screen text or subtitles."
+    },
+    {
+      "id": "s06",
+      "section": "m45 張維誠・5秒自我介紹",
+      "start": 25.0,
+      "end": 30.0,
+      "chars": ["m45"],
+      "actor_label": "m45 張維誠｜45歲・資深廠長 / 工安職人",
+      "dialogue_zh": "各位好，我是張維誠。工安管理、職人精神與成熟故事，交給我最穩當。",
+      "flow_clip": "flow_clips/s06_flow.mp4",
+      "flow_prompt_en": "Medium close-up 35mm cinematic portrait in a warm, refined industrial management office with soft key light and shallow depth of field. He looks directly into the camera with warm authoritative eyes and a reassuring smile, speaking clearly in natural Taiwanese Mandarin (zh-TW) with accurate lip-sync and deep, steady trustworthy mature male voice: \"各位好，我是張維誠。工安管理、職人精神與成熟故事，交給我最穩當。\" Smooth subtle slow dolly-in, photorealistic 24fps, clean studio dialogue audio, no on-screen text or subtitles."
+    }
+  ]
+}

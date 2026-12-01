@@ -1,9 +1,10 @@
-const CACHE_NAME = 'edu-video-pwa-v2.6.5';
+const CACHE_NAME = 'edu-video-pwa-v2.7.6';
 const ASSETS = [
   './',
   './index.html',
   './default_courses.js',
   './app.js',
+  './vendor/qrcode.min.js',
   './manifest.json',
   './icons/icon.svg'
 ];

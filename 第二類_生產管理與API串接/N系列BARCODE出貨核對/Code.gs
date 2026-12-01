@@ -5,7 +5,27 @@
 // 1. 網頁開啟與查詢介面 (GET 請求)
 // ==========================================
 function doGet(e) {
-  var page = e.parameter.page;
+  var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : '';
+  if (action === 'rules') {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'ok',
+      version: 'v35.1',
+      rules: getBarcodeRules(),
+      locations: getWorkLocations()
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (action === 'search') {
+    var dStart = e.parameter.dateStart || '';
+    var dEnd = e.parameter.dateEnd || '';
+    var kw = e.parameter.keyword || '';
+    var useSch = (e.parameter.useScheduleCheck === 'true');
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'ok',
+      data: searchRecords(dStart, dEnd, kw, useSch)
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  var page = (e && e.parameter && e.parameter.page) ? e.parameter.page : '';
   if (page === 'query') {
     return HtmlService.createTemplateFromFile('Query').evaluate()
         .setTitle('出貨核對-歷史查詢')
@@ -13,7 +33,7 @@ function doGet(e) {
         .addMetaTag('viewport', 'width=device-width, initial-scale=1');
   } else {
     return HtmlService.createTemplateFromFile('Index').evaluate()
-        .setTitle('出貨核對系統 (v34.6)')
+        .setTitle('出貨核對系統 (v35.1)')
         .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
         .addMetaTag('viewport', 'width=device-width, initial-scale=1');
   }
@@ -33,9 +53,9 @@ function doPost(e) {
       })).setMimeType(ContentService.MimeType.JSON);
     }
     
-    // 2. 解析 JSON
+    // 2. 解析 JSON (相容舊版 APK 包裝 { barcode: "..." } 與新版 PWA/Cloud 直傳 { fields, mode, location })
     var json = JSON.parse(rawData);
-    var recordData = JSON.parse(json.barcode);
+    var recordData = (json && typeof json.barcode === 'string') ? JSON.parse(json.barcode) : json;
     
     // 3. 呼叫現有的核心存檔法官邏輯 processAndSave(data)
     var result = processAndSave(recordData);
@@ -135,24 +155,311 @@ function getBatchBase(str) {
   return s;
 }
 
-function check7SeriesFormat(code) {
+// ==========================================
+// 【v35.0 更新】：Google Sheet 驅動條碼規則引擎 (取代寫死 M76 儲槽判斷)
+// 預設通用規則：
+//   - 1 開頭：20 碼，結尾 TS 或 TW
+//   - 7 開頭：29 碼，必含 -T0（反向檢查：含 -T0 必以 7 開頭）
+// 擴充方式：在試算表「條碼規則設定」分頁新增列，可依產品料號/批號關鍵字覆蓋或新增前綴規則
+// ==========================================
+var BARCODE_RULES_SHEET_NAME = "條碼規則設定";
+var BARCODE_RULES_CACHE_KEY = "BARCODE_RULES_V1";
+var BARCODE_LOCATIONS_CACHE_KEY = "BARCODE_LOCATIONS_V1";
+
+function getDefaultLocations() {
+  return ["彰濱二廠", "彰濱一廠"];
+}
+
+function getDefaultBarcodeRules() {
+  return [
+    {
+      enabled: true,
+      name: "1字頭通用預設",
+      keywords: ["*"],
+      prefix: "1",
+      lengths: [20],
+      suffixes: ["TS", "TW"],
+      mustContain: [],
+      reversePrefixCheck: false
+    },
+    {
+      enabled: true,
+      name: "7字頭通用預設",
+      keywords: ["*"],
+      prefix: "7",
+      lengths: [29],
+      suffixes: [],
+      mustContain: ["-T0"],
+      reversePrefixCheck: true
+    }
+  ];
+}
+
+function initBarcodeRulesSheet(ss) {
+  var targetSs = ss || SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = targetSs.getSheetByName(BARCODE_RULES_SHEET_NAME);
+  if (!sheet) {
+    sheet = targetSs.insertSheet(BARCODE_RULES_SHEET_NAME);
+  }
+  if (sheet.getLastRow() === 0) {
+    var header = ["啟用", "規則名稱", "適用產品/關鍵字", "條碼開頭", "允許長度", "允許結尾", "必須包含", "反向檢查開頭", "備註"];
+    var rows = [
+      ["Y", "1字頭通用預設", "*", "1", "20", "TS,TW", "", "N", "統一1開頭20碼，結尾TS或TW（所有產品通用）"],
+      ["Y", "7字頭通用預設", "*", "7", "29", "", "-T0", "Y", "統一7開頭29碼，必含-T0（所有產品通用）"],
+      ["N", "特例範例-特定料號24碼", "L99999", "1", "24", "TS,TW", "", "N", "範例(預設停用)：若未來特定產品規則不同，啟用改Y並填品號/關鍵字即可覆蓋通用規則"],
+      ["廠區", "廠區清單", "彰濱二廠,彰濱一廠", "", "", "", "", "", "動態廠區下拉選單，未來新增廠區直接用逗號加在C欄即可"]
+    ];
+    sheet.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight("bold");
+    sheet.getRange(2, 1, rows.length, header.length).setValues(rows);
+    sheet.setFrozenRows(1);
+  } else {
+    var lastRow = sheet.getLastRow();
+    var existing = sheet.getRange(2, 1, lastRow - 1, 2).getDisplayValues();
+    var hasLocRow = false;
+    for (var i = 0; i < existing.length; i++) {
+      if (String(existing[i][0]).trim() === "廠區" || String(existing[i][1]).trim() === "廠區清單") {
+        hasLocRow = true;
+        break;
+      }
+    }
+    if (!hasLocRow) {
+      sheet.appendRow(["廠區", "廠區清單", "彰濱二廠,彰濱一廠", "", "", "", "", "", "動態廠區下拉選單，未來新增廠區直接用逗號加在C欄即可"]);
+    }
+  }
+  return sheet;
+}
+
+function clearRulesCache() {
+  try {
+    var cache = CacheService.getScriptCache();
+    cache.remove(BARCODE_RULES_CACHE_KEY);
+    cache.remove(BARCODE_LOCATIONS_CACHE_KEY);
+  } catch (e) {}
+}
+
+function getWorkLocations() {
+  var cache = null;
+  try {
+    cache = CacheService.getScriptCache();
+    var cached = cache.get(BARCODE_LOCATIONS_CACHE_KEY);
+    if (cached) {
+      var parsed = JSON.parse(cached);
+      if (parsed && parsed.length > 0) return parsed;
+    }
+  } catch (e) {}
+
+  var locations = [];
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName(BARCODE_RULES_SHEET_NAME);
+    if (!sheet) {
+      sheet = initBarcodeRulesSheet(ss);
+    }
+    var lastRow = sheet.getLastRow();
+    if (lastRow >= 2) {
+      var data = sheet.getRange(2, 1, lastRow - 1, 3).getDisplayValues();
+      for (var i = 0; i < data.length; i++) {
+        var colA = String(data[i][0]).trim();
+        var colB = String(data[i][1]).trim();
+        if (colA === "廠區" || colB === "廠區清單") {
+          var parts = String(data[i][2]).split(/[,，;、]+/);
+          for (var j = 0; j < parts.length; j++) {
+            var loc = parts[j].trim();
+            if (loc !== "" && locations.indexOf(loc) === -1) locations.push(loc);
+          }
+          break;
+        }
+      }
+    }
+  } catch (e) {
+    Logger.log("讀取廠區清單失敗，改用預設廠區: " + e.toString());
+  }
+
+  if (locations.length === 0) {
+    locations = getDefaultLocations();
+  }
+
+  try {
+    if (cache) cache.put(BARCODE_LOCATIONS_CACHE_KEY, JSON.stringify(locations), 60);
+  } catch (e) {}
+
+  return locations;
+}
+
+function splitRuleList(val) {
+  if (val === null || val === undefined) return [];
+  var parts = String(val).split(/[,，;]+/);
+  var out = [];
+  for (var i = 0; i < parts.length; i++) {
+    var item = parts[i].trim().toUpperCase();
+    if (item !== "") out.push(item);
+  }
+  return out;
+}
+
+function getBarcodeRules() {
+  var cache = null;
+  try {
+    cache = CacheService.getScriptCache();
+    var cached = cache.get(BARCODE_RULES_CACHE_KEY);
+    if (cached) {
+      var parsedCache = JSON.parse(cached);
+      if (parsedCache && parsedCache.length > 0) return parsedCache;
+    }
+  } catch (e) {}
+
+  var rules = [];
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName(BARCODE_RULES_SHEET_NAME);
+    if (!sheet) {
+      sheet = initBarcodeRulesSheet(ss);
+    }
+    var lastRow = sheet.getLastRow();
+    if (lastRow >= 2) {
+      var data = sheet.getRange(2, 1, lastRow - 1, 8).getDisplayValues();
+      for (var i = 0; i < data.length; i++) {
+        var row = data[i];
+        var enabledStr = String(row[0]).trim().toUpperCase();
+        var prefix = String(row[3]).trim().toUpperCase();
+        if (enabledStr !== "Y" || prefix === "") continue;
+
+        var keywords = splitRuleList(row[2]);
+        if (keywords.length === 0) keywords = ["*"];
+
+        var lenParts = splitRuleList(row[4]);
+        var lengths = [];
+        for (var l = 0; l < lenParts.length; l++) {
+          var n = parseInt(lenParts[l], 10);
+          if (!isNaN(n) && n > 0) lengths.push(n);
+        }
+
+        rules.push({
+          enabled: true,
+          name: String(row[1]).trim() || (prefix + "開頭規則"),
+          keywords: keywords,
+          prefix: prefix,
+          lengths: lengths,
+          suffixes: splitRuleList(row[5]),
+          mustContain: splitRuleList(row[6]),
+          reversePrefixCheck: String(row[7]).trim().toUpperCase() === "Y"
+        });
+      }
+    }
+  } catch (e) {
+    Logger.log("讀取條碼規則設定失敗，改用預設規則: " + e.toString());
+  }
+
+  if (rules.length === 0) {
+    rules = getDefaultBarcodeRules();
+  }
+
+  try {
+    if (cache) cache.put(BARCODE_RULES_CACHE_KEY, JSON.stringify(rules), 60);
+  } catch (e) {}
+
+  return rules;
+}
+
+function ruleMatchesKeywords(rule, allFieldsUpper) {
+  if (!rule || !rule.keywords) return false;
+  for (var i = 0; i < rule.keywords.length; i++) {
+    var kw = rule.keywords[i];
+    if (kw === "*") return true;
+    if (allFieldsUpper && allFieldsUpper.indexOf(kw) !== -1) return true;
+  }
+  return false;
+}
+
+function resolveRuleForCode(code, allFieldsUpper, rules) {
+  if (!code || !rules || rules.length === 0) return null;
+  var sUpper = String(code).trim().toUpperCase();
+  var specific = [];
+  var generic = [];
+
+  for (var i = 0; i < rules.length; i++) {
+    var r = rules[i];
+    if (!r.enabled || !r.prefix) continue;
+    if (sUpper.indexOf(r.prefix) !== 0) continue;
+
+    var isGeneric = (r.keywords.indexOf("*") !== -1);
+    if (!isGeneric && ruleMatchesKeywords(r, allFieldsUpper)) {
+      specific.push(r);
+    } else if (isGeneric) {
+      generic.push(r);
+    }
+  }
+
+  var candidates = specific.length > 0 ? specific : generic;
+  if (candidates.length === 0) return null;
+
+  var best = candidates[0];
+  for (var j = 1; j < candidates.length; j++) {
+    if (candidates[j].prefix.length > best.prefix.length) {
+      best = candidates[j];
+    }
+  }
+  return best;
+}
+
+function checkBarcodeFormatByRules(code, allFieldsUpper, rules) {
   var s = String(code).trim();
-  if (s.startsWith("7")) {
-    if (s.length !== 29) return "❌ 格式錯誤！\n👉 [7開頭] 長度需 29 碼 (目前 " + s.length + ")";
-    if (s.toUpperCase().indexOf("-T0") === -1) return "❌ 格式錯誤！\n👉 [7開頭] 需包含 '-T0'";
+  if (s === "") return "OK";
+  var sUpper = s.toUpperCase();
+  var len = s.length;
+
+  var rule = resolveRuleForCode(s, allFieldsUpper, rules);
+  if (rule) {
+    if (rule.lengths && rule.lengths.length > 0 && rule.lengths.indexOf(len) === -1) {
+      return "❌ 格式錯誤！\n👉 [" + rule.name + " / " + rule.prefix + "開頭] 長度需為 " + rule.lengths.join(" 或 ") + " 碼 (目前 " + len + " 碼)";
+    }
+
+    if (rule.suffixes && rule.suffixes.length > 0) {
+      var suffixOk = false;
+      for (var i = 0; i < rule.suffixes.length; i++) {
+        var suf = rule.suffixes[i];
+        if (len >= suf.length && sUpper.substring(len - suf.length) === suf) {
+          suffixOk = true;
+          break;
+        }
+      }
+      if (!suffixOk) {
+        var actualSuf = (len >= 2) ? sUpper.substring(len - 2) : sUpper;
+        return "❌ 格式錯誤！\n👉 [" + rule.name + " / " + rule.prefix + "開頭] 必須以 '" + rule.suffixes.join("' 或 '") + "' 結尾 (目前為 " + actualSuf + ")";
+      }
+    }
+
+    if (rule.mustContain && rule.mustContain.length > 0) {
+      var containOk = false;
+      for (var c = 0; c < rule.mustContain.length; c++) {
+        if (sUpper.indexOf(rule.mustContain[c]) !== -1) {
+          containOk = true;
+          break;
+        }
+      }
+      if (!containOk) {
+        return "❌ 格式錯誤！\n👉 [" + rule.name + " / " + rule.prefix + "開頭] 需包含 '" + rule.mustContain.join("' 或 '") + "'";
+      }
+    }
   }
-  if (s.toUpperCase().indexOf("-T0") !== -1 && !s.startsWith("7")) {
-    return "❌ 格式錯誤！\n👉 含有 '-T0' 必須以 '7' 開頭";
+
+  for (var rIdx = 0; rIdx < rules.length; rIdx++) {
+    var revRule = rules[rIdx];
+    if (!revRule.enabled || !revRule.reversePrefixCheck || !revRule.mustContain || revRule.mustContain.length === 0) continue;
+    if (!ruleMatchesKeywords(revRule, allFieldsUpper)) continue;
+    for (var m = 0; m < revRule.mustContain.length; m++) {
+      var token = revRule.mustContain[m];
+      if (sUpper.indexOf(token) !== -1 && sUpper.indexOf(revRule.prefix) !== 0) {
+        return "❌ 格式錯誤！\n👉 含有 '" + token + "' 必須以 '" + revRule.prefix + "' 開頭";
+      }
+    }
   }
+
   return "OK";
 }
 
 // ==========================================
-// 【2026-09-07 更新註記】：專門解析 1 系列外箱條碼 (相容 20 碼舊庫存 & 24 碼新標籤)
-// - 長度驗證：需為 20 碼或 24 碼 (len !== 20 && len !== 24)
-// - 料號截取：20 碼取前 9 碼 (1~10)；24 碼取前 13 碼 (1~14)
-// - 效期截取：20 碼為 10~18；24 碼位移至 14~22
-// - 結尾代碼：同時放行 TS 與 TW (suffix !== 'TS' && suffix !== 'TW')
+// 專門解析 1 系列外箱條碼 (相容 20 碼 & 24 碼)
 // ==========================================
 function parse1SeriesBarcode(boxBarcode) {
   if (!boxBarcode) return null;
@@ -172,71 +479,24 @@ function parse1SeriesBarcode(boxBarcode) {
   };
 }
 
-// ==========================================
-// 【2026-09-07 更新註記】：檢查 1 系列格式 (相容 M76 儲槽 24 碼 與 非 M76 一般儲槽 20 碼)
-// - M76 儲槽（批號帶有 M76）：條碼長度強制 24 碼
-//   若為 20 碼或其他長度 ➔ ❌ [料號與保存期限條碼] 長度錯誤！M76 儲槽只能是 24 碼 (目前長度: [長度])
-// - 一般儲槽（批號無 M76）：條碼長度強制 20 碼
-//   若誤貼為 24 碼或其他長度 ➔ ❌ [料號與保存期限條碼] 長度錯誤！一般儲槽(非 M76)應為 20 碼 (目前長度: [長度])
-// - 結尾代碼：放行 TS 與 TW (suffix === "TS" || suffix === "TW")
-// ==========================================
-function check1SeriesFormat(code, isM76) {
-  var s = String(code).trim();
-  if (s.startsWith("1")) {
-    var len = s.length;
-
-    // 1. 結尾代碼：同時放行 TSMC 常見的 TS 與 Email 說明的 TW
-    var suffix = (len >= 2) ? s.substring(len - 2).toUpperCase() : "";
-    if (suffix !== "TS" && suffix !== "TW") {
-      return "❌ 格式錯誤！\n👉 [1開頭] 必須以 'TS' 或 'TW' 結尾 (目前為 " + suffix + ")";
-    }
-
-    // 2. 儲槽精準長度卡控 (M76 嚴格 24 碼 / 一般儲槽嚴格 20 碼)
-    if (isM76 === true) {
-      if (len !== 24) {
-        return "❌ [料號與保存期限條碼] 長度錯誤！\n👉 M76 儲槽只能是 24 碼 (目前長度: " + len + ")";
-      }
-    } else if (isM76 === false) {
-      if (len !== 20) {
-        return "❌ [料號與保存期限條碼] 長度錯誤！\n👉 一般儲槽(非 M76)應為 20 碼 (目前長度: " + len + ")";
-      }
-    } else {
-      // 若未提供儲槽資訊，預設雙軌相容 20 或 24 碼
-      if (len !== 20 && len !== 24) {
-        return "❌ 格式錯誤！\n👉 [1開頭] 長度需 20 碼或 24 碼 (目前 " + len + " 碼)";
-      }
-    }
-  }
-  return "OK";
-}
-
-// 【共用驗證函式：專門用來執行 1/7 開頭的長度檢查】
-function validate17Series(val, label, errors, isM76) {
+// 【共用驗證函式：依試算表「條碼規則設定」執行格式與長度檢查】
+function validate17Series(val, label, errors, allFieldsUpper, rules) {
   if (!val || String(val).trim() === "") return;
   var realVal = extractRealBatch(val);
   if (realVal.indexOf('+') !== -1) {
     realVal = realVal.split('+')[0];
   }
-  var c1 = check1SeriesFormat(realVal, isM76);
-  if (c1 !== "OK") errors.push('❌ [' + label + '] ' + c1);
-  var c7 = check7SeriesFormat(realVal);
-  if (c7 !== "OK") errors.push('❌ [' + label + '] ' + c7);
+  var res = checkBarcodeFormatByRules(realVal, allFieldsUpper, rules);
+  if (res !== "OK") errors.push('❌ [' + label + '] ' + res);
 }
 
-function verifyPairStrict(scanVal, masterVal, isM76) {
+function verifyPairStrict(scanVal, masterVal, allFieldsUpper, rules) {
   var scan = String(scanVal).trim();
   var master = String(masterVal).trim();
   if (scan === "" || master === "") return { pass: false, msg: "資料空白" };
 
-  // 【2026-09-07 更新註記】：1 系列單據比對支援 20/24 碼與 TS/TW 結尾
-  var scanUpper = scan.toUpperCase();
-  var scanLen = scan.length;
-  var scanSuffix = (scanLen >= 2) ? scan.substring(scanLen - 2).toUpperCase() : "";
-  var lengthMatch = (isM76 === true) ? (scanLen === 24) : 
-                    (isM76 === false) ? (scanLen === 20) : 
-                    (scanLen === 20 || scanLen === 24);
-
-  var is1Series = scan.startsWith("1") && lengthMatch && (scanSuffix === "TS" || scanSuffix === "TW");
+  var matchedRule = resolveRuleForCode(scan, allFieldsUpper, rules);
+  var is1Series = scan.startsWith("1") && matchedRule && (checkBarcodeFormatByRules(scan, allFieldsUpper, rules) === "OK");
 
   if (is1Series) {
       if (scan === master) return { pass: true, msg: "OK" };
@@ -288,17 +548,10 @@ function processAndSave(data) {
   var writeData = []; 
 
   // ==========================================
-  // 【2026-09-07 更新註記】：自動巡檢現場與單據批號，偵測是否屬於 M76 儲槽
-  // - 若批號包含 M76：isM76 = true (1系列條碼嚴格限制 24 碼)
-  // - 若批號無 M76：isM76 = false (1系列條碼嚴格限制 20 碼)
+  // 【v35.0 更新】：載入試算表「條碼規則設定」，並彙整本次掃描內容供特例關鍵字比對
   // ==========================================
-  var isM76 = false;
-  for (var k = 0; k < f.length; k++) {
-    if (String(f[k]).toUpperCase().indexOf("M76") !== -1) {
-      isM76 = true;
-      break;
-    }
-  }
+  var rules = getBarcodeRules();
+  var allFieldsUpper = f.join(" ").toUpperCase();
 
   var tankMap = [
     { batch: 0, mat: 1, name: '第一桶', masterBatchIdx: 9 },
@@ -323,8 +576,8 @@ function processAndSave(data) {
         activeTankCount++;
         rawBatches.push(rawBatch);
 
-        // 確保桶批號格式正確 (結合 M76 儲槽碼數精準檢驗)
-        validate17Series(rawBatch, item.name + ' 批號', allErrors, isM76);
+        // 確保桶批號格式正確 (依試算表條碼規則設定檢驗)
+        validate17Series(rawBatch, item.name + ' 批號', allErrors, allFieldsUpper, rules);
         
         // ==========================================
         // 【未來擴充區：AZ 模式桶槽料號 檢查】
@@ -378,8 +631,8 @@ function processAndSave(data) {
     var masterMaterial = cleanMatMaster(rawMasterMat); 
     if (!masterMaterial) return { status: 'error', message: '❌ [四合一料號] 為必填項目！' };
     
-    // 【重點】四合一料號強制檢查長度 (結合 M76 儲槽碼數精準檢驗)
-    validate17Series(rawMasterMat, '四合一料號', allErrors, isM76);
+    // 【重點】四合一料號強制檢查長度 (依試算表條碼規則設定檢驗)
+    validate17Series(rawMasterMat, '四合一料號', allErrors, allFieldsUpper, rules);
 
     var activeTankCount = 0; 
     var activeBatchesShort = []; 
@@ -395,8 +648,8 @@ function processAndSave(data) {
       if (tankRawBatch !== "" || tankInputMat !== "") {
         activeTankCount++;
 
-        // 確保桶批號格式正確 (結合 M76 儲槽碼數精準檢驗)
-        validate17Series(tankRawBatch, item.name + ' 批號', allErrors, isM76);
+        // 確保桶批號格式正確 (依試算表條碼規則設定檢驗)
+        validate17Series(tankRawBatch, item.name + ' 批號', allErrors, allFieldsUpper, rules);
         
         // ==========================================
         // 【未來擴充區：現場桶槽料號 檢查】
@@ -436,7 +689,7 @@ function processAndSave(data) {
         if (masterBatchVal === "") {
            allErrors.push('❌ [' + item.name + '] 對應的「四合一單據批號」未輸入！');
         } else {
-           var verifyResult = verifyPairStrict(tankRawBatch, masterBatchVal, isM76);
+           var verifyResult = verifyPairStrict(tankRawBatch, masterBatchVal, allFieldsUpper, rules);
            if (!verifyResult.pass) {
               var detailedMsg = '❌ [' + item.name + '] 與四合一單據不符！\n👉 現場: ' + tankRawBatch + '\n👉 單據: ' + masterBatchVal;
               allErrors.push(detailedMsg);

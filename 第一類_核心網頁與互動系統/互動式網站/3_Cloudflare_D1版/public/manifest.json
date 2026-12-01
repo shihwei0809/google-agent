@@ -4,8 +4,8 @@
   "description": "AI 匯入教材自動生成教學影片與互動測驗，支援大廳目錄、離線播放與 Lv.5 現場同步",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#0ea5e9",
+  "background_color": "#f5f7fa",
+  "theme_color": "#036eb8",
   "orientation": "any",
   "icons": [
     {

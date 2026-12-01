@@ -59,3 +59,23 @@ CREATE TABLE IF NOT EXISTS edu_live_audio (
   started_at TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS edu_live_presence (
+  course_id TEXT NOT NULL,
+  client_id TEXT NOT NULL,
+  learner_name TEXT NOT NULL DEFAULT '未填姓名學員',
+  role TEXT NOT NULL DEFAULT 'student',
+  listening INTEGER NOT NULL DEFAULT 0,
+  last_seen_ms INTEGER NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (course_id, client_id)
+);
+CREATE INDEX IF NOT EXISTS idx_edu_live_presence_active ON edu_live_presence(course_id, last_seen_ms DESC);
+
+CREATE TABLE IF NOT EXISTS edu_live_audio_chunks (
+  course_id TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  data_b64 TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (course_id, seq)
+);
