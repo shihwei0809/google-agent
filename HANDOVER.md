@@ -1,5 +1,22 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-02 鴻勝數位三核心 MV 介紹片 1080p 成片產出：三合一 × 季年報 × SOP線上教學)
+* **專案位置**：`blender_3d_demo\three_systems_mv\`
+* **已完成開發與驗證**：
+  1. **8 秒分鏡制 MV 腳本與 Flow AI 5 鏡生片**：
+     - 建立 `storyboard.json`（鎖定固定演員班底 `F25 林若晴` 與 `M25 許承恩`），執行 `mv_flow_runner.py`（Omni 1.2 Flash 360p 自動升頻 720p）完成 `s01`–`s05` 全部 5 鏡（用完今日 50 點額度）。
+  2. **自動化產出 3 段 1080p 實機操作片段 (`record_real_demos.py`)**：
+     - `r01_three_in_one.mp4`（勝一三合一截圖 Lanczos 銳化 + Ken Burns 微推鏡動效）
+     - `r02_quarterly_report.mp4`（Playwright 實機錄製 `hs-material-quarterly-report.pages.dev`）
+     - `r03_sop_training.mp4`（Playwright 實機錄製 `education-training-pwa.pages.dev`）
+  3. **一鍵混剪合成 1080p 成片 (`build_three_systems_mv.py` + `一鍵重新合成MV.bat`)**：
+     - 輸出 `鴻勝數位三核心_介紹MV_1080p.mp4`（64.05 秒、`1920×1080` 24fps、含繁中 `.ass` 字幕與自動閃避 120 BPM 科技感 BGM），並內建自動偵測 `audio_breezy/r01~r03.mp3`（> 40KB）機制。
+* **避坑指南**：
+  - Playwright 錄影若未裝 `chromium_headless_shell`，於 `chromium.launch(channel="chrome")` 即可直連系統 Chrome；另需執行一次 `python -m playwright install ffmpeg` 才能啟用 `record_video_dir`。
+  - 聯發科 BreezyVoice 公開 HF Space（`Splend1dchan/BreezyVoice-Playground`）今日異常固定回傳 `0.60s` 空白檔，且 `colab_t4_voice.py` CLI 出現 WebSocket 斷線；後續補配音請改用免費網頁版 `一鍵開啟Colab_T4配音工作站.bat` 跑 `three_systems_mv\voice_jobs.json`，將 `r01~r03.mp3` 放入 `audio_breezy\` 後雙擊 `一鍵重新合成MV.bat`。
+
+---
+
 ## 今日進度與交接事項 (2026-12-01 IPA_報價與船期追蹤系統 v2.1.3 勝一雙主題切換＋CPN 多化工品動態 IMO 定位＋IPA 排程台數連動＋假日/整數/未來航次 ETA 防呆上雲)
 * **專案位置**：`第二類_生產管理與API串接\IPA_報價與船期追蹤系統\`（三軌同步：`1_Web_網頁版`、`2_PWA_App版`、`3_Cloudflare_D1版`）
 * **正式站與雲端端點**：

@@ -242,6 +242,101 @@ ${userCtx}
       return jsonResp({ success: true, data: reply, model: usedModel }, corsHeaders);
     }
 
+    // 10. AI 依用戶目前實際產品清單深度規劃早晚保養程序並寫入 D1
+    if (action === "generateRoutines") {
+      const [sum, prod, inst, avoid] = await Promise.all([
+        db.prepare("SELECT category, content FROM sk_summary WHERE LOWER(username)=LOWER(?)").bind(uname).all(),
+        db.prepare("SELECT product as Product, status as Status, description as Description FROM sk_products WHERE LOWER(username)=LOWER(?) ORDER BY id").bind(uname).all(),
+        db.prepare("SELECT product as Product, dosage as Dosage, usage_method as UsageMethod, interval_time as Interval, attention as Attention FROM sk_instructions WHERE LOWER(username)=LOWER(?) ORDER BY id").bind(uname).all(),
+        db.prepare("SELECT do_not, reason, correct_way FROM sk_avoid_rules").all()
+      ]);
+
+      const { usable, advanced } = classifyProductsByStatus(prod.results);
+      if (usable.length === 0) {
+        const autoRoutines = buildRoutinesFromProducts(prod.results, inst.results);
+        return jsonResp({
+          success: true,
+          data: { routines: autoRoutines, routineSource: "auto", model: "rule-engine (empty)" }
+        }, corsHeaders);
+      }
+
+      const instMap = {};
+      inst.results.forEach(r => { instMap[String(r.Product || "").trim().toLowerCase()] = r; });
+
+      const usableDesc = usable.map(p => {
+        const info = instMap[String(p.Product || "").trim().toLowerCase()];
+        const extra = info ? ` | 用法:${info.UsageMethod || ""} | 間隔:${info.Interval || ""} | 注意:${info.Attention || ""}` : "";
+        return `- ${p.Product} [${p.Status}]: ${p.Description || ""}${extra}`;
+      }).join("\n");
+
+      const advDesc = advanced.length
+        ? advanced.map(p => `- ${p.Product} [${p.Status}]: ${p.Description || ""}`).join("\n")
+        : "（無）";
+
+      const prompt = `請根據以下使用者「實際擁有且可用」的保養品清單、膚況與避雷規則，規劃最安全有效的保養步驟流程。
+
+【嚴格規則】
+1. **只能使用「實際擁有且可用產品」清單中出現的產品名稱**，絕對不可憑空捏造或混入清單外（例如雅漾、SD、CeraVe 等若不在清單內就絕不能出現）。
+2. 若清單中沒有洗面乳，早上可用「清水或溫和洗臉」、晚上可用「溫和洗臉」。
+3. 步驟請依「清潔 → 噴霧/化妝水 → 精華 → 乳液/乳霜 → 防曬（僅早上）」排序，以「 → 」串接。
+4. 「乾燥急救」只能從可用產品中挑選溫和修護品，開頭固定為「停用功效型產品」。
+5. 只回傳純 JSON 物件（不要 markdown 標記），格式固定：
+{
+  "routines": [
+    { "TimeOfDay": "早上", "Flow": "..." },
+    { "TimeOfDay": "晚上", "Flow": "..." },
+    { "TimeOfDay": "乾燥急救", "Flow": "..." }
+  ]
+}
+
+【用戶膚況】
+${sum.results.map(r => `- ${r.category}: ${r.content}`).join("\n") || "無特別註記"}
+
+【實際擁有且可用產品】
+${usableDesc}
+
+【進階／穩定後再用產品（勿放入日常與急救）】
+${advDesc}
+
+【避雷規則】
+${avoid.results.map(r => `- 不要:${r.do_not}（${r.reason}）→ ${r.correct_way}`).join("\n")}`;
+
+      const aiRes = await runTextJsonTask(env, prompt);
+      const parsedRoutines = Array.isArray(aiRes.parsed?.routines) ? aiRes.parsed.routines : [];
+      if (parsedRoutines.length === 0) {
+        throw new Error("AI 未回傳有效的 routines 陣列");
+      }
+
+      const finalRoutines = parsedRoutines
+        .filter(r => r && r.TimeOfDay && r.Flow)
+        .map(r => ({ TimeOfDay: String(r.TimeOfDay).trim(), Flow: String(r.Flow).trim() }));
+
+      if (advanced.length > 0 && !finalRoutines.some(r => r.TimeOfDay.includes("進階"))) {
+        finalRoutines.push({
+          TimeOfDay: "進階／穩定後",
+          Flow: advanced.map(p => `${p.Product}（${p.Status}）`).join("、")
+        });
+      }
+
+      const fp = computeProductsFingerprint(prod.results);
+      const metaKey = `routines_meta:${uname.toLowerCase()}`;
+      const stmts = [
+        db.prepare("DELETE FROM sk_routines WHERE LOWER(username)=LOWER(?)").bind(uname),
+        ...finalRoutines.map(r =>
+          db.prepare("INSERT INTO sk_routines (time_of_day, flow, username) VALUES (?, ?, ?)")
+            .bind(r.TimeOfDay, r.Flow, uname)
+        ),
+        db.prepare("INSERT OR REPLACE INTO sk_config (config_key, config_val) VALUES (?, ?)")
+          .bind(metaKey, `ai:${fp}`)
+      ];
+      await db.batch(stmts);
+
+      return jsonResp({
+        success: true,
+        data: { routines: finalRoutines, routineSource: "ai", model: aiRes.model }
+      }, corsHeaders);
+    }
+
     throw new Error(`未定義的操作類型: ${action}`);
   } catch (err) {
     return jsonResp({ success: false, error: err.message || String(err) }, corsHeaders, 400);
@@ -317,7 +412,8 @@ async function verifyPassword(password, stored) {
 }
 
 async function loadUserData(db, uname) {
-  const [summary, products, instructions, routines, sunscreens, avoidRules, dupes, checklist] = await Promise.all([
+  const metaKey = `routines_meta:${uname.toLowerCase()}`;
+  const [summary, products, instructions, routines, sunscreens, avoidRules, dupes, checklist, routineMeta] = await Promise.all([
     db.prepare("SELECT id, category as Category, content as Content FROM sk_summary WHERE LOWER(username)=LOWER(?) ORDER BY id").bind(uname).all(),
     db.prepare("SELECT id, product as Product, status as Status, description as Description, COALESCE(image_data, '') as ImageData FROM sk_products WHERE LOWER(username)=LOWER(?) ORDER BY id").bind(uname).all(),
     db.prepare("SELECT id, product as Product, dosage as Dosage, usage_method as UsageMethod, interval_time as Interval, attention as Attention FROM sk_instructions WHERE LOWER(username)=LOWER(?) ORDER BY id").bind(uname).all(),
@@ -325,17 +421,31 @@ async function loadUserData(db, uname) {
     db.prepare("SELECT id, rank as Rank, product as Product, score as Score, position as Position, recommendation as Recommendation FROM sk_sunscreens ORDER BY id").all(),
     db.prepare("SELECT id, do_not as DoNot, reason as Reason, correct_way as CorrectWay FROM sk_avoid_rules ORDER BY id").all(),
     db.prepare("SELECT id, original_product as OriginalProduct, dupe_product as DupeProduct, category as Category FROM sk_dupes ORDER BY id").all(),
-    db.prepare("SELECT step_key, value FROM sk_checklist WHERE LOWER(username)=LOWER(?)").bind(uname).all()
+    db.prepare("SELECT step_key, value FROM sk_checklist WHERE LOWER(username)=LOWER(?)").bind(uname).all(),
+    db.prepare("SELECT config_val FROM sk_config WHERE config_key = ?").bind(metaKey).first()
   ]);
 
   const checklistMap = {};
   checklist.results.forEach(r => { checklistMap[r.step_key] = (r.value === 1); });
 
+  const fp = computeProductsFingerprint(products.results);
+  const hasMatchingAiRoutines = Boolean(
+    routineMeta &&
+    routineMeta.config_val === `ai:${fp}` &&
+    routines.results.length > 0
+  );
+  const resolvedRoutines = hasMatchingAiRoutines
+    ? routines.results
+    : buildRoutinesFromProducts(products.results, instructions.results);
+  const { usable } = classifyProductsByStatus(products.results);
+
   return {
     summary: summary.results,
     products: products.results,
     instructions: instructions.results,
-    routines: routines.results,
+    routines: resolvedRoutines,
+    routineSource: hasMatchingAiRoutines ? "ai" : "auto",
+    usableProductCount: usable.length,
     sunscreens: sunscreens.results,
     avoidRules: avoidRules.results,
     dupes: dupes.results,
@@ -488,4 +598,144 @@ async function callGeminiFallback(apiKey, systemInstruction, userQuestion) {
     }
   }
   return { text: `❌ 所有 Gemini 模型均呼叫失敗。最後錯誤：${lastError}`, model: "error" };
+}
+
+function computeProductsFingerprint(products) {
+  return (products || [])
+    .map(p => `${String(p.Product || p.product || "").trim()}|${String(p.Status || p.status || "").trim()}`)
+    .sort()
+    .join(";");
+}
+
+function classifyProductsByStatus(products) {
+  const usable = [];
+  const advanced = [];
+  for (const p of (products || [])) {
+    const name = String(p.Product || p.product || "").trim();
+    const status = String(p.Status || p.status || "").trim();
+    if (!name) continue;
+    if (/未購買|停用|目前不建議|不建議/.test(status)) continue;
+    if (/穩定後|少用|14天後|後期|白瓶後|最後再用/.test(status)) {
+      advanced.push({ Product: name, Status: status, Description: p.Description || p.description || "" });
+    } else {
+      usable.push({ Product: name, Status: status, Description: p.Description || p.description || "" });
+    }
+  }
+  return { usable, advanced };
+}
+
+function detectProductLayer(text) {
+  if (/防曬|SPF|PA\+|隔離|素顏霜/i.test(text)) return "sunscreen";
+  if (/(洗臉|洗面|潔顏|潔膚|慕斯)/.test(text) && !/洗面膜|泥膜/.test(text)) return "cleanser";
+  if (/噴霧|活泉水|化妝水|機能水|爽膚水|精露/.test(text)) return "mist_toner";
+  if (/神經醯胺|舒緩|修護精華|B5精華|積雪草|菸鹼醯胺/i.test(text)) return "serum_soothe";
+  if (/玻尿酸|透明質酸|保濕精華/.test(text)) return "serum_hydrate";
+  if (/精華|安瓶|原液|維C|維他命C|亮白|淡斑|A醛|A醇|視黃醇|水楊酸|杏仁酸|果酸|壬二酸/i.test(text)) return "serum_other";
+  if (/乳霜|能量霜|面霜|乳液|凝乳|凝凍|水凝霜|CeraVe|B5\+|修護霜/i.test(text)) return "cream";
+  return "other";
+}
+
+function buildRoutinesFromProducts(products, instructions = []) {
+  const { usable, advanced } = classifyProductsByStatus(products);
+  const advRow = advanced.length > 0
+    ? [{ TimeOfDay: "進階／穩定後", Flow: advanced.map(p => `${p.Product}（${p.Status}）`).join("、") }]
+    : [];
+
+  if (usable.length === 0) {
+    return [
+      { TimeOfDay: "早上", Flow: "尚未建立可用保養品，請點右上角「➕ 快速新增產品」建立您的產品清單" },
+      { TimeOfDay: "晚上", Flow: "尚未建立可用保養品，請點右上角「➕ 快速新增產品」建立您的產品清單" },
+      { TimeOfDay: "乾燥急救", Flow: "停用功效型產品 → 清水洗臉與基礎保濕（請先新增您的修護產品）" },
+      ...advRow
+    ];
+  }
+
+  const instMap = {};
+  (instructions || []).forEach(r => {
+    const key = String(r.Product || r.product || "").trim().toLowerCase();
+    if (key) instMap[key] = r;
+  });
+
+  const layerOrder = ["cleanser", "mist_toner", "serum_soothe", "serum_hydrate", "serum_other", "cream", "sunscreen", "other"];
+  const morningBuckets = Object.fromEntries(layerOrder.map(k => [k, []]));
+  const nightBuckets = Object.fromEntries(layerOrder.map(k => [k, []]));
+  const rescueBuckets = { mist_toner: [], serum_soothe: [], serum_hydrate: [], cream: [], other: [] };
+
+  for (const p of usable) {
+    const info = instMap[p.Product.toLowerCase()] || {};
+    const combined = `${p.Product} ${p.Description} ${info.UsageMethod || info.usage_method || ""} ${info.Attention || info.attention || ""}`;
+    const layer = detectProductLayer(combined);
+
+    const nightOnly = /A醛|A醇|視黃醇|晚上用|夜間|每晚|水楊酸|杏仁酸|果酸|壬二酸/i.test(combined);
+    const morningOnly = layer === "sunscreen" || /日間|出門前|白天用/.test(combined);
+
+    if (!nightOnly) morningBuckets[layer].push(p.Product);
+    if (!morningOnly) nightBuckets[layer].push(p.Product);
+
+    const isIrritating = /A醛|A醇|視黃醇|水楊酸|杏仁酸|果酸|壬二酸|酸類|維C|維他命C|穀胱甘肽|亮白|淡斑|泥膜|去角質|控油|防曬|SPF|素顏霜/i.test(combined);
+    if (!isIrritating && layer !== "sunscreen" && layer !== "cleanser") {
+      if (rescueBuckets[layer]) rescueBuckets[layer].push(p.Product);
+      else rescueBuckets.other.push(p.Product);
+    }
+  }
+
+  const formatFlow = (buckets, defaultCleanser) => {
+    const steps = [];
+    steps.push(buckets.cleanser.length ? buckets.cleanser.join(" 或 ") : defaultCleanser);
+    for (const k of ["mist_toner", "serum_soothe", "serum_hydrate", "serum_other", "cream", "sunscreen", "other"]) {
+      if (buckets[k].length) steps.push(buckets[k].join(" 或 "));
+    }
+    return steps.join(" → ");
+  };
+
+  const rescueSteps = ["停用功效型產品"];
+  for (const k of ["mist_toner", "serum_soothe", "serum_hydrate", "cream", "other"]) {
+    if (rescueBuckets[k].length) rescueSteps.push(rescueBuckets[k].join(" 或 "));
+  }
+  if (rescueSteps.length === 1) {
+    rescueSteps.push("清水洗臉與基礎鎖水保濕");
+  }
+
+  return [
+    { TimeOfDay: "早上", Flow: formatFlow(morningBuckets, "清水/溫和洗臉") },
+    { TimeOfDay: "晚上", Flow: formatFlow(nightBuckets, "溫和洗臉") },
+    { TimeOfDay: "乾燥急救", Flow: rescueSteps.join(" → ") },
+    ...advRow
+  ];
+}
+
+async function runTextJsonTask(env, prompt) {
+  let lastError = "";
+  if (env.AI) {
+    const cfModels = [
+      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "@cf/google/gemma-3-12b-it",
+      "@cf/meta/llama-3.1-8b-instruct-fast"
+    ];
+    for (const cfModel of cfModels) {
+      try {
+        const aiRes = await env.AI.run(cfModel, {
+          messages: [{ role: "user", content: prompt }],
+          max_tokens: 1000,
+          temperature: 0.2
+        });
+        const text = aiRes.response || aiRes.choices?.[0]?.message?.content || "";
+        if (text) {
+          return { parsed: extractJsonObject(text), model: `Cloudflare AI (${cfModel})` };
+        }
+      } catch (e) {
+        lastError += `${cfModel}: ${e.message} | `;
+      }
+    }
+  }
+
+  if (env.GEMINI_API_KEY) {
+    const fb = await callGeminiFallback(env.GEMINI_API_KEY, "你是專業皮膚保養顧問，請只回傳合法 JSON。", prompt);
+    if (fb.model !== "error" && fb.model !== "none") {
+      return { parsed: extractJsonObject(fb.text), model: `Gemini (${fb.model})` };
+    }
+    lastError += fb.text;
+  }
+
+  throw new Error("AI 規劃失敗：" + (lastError || "無可用模型"));
 }

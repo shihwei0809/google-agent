@@ -1,4 +1,4 @@
-const CACHE_NAME = 'skincare-ai-v8.2.0';
+const CACHE_NAME = 'skincare-ai-v8.3.0';
 const ASSETS = [
   '/',
   '/index.html',
@@ -23,10 +23,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.url.includes('/api/')) {
-    event.respondWith(fetch(event.request));
-    return;
-  }
+  if (new URL(event.request.url).pathname.startsWith('/api/')) return;
   event.respondWith(
     fetch(event.request)
       .then((res) => {

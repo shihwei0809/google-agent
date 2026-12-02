@@ -1,0 +1,63 @@
+{
+  "title": "鴻勝數位三核心（三合一 × 季年報 × SOP線上教學）介紹MV",
+  "flow_project_url": "https://flow.google.com/project/52feb772-f8f7-4f41-9f14-9fb51a6f91be",
+  "duration_sec": 40.0,
+  "actors": ["f25", "m25"],
+  "scenes": [
+    {
+      "id": "s01",
+      "section": "雙人開場破題（F25 + M25）",
+      "start": 0.0,
+      "end": 8.0,
+      "chars": ["f25", "m25"],
+      "actor_label": "F25 林若晴 & M25 許承恩｜鴻勝數位三核心",
+      "dialogue_zh": "嗨大家好！還在手動對批號、熬夜做季報嗎？今天三套系統，一次幫你搞定！",
+      "flow_clip": "flow_clips/s01_flow.mp4",
+      "flow_prompt_en": "Medium two-shot 35mm cinematic portrait in a bright, modern sunlit Taipei tech office with clean glass walls and shallow depth of field. On frame-left stands the exact 25-year-old Taiwanese woman (F25) and on frame-right stands the exact 25-year-old Taiwanese man (M25), both in smart-casual office attire. First F25 looks directly into the camera with a bright friendly smile and light open-hand gesture, speaking natural Taiwanese Mandarin (zh-TW) with accurate lip-sync: \"嗨大家好！還在手動對批號、熬夜做季報嗎？\" Then M25 nods energetically with a confident smile and gestures forward, speaking natural Taiwanese Mandarin (zh-TW): \"今天三套系統，一次幫你搞定！\" Smooth subtle dolly-in, photorealistic 24fps, crisp studio dialogue audio, no on-screen text or subtitles."
+    },
+    {
+      "id": "s02",
+      "section": "三合一單系統導讀（M25）",
+      "start": 8.0,
+      "end": 16.0,
+      "chars": ["m25"],
+      "actor_label": "M25 許承恩｜三合一單自動產生系統",
+      "dialogue_zh": "第一套，三合一單系統！匯入排程、掃描 COA，一鍵秒出單零失誤。看示範！",
+      "flow_clip": "flow_clips/s02_flow.mp4",
+      "flow_prompt_en": "Medium close-up 35mm cinematic portrait in a bright modern logistics engineering office with soft daylight from frame-right and shallow depth of field. The exact 25-year-old Taiwanese man (M25, clean-shaven, short sharp hair) looks directly into the camera with capable energy, gesturing naturally with one hand as he introduces a workflow, speaking clearly in natural Taiwanese Mandarin (zh-TW) with accurate lip-sync and crisp youthful male voice: \"第一套，三合一單系統！匯入排程、掃描 COA，一鍵秒出單零失誤。看示範！\" At the end he turns slightly toward frame-right to cue the screen demo. Smooth subtle push-in, photorealistic 24fps, clean dialogue audio, no on-screen text or subtitles."
+    },
+    {
+      "id": "s03",
+      "section": "季年報分析系統導讀（F25）",
+      "start": 16.0,
+      "end": 24.0,
+      "chars": ["f25"],
+      "actor_label": "F25 林若晴｜季年報智慧分析系統",
+      "dialogue_zh": "第二套，季年報分析系統！拖入 BI 報表，自動算差異，一鍵直接生出雙 PPT！",
+      "flow_clip": "flow_clips/s03_flow.mp4",
+      "flow_prompt_en": "Medium close-up 35mm cinematic portrait in a warm sunlit modern Taipei conference office with soft daylight from frame-right and creamy bokeh. The exact 25-year-old Taiwanese woman (F25, long straight dark-brown hair, tiny beauty mark under right eye) looks directly into the camera with a poised, enthusiastic smile and natural hand gestures, speaking clearly in natural Taiwanese Mandarin (zh-TW) with accurate lip-sync and warm youthful female voice: \"第二套，季年報分析系統！拖入 BI 報表，自動算差異，一鍵直接生出雙 PPT！\" Smooth subtle dolly-in, photorealistic 24fps, clean studio dialogue audio, no on-screen text or subtitles."
+    },
+    {
+      "id": "s04",
+      "section": "SOP 線上教學平台導讀（M25）",
+      "start": 24.0,
+      "end": 32.0,
+      "chars": ["m25"],
+      "actor_label": "M25 許承恩｜SOP 線上教學平台",
+      "dialogue_zh": "第三套，SOP 線上教學平台！手機秒開教材、紅框標註，還有 AI 助教隨時問！",
+      "flow_clip": "flow_clips/s04_flow.mp4",
+      "flow_prompt_en": "Medium shot 35mm cinematic portrait in a clean, brightly lit modern industrial warehouse office with soft natural light from frame-right and shallow depth of field. The exact 25-year-old Taiwanese man (M25, clean-shaven) holds a smartphone in one hand, looks directly into the camera with a bright confident smile and raises the phone slightly, speaking clearly in natural Taiwanese Mandarin (zh-TW) with accurate lip-sync and crisp youthful male voice: \"第三套，SOP 線上教學平台！手機秒開教材、紅框標註，還有 AI 助教隨時問！\" Smooth subtle push-in, photorealistic 24fps, clean dialogue audio, no on-screen text or subtitles."
+    },
+    {
+      "id": "s05",
+      "section": "雙人合體收尾（F25 + M25）",
+      "start": 32.0,
+      "end": 40.0,
+      "chars": ["f25", "m25"],
+      "actor_label": "F25 林若晴 & M25 許承恩｜智慧資材一鍵升級",
+      "dialogue_zh": "三合一、季年報、SOP 教學，智慧資材，一鍵全面升級！",
+      "flow_clip": "flow_clips/s05_flow.mp4",
+      "flow_prompt_en": "Medium two-shot 35mm cinematic portrait in the same bright modern sunlit Taipei tech office (window on frame-right, matching S01). The exact 25-year-old Taiwanese woman (F25) on frame-left and the exact 25-year-old Taiwanese man (M25) on frame-right look directly into the camera with warm, proud smiles. F25 speaks first in natural Taiwanese Mandarin (zh-TW): \"三合一、季年報、SOP 教學，\" then M25 follows enthusiastically in natural Taiwanese Mandarin (zh-TW): \"智慧資材，一鍵全面升級！\" Both smile brightly and give a friendly synchronized wave to the camera. Smooth slow pull-back, photorealistic 24fps, crisp studio audio, no on-screen text or subtitles."
+    }
+  ]
+}

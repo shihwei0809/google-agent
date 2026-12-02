@@ -1,4 +1,4 @@
-const CACHE_NAME = 'storage-pwa-v1.0.27';
+const CACHE_NAME = 'storage-pwa-v1.0.30';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -6,7 +6,8 @@ const STATIC_ASSETS = [
   '/pwa_offline_sync.js',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
-  '/xlsx.full.min.js'
+  '/xlsx.full.min.js',
+  '/jszip.min.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -28,7 +29,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (url.pathname.startsWith('/api/')) {
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/downloads/')) {
     event.respondWith(fetch(event.request));
     return;
   }

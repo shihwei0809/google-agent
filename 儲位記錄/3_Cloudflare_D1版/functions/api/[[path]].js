@@ -827,10 +827,9 @@ export async function onRequest(context) {
     const whId = path.split("/")[3];
     const isCsv = url.searchParams.get("format") === "csv";
 
-    // 預設下載完整版 .xlsm（包含 40~26 個各區各層儲位平面圖分頁與公式連動）
+    // .xlsm 由前端即時注入最新 D1 資料後產生下載，不再重導向靜態舊檔
     if (!isCsv) {
-      const fileName = whId === "lunwei" ? "崙尾倉儲儲位表_儲位專用.xlsm" : "鴻勝儲位表_儲位專用.xlsm";
-      return Response.redirect(`${url.origin}/downloads/${encodeURIComponent(fileName)}`, 302);
+      return json({ mode: "client_patch", detail: "Cloudflare D1 雲端版請由前端即時注入最新資料下載" }, 501);
     }
 
     const whInfo = await db.prepare("SELECT name FROM warehouses WHERE id = ?").bind(whId).first();

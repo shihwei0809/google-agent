@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#3b82f6">
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
-<title>AI個人保養網站 V8.2｜AI 拍照辨識 × Cloudflare D1</title>
+<title>AI個人保養網站 V8.3｜AI 拍照辨識 × Cloudflare D1</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
@@ -391,7 +391,7 @@ tr:last-child td { border-bottom: none; }
 <body>
 
 <div id="pwa-install-banner">
-  <span>📲 可將「AI個人保養網站 V8.2」安裝成桌面獨立 App</span>
+  <span>📲 可將「AI個人保養網站 V8.3」安裝成桌面獨立 App</span>
   <button id="btn-pwa-install">立即安裝</button>
 </div>
 <div id="updateBanner" onclick="window.location.reload(true)">
@@ -400,7 +400,7 @@ tr:last-child td { border-bottom: none; }
 
 <div id="login-overlay" style="display:none;">
   <div class="login-card">
-    <h2>🔒 AI個人保養網站 V8.2</h2>
+    <h2>🔒 AI個人保養網站 V8.3</h2>
     <p>Cloudflare D1 × AI 拍照辨識專屬版</p>
 
     <div class="auth-tabs">
@@ -450,7 +450,7 @@ tr:last-child td { border-bottom: none; }
     <button class="btn-pwd" onclick="openChangePwdModal()">🔑 改密碼</button>
     <button class="btn-logout" onclick="handleLogout()">登出 / 切換</button>
   </div>
-  <h1>AI個人保養網站 V8.2</h1>
+  <h1>AI個人保養網站 V8.3</h1>
   <p>Cloudflare Pages + 共用 D1 (`weather-monitor-db`) × AI 拍照辨識 / 實拍縮圖</p>
 </header>
 
@@ -520,10 +520,16 @@ tr:last-child td { border-bottom: none; }
   <!-- 早晚流程 -->
   <section id="routine" class="tab-page">
     <div class="card">
-      <h2>系統推薦保養程序</h2>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <h2 style="margin-bottom:0;">系統推薦保養程序</h2>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span id="routine-source-badge" style="font-size:0.82rem; color:var(--text-muted); background:rgba(30,41,59,0.75); border:1px solid var(--panel-border); padding:5px 10px; border-radius:999px;">⚡ 依您的產品即時推演</span>
+          <button type="button" id="btn-ai-routine" class="btn-ai-scan" onclick="generateAiRoutines()">✨ AI 依我的產品深度規劃</button>
+        </div>
+      </div>
       <div class="table-wrapper">
         <table>
-          <thead><tr><th style="width:120px;">時段</th><th>保養步驟流程</th></tr></thead>
+          <thead><tr><th style="width:140px;">時段</th><th>保養步驟流程</th></tr></thead>
           <tbody id="routine-tbody"><tr><td colspan="2"><div class="skeleton"></div></td></tr></tbody>
         </table>
       </div>
@@ -728,7 +734,7 @@ tr:last-child td { border-bottom: none; }
   </div>
 </div>
 
-<div class="footer">AI個人保養網站 v8.2.0 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端正式版</div>
+<div class="footer">AI個人保養網站 v8.3.0 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端正式版</div>
 
 <script>
 const API_URL = "/api/skincare";
@@ -1086,6 +1092,20 @@ function renderUI(data) {
     </tr>`;
   }).join("") || "<tr><td colspan='5'>無使用方法資料</td></tr>";
 
+  const sourceBadge = document.getElementById("routine-source-badge");
+  if (sourceBadge) {
+    const usableCount = typeof data.usableProductCount === "number"
+      ? data.usableProductCount
+      : (data.products || []).filter(p => !/未購買|停用|不建議/.test(p.Status || "")).length;
+    if (data.routineSource === "ai") {
+      sourceBadge.textContent = `🤖 AI 依目前 ${usableCount} 項產品深度規劃（已同步雲端）`;
+      sourceBadge.style.color = "var(--success)";
+    } else {
+      sourceBadge.textContent = `⚡ 依目前 ${usableCount} 項可用產品即時推演（新增/刪除自動更新）`;
+      sourceBadge.style.color = "#93c5fd";
+    }
+  }
+
   document.getElementById("routine-tbody").innerHTML = (data.routines || []).map(r => `<tr>
     <td><strong>${escHtml(r.TimeOfDay)}</strong></td>
     <td>${escHtml(r.Flow)}</td>
@@ -1114,9 +1134,58 @@ function renderUI(data) {
   setupChecklistUI();
 }
 
-const morningSteps = ["清水或溫和洗臉", "雅漾活泉水 或 SD噴霧", "神經醯胺精華", "1%玻尿酸原液", "SD能量霜薄擦", "主力臉部防曬（理膚寶水/雅漾/DR.WU 擇一）"];
-const nightSteps = ["溫和洗面乳清潔", "雅漾活泉水 或 SD噴霧", "SD舒緩精華 或 神經醯胺", "1%玻尿酸原液", "SD能量霜"];
-const warnSteps = ["停用白/橘/黃瓶 (穀胱甘肽、維C、亮白產品)", "停用A醛/A醇等視黃醇", "停用酸類/水楊酸洗面膜", "停用泥膜"];
+function splitRoutineFlow(flow) {
+  return String(flow || "")
+    .split(/\s*→\s*/)
+    .map(s => s.trim())
+    .filter(Boolean);
+}
+
+function getDynamicChecklistSteps() {
+  const routines = (cachedData && cachedData.routines) || [];
+  const findFlow = (kw) => routines.find(r => String(r.TimeOfDay || "").includes(kw))?.Flow || "";
+  const morning = splitRoutineFlow(findFlow("早上"));
+  const night = splitRoutineFlow(findFlow("晚上"));
+  const rescue = splitRoutineFlow(findFlow("急救"));
+  return {
+    morning: morning.length ? morning : ["請先新增產品以產生早上保養步驟"],
+    night: night.length ? night : ["請先新增產品以產生晚上保養步驟"],
+    warn: rescue.length ? rescue : ["停用功效型產品", "以溫和保濕修護為主"]
+  };
+}
+
+async function generateAiRoutines() {
+  const btn = document.getElementById("btn-ai-routine");
+  const badge = document.getElementById("routine-source-badge");
+  if (!btn) return;
+  const origHtml = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="loading-spinner"></span> AI 規劃中...`;
+  if (badge) {
+    badge.textContent = "🤖 AI 正在依您的實際產品清單與膚況規劃中...";
+    badge.style.color = "var(--warning)";
+  }
+  try {
+    const res = await callApi("generateRoutines");
+    const d = res.data || {};
+    if (cachedData && Array.isArray(d.routines)) {
+      cachedData.routines = d.routines;
+      cachedData.routineSource = d.routineSource || "ai";
+      localStorage.setItem("skincare_cached_data", JSON.stringify(cachedData));
+      renderUI(cachedData);
+    }
+    if (badge && d.model) {
+      badge.textContent = `🤖 AI 規劃完成（${d.model}）`;
+      badge.style.color = "var(--success)";
+    }
+  } catch (err) {
+    alert("AI 規劃失敗：" + err.message);
+    if (cachedData) renderUI(cachedData);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = origHtml;
+  }
+}
 
 function initChecklist() {
   if (cachedData && cachedData.checklistState) {
@@ -1128,16 +1197,17 @@ function initChecklist() {
 
 function setupChecklistUI() {
   const s = JSON.parse(localStorage.getItem("skincare_checklist") || "{}");
+  const steps = getDynamicChecklistSteps();
   const render = (arr, type) => arr.map((t, i) => {
     const key = `${type}_${i}`, chk = !!s[key];
     return `<div class="checklist-item ${chk ? 'checked' : ''}" onclick="toggleCheck('${key}', this)">
       <input type="checkbox" ${chk ? 'checked' : ''} onclick="event.stopPropagation(); toggleCheck('${key}', this.parentNode)">
-      <span>${t}</span>
+      <span>${escHtml(t)}</span>
     </div>`;
   }).join('');
-  document.getElementById("check-morning").innerHTML = render(morningSteps, "morning");
-  document.getElementById("check-night").innerHTML = render(nightSteps, "night");
-  document.getElementById("check-warning-days").innerHTML = render(warnSteps, "warn");
+  document.getElementById("check-morning").innerHTML = render(steps.morning, "morning");
+  document.getElementById("check-night").innerHTML = render(steps.night, "night");
+  document.getElementById("check-warning-days").innerHTML = render(steps.warn, "warn");
 }
 
 function toggleCheck(key, el) {

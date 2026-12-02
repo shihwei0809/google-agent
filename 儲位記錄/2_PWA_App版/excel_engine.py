@@ -12,7 +12,7 @@ import re
 import shutil
 import threading
 import zipfile
-from datetime import datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -651,6 +651,49 @@ class ExcelEngine:
             new_rels = etree.tostring(rels_root, xml_declaration=True, encoding="UTF-8", standalone=True)
             new_ct = etree.tostring(ct_root, xml_declaration=True, encoding="UTF-8", standalone=True)
 
+            # 找出總表在 zip 內的路徑，並準備將 =NOW()/=TODAY() 改為靜態匯出日期與連動總表
+            whs = self.get_warehouses()
+            master_sheet_name = whs.get(wh_id, {}).get("master_sheet", "")
+            master_entry = ""
+            for sh in sheets_el:
+                if sh.attrib.get("name", "") == master_sheet_name:
+                    rid = sh.attrib.get(f"{{{REL_NS}}}id")
+                    rel_el = rel_by_id.get(rid)
+                    if rel_el is not None:
+                        t = rel_el.attrib.get("Target", "").lstrip("/")
+                        master_entry = t if t.startswith("xl/") else f"xl/{t}"
+                    break
+
+            tw_today = datetime.now(timezone(timedelta(hours=8))).date()
+            export_serial = str((tw_today - date(1899, 12, 30)).days)
+            now_today_re = re.compile(r"^=?\s*(NOW|TODAY)\(\s*\)$", re.IGNORECASE)
+            master_abs_ref = ""
+            patched_sheets: dict[str, bytes] = {}
+
+            if master_entry and master_entry in zin.namelist():
+                m_root = etree.fromstring(zin.read(master_entry))
+                m_changed = False
+                for c in m_root.findall(f".//{{{SPREADSHEET_NS}}}c"):
+                    f_el = c.find(f"{{{SPREADSHEET_NS}}}f")
+                    if f_el is not None and now_today_re.match((f_el.text or "").strip()):
+                        ref = c.attrib.get("r", "")
+                        m = re.match(r"^([A-Z]+)(\d+)$", ref)
+                        if m and not master_abs_ref:
+                            master_abs_ref = f"${m.group(1)}${m.group(2)}"
+                        for ch in list(c):
+                            c.remove(ch)
+                        c.attrib.pop("t", None)
+                        v_el = etree.SubElement(c, f"{{{SPREADSHEET_NS}}}v")
+                        v_el.text = export_serial
+                        m_changed = True
+                if m_changed:
+                    patched_sheets[master_entry] = etree.tostring(
+                        m_root, xml_declaration=True, encoding="UTF-8", standalone=True
+                    )
+
+            escaped_master = master_sheet_name.replace("'", "''")
+            ref_formula = f"'{escaped_master}'!{master_abs_ref}" if master_abs_ref else ""
+
             with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED) as zout:
                 for item in zin.infolist():
                     if item.filename in removed_targets or item.filename == "xl/calcChain.xml":
@@ -661,6 +704,32 @@ class ExcelEngine:
                         zout.writestr(item, new_rels)
                     elif item.filename == "[Content_Types].xml":
                         zout.writestr(item, new_ct)
+                    elif item.filename in patched_sheets:
+                        zout.writestr(item, patched_sheets[item.filename])
+                    elif item.filename.startswith("xl/worksheets/sheet") and item.filename.endswith(".xml") and item.filename != master_entry:
+                        raw_bytes = zin.read(item.filename)
+                        if b"NOW(" in raw_bytes or b"TODAY(" in raw_bytes or b"now(" in raw_bytes or b"today(" in raw_bytes:
+                            s_root = etree.fromstring(raw_bytes)
+                            s_changed = False
+                            for c in s_root.findall(f".//{{{SPREADSHEET_NS}}}c"):
+                                f_el = c.find(f"{{{SPREADSHEET_NS}}}f")
+                                if f_el is not None and now_today_re.match((f_el.text or "").strip()):
+                                    if ref_formula:
+                                        f_el.text = ref_formula
+                                        f_el.attrib.pop("ca", None)
+                                    else:
+                                        c.remove(f_el)
+                                    c.attrib.pop("t", None)
+                                    v_el = c.find(f"{{{SPREADSHEET_NS}}}v")
+                                    if v_el is None:
+                                        v_el = etree.SubElement(c, f"{{{SPREADSHEET_NS}}}v")
+                                    v_el.text = export_serial
+                                    s_changed = True
+                            if s_changed:
+                                raw_bytes = etree.tostring(
+                                    s_root, xml_declaration=True, encoding="UTF-8", standalone=True
+                                )
+                        zout.writestr(item, raw_bytes)
                     else:
                         zout.writestr(item, zin.read(item.filename))
         return out_path

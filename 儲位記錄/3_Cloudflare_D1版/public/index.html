@@ -9,6 +9,7 @@
   <title>倉儲儲位 PWA 記錄系統</title>
   <link rel="manifest" href="/manifest.json" />
   <script src="./xlsx.full.min.js"></script>
+  <script src="./jszip.min.js"></script>
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <style>
@@ -480,7 +481,7 @@
       <div class="brand">
         <img src="/icons/icon-192.png" alt="Logo" />
         <span>倉儲儲位 PWA</span>
-        <span id="appVersionBadge" style="font-size:11px;font-weight:700;background:rgba(255,255,255,0.18);color:#e2e8f0;padding:2px 7px;border-radius:999px;letter-spacing:0.3px;">v1.0.27</span>
+        <span id="appVersionBadge" style="font-size:11px;font-weight:700;background:rgba(255,255,255,0.18);color:#e2e8f0;padding:2px 7px;border-radius:999px;letter-spacing:0.3px;">v1.0.30</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
         <span id="userHeaderBadge" style="font-size:12px;background:rgba(255,255,255,0.14);padding:4px 9px;border-radius:999px;cursor:pointer;" title="點擊登出">👤 未登入</span>
@@ -498,7 +499,7 @@
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
         <img src="/icons/icon-192.png" alt="Logo" style="width:48px;height:48px;border-radius:12px;" />
         <div>
-          <h3 style="margin:0;font-size:19px;">倉儲儲位系統登入 <span style="font-size:11px;font-weight:700;color:var(--teal-dark);background:#ccfbf1;padding:2px 7px;border-radius:999px;vertical-align:middle;">v1.0.27</span></h3>
+          <h3 style="margin:0;font-size:19px;">倉儲儲位系統登入 <span style="font-size:11px;font-weight:700;color:var(--teal-dark);background:#ccfbf1;padding:2px 7px;border-radius:999px;vertical-align:middle;">v1.0.30</span></h3>
           <div style="font-size:12px;color:var(--muted);">請登入人員帳號以進行儲位作業</div>
         </div>
       </div>
@@ -1534,18 +1535,414 @@
 
     document.getElementById('rackZoneSelect').addEventListener('change', renderRackMap);
     document.getElementById('rackRangeSelect').addEventListener('change', renderRackMap);
-    function exportCurrentWarehouseExcel() {
-      const whId = state.whId || 'lunwei';
-      const fileName = whId === 'lunwei' ? '崙尾倉儲儲位表_儲位專用.xlsm' : '鴻勝儲位表_儲位專用.xlsm';
-      const downloadUrl = `/downloads/${encodeURIComponent(fileName)}`;
-      
-      showToast('📥 正在下載完整儲位表（含 40~26 個各區儲位分頁與公式連動）...', 3500);
+    function triggerBlobDownload(blob, fileName) {
+      const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = downloadUrl;
+      a.href = blobUrl;
       a.download = fileName;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+    }
+
+    function getTaiwanDateStamp() {
+      const fmt = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Taipei',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      });
+      return fmt.format(new Date()).replace(/-/g, '');
+    }
+
+    function getTaiwanExcelDateSerial() {
+      const stamp = getTaiwanDateStamp();
+      const y = parseInt(stamp.slice(0, 4), 10);
+      const m = parseInt(stamp.slice(4, 6), 10);
+      const d = parseInt(stamp.slice(6, 8), 10);
+      return Math.round(Date.UTC(y, m - 1, d) / 86400000) + 25569;
+    }
+
+    function excelColToNum(col) {
+      let num = 0;
+      for (let i = 0; i < col.length; i++) {
+        num = num * 26 + (col.charCodeAt(i) - 64);
+      }
+      return num;
+    }
+
+    function insertExcelCellSorted(doc, rowEl, ref, colLetter, ns) {
+      const targetCol = excelColToNum(colLetter);
+      const newCell = doc.createElementNS(ns, 'c');
+      newCell.setAttribute('r', ref);
+      const children = Array.from(rowEl.children);
+      for (const child of children) {
+        const cRef = child.getAttribute('r') || '';
+        const m = cRef.match(/^([A-Z]+)/);
+        if (m && excelColToNum(m[1]) > targetCol) {
+          rowEl.insertBefore(newCell, child);
+          return newCell;
+        }
+      }
+      rowEl.appendChild(newCell);
+      return newCell;
+    }
+
+    function extractExcelCellText(cellEl, sharedStrings, ns) {
+      if (!cellEl) return '';
+      const t = cellEl.getAttribute('t') || '';
+      if (t === 's') {
+        const vEl = cellEl.getElementsByTagNameNS(ns, 'v')[0] || cellEl.getElementsByTagName('v')[0];
+        const idx = vEl ? parseInt(vEl.textContent || '', 10) : NaN;
+        return Number.isFinite(idx) && idx >= 0 && idx < sharedStrings.length ? sharedStrings[idx] : '';
+      }
+      if (t === 'inlineStr') {
+        const tEls = cellEl.getElementsByTagNameNS(ns, 't');
+        let s = '';
+        for (let i = 0; i < tEls.length; i++) s += tEls[i].textContent || '';
+        return s;
+      }
+      const vEl = cellEl.getElementsByTagNameNS(ns, 'v')[0] || cellEl.getElementsByTagName('v')[0];
+      return vEl ? (vEl.textContent || '') : '';
+    }
+
+    async function buildPatchedXlsmBlob(templateUrl, masterSheetName, locations) {
+      if (typeof JSZip === 'undefined') {
+        throw new Error('JSZip 尚未載入，請重新整理頁面後再試');
+      }
+      const res = await fetch(templateUrl, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`無法下載範本檔案 (${res.status})`);
+      const buf = await res.arrayBuffer();
+      const zip = await JSZip.loadAsync(buf);
+
+      const SPREADSHEET_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+      const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+      const XML_NS = 'http://www.w3.org/XML/1998/namespace';
+      const parser = new DOMParser();
+      const serializer = new XMLSerializer();
+
+      // 1. 解析 workbook.xml 與 rels 找出總表對應的 XML 路徑
+      const wbXmlStr = await zip.file('xl/workbook.xml').async('string');
+      const relsXmlStr = await zip.file('xl/_rels/workbook.xml.rels').async('string');
+      const wbDoc = parser.parseFromString(wbXmlStr, 'application/xml');
+      const relsDoc = parser.parseFromString(relsXmlStr, 'application/xml');
+
+      const relMap = new Map();
+      const relEls = relsDoc.getElementsByTagName('Relationship');
+      for (let i = 0; i < relEls.length; i++) {
+        const r = relEls[i];
+        const id = r.getAttribute('Id');
+        const target = r.getAttribute('Target');
+        if (id && target) relMap.set(id, target);
+      }
+
+      let sheetEntry = '';
+      const sheetEls = wbDoc.getElementsByTagNameNS(SPREADSHEET_NS, 'sheet');
+      for (let i = 0; i < sheetEls.length; i++) {
+        const sh = sheetEls[i];
+        if (sh.getAttribute('name') === masterSheetName) {
+          const rid = sh.getAttributeNS(REL_NS, 'id') || sh.getAttribute('r:id');
+          let target = (relMap.get(rid) || '').replace(/^\/+/, '');
+          if (target && !target.startsWith('xl/')) target = 'xl/' + target;
+          sheetEntry = target;
+          break;
+        }
+      }
+      if (!sheetEntry || !zip.file(sheetEntry)) {
+        throw new Error(`範本中找不到工作表: ${masterSheetName}`);
+      }
+
+      // 2. 解析 sharedStrings.xml (供讀取 B 欄儲位代碼)
+      const sharedStrings = [];
+      const ssFile = zip.file('xl/sharedStrings.xml');
+      if (ssFile) {
+        const ssDoc = parser.parseFromString(await ssFile.async('string'), 'application/xml');
+        const siEls = ssDoc.getElementsByTagNameNS(SPREADSHEET_NS, 'si');
+        for (let i = 0; i < siEls.length; i++) {
+          const tEls = siEls[i].getElementsByTagNameNS(SPREADSHEET_NS, 't');
+          let txt = '';
+          for (let j = 0; j < tEls.length; j++) txt += tEls[j].textContent || '';
+          sharedStrings.push(txt);
+        }
+      }
+
+      // 3. 建立儲位對照表並精準修補總表 C~H 欄
+      const locMap = new Map();
+      for (const loc of locations || []) {
+        const code = String(loc.location || '').trim();
+        if (code) locMap.set(code, loc);
+      }
+
+      const sheetXmlStr = await zip.file(sheetEntry).async('string');
+      const sheetDoc = parser.parseFromString(sheetXmlStr, 'application/xml');
+      const rowEls = sheetDoc.getElementsByTagNameNS(SPREADSHEET_NS, 'row');
+      let updatedRows = 0;
+
+      for (let i = 0; i < rowEls.length; i++) {
+        const rowEl = rowEls[i];
+        const rowNum = parseInt(rowEl.getAttribute('r') || '0', 10);
+        if (rowNum < 3) continue;
+
+        const cellMap = new Map();
+        const rowChildren = rowEl.children;
+        for (let j = 0; j < rowChildren.length; j++) {
+          const c = rowChildren[j];
+          const ref = c.getAttribute('r');
+          if (ref) cellMap.set(ref, c);
+        }
+
+        const locCode = extractExcelCellText(cellMap.get(`B${rowNum}`), sharedStrings, SPREADSHEET_NS).trim();
+        if (!locCode || !locMap.has(locCode)) continue;
+
+        const loc = locMap.get(locCode);
+        const qNum = Number(loc.qty || 0);
+        const colValues = {
+          C: loc.item_no || '',
+          D: loc.item_name || '',
+          E: loc.lot_no || '',
+          F: loc.package || '',
+          G: qNum > 0 ? qNum : '',
+          H: loc.note || ''
+        };
+
+        for (const [colLetter, val] of Object.entries(colValues)) {
+          const ref = `${colLetter}${rowNum}`;
+          let cell = cellMap.get(ref);
+          if (!cell) {
+            cell = insertExcelCellSorted(sheetDoc, rowEl, ref, colLetter, SPREADSHEET_NS);
+          }
+
+          let formulaEl = null;
+          for (const ch of Array.from(cell.children)) {
+            if (ch.localName === 'f') {
+              formulaEl = ch;
+              break;
+            }
+          }
+
+          if (colLetter === 'C' && formulaEl) {
+            for (const ch of Array.from(cell.childNodes)) {
+              if (ch !== formulaEl) cell.removeChild(ch);
+            }
+            cell.removeAttribute('t');
+            continue;
+          }
+
+          while (cell.firstChild) cell.removeChild(cell.firstChild);
+          cell.removeAttribute('t');
+
+          if (val === null || val === undefined || val === '') continue;
+
+          if (typeof val === 'number' && Number.isFinite(val)) {
+            const vEl = sheetDoc.createElementNS(SPREADSHEET_NS, 'v');
+            vEl.textContent = String(val);
+            cell.appendChild(vEl);
+          } else {
+            cell.setAttribute('t', 'inlineStr');
+            const isEl = sheetDoc.createElementNS(SPREADSHEET_NS, 'is');
+            const tEl = sheetDoc.createElementNS(SPREADSHEET_NS, 't');
+            const textVal = String(val);
+            if (textVal !== textVal.trim() || textVal.includes('\n')) {
+              tEl.setAttributeNS(XML_NS, 'xml:space', 'preserve');
+            }
+            tEl.textContent = textVal;
+            isEl.appendChild(tEl);
+            cell.appendChild(isEl);
+          }
+        }
+        updatedRows++;
+      }
+
+      // 3.5 將總表 =NOW()/=TODAY() 改為靜態台灣匯出日期序號，並讓後方分頁連動總表日期格
+      const exportSerial = getTaiwanExcelDateSerial();
+      const nowTodayRe = /^=?\s*(NOW|TODAY)\(\s*\)$/i;
+      let masterAbsRef = '';
+      const masterCells = sheetDoc.getElementsByTagNameNS(SPREADSHEET_NS, 'c');
+      for (let i = 0; i < masterCells.length; i++) {
+        const c = masterCells[i];
+        let fEl = null;
+        for (const ch of Array.from(c.children)) {
+          if (ch.localName === 'f') { fEl = ch; break; }
+        }
+        if (fEl && nowTodayRe.test((fEl.textContent || '').trim())) {
+          const ref = c.getAttribute('r') || '';
+          const m = ref.match(/^([A-Z]+)(\d+)$/);
+          if (m && !masterAbsRef) masterAbsRef = `$${m[1]}$${m[2]}`;
+          while (c.firstChild) c.removeChild(c.firstChild);
+          c.removeAttribute('t');
+          const vEl = sheetDoc.createElementNS(SPREADSHEET_NS, 'v');
+          vEl.textContent = String(exportSerial);
+          c.appendChild(vEl);
+        }
+      }
+
+      let outSheetXml = serializer.serializeToString(sheetDoc);
+      if (!outSheetXml.startsWith('<?xml')) {
+        outSheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + outSheetXml;
+      }
+      zip.file(sheetEntry, outSheetXml);
+
+      // 3.6 更新後方各分區儲位表的 =NOW()/=TODAY() 改為參照總表日期格，並同步寫入快取值
+      const escapedMasterName = masterSheetName.replace(/'/g, "''");
+      const refFormula = masterAbsRef ? `'${escapedMasterName}'!${masterAbsRef}` : '';
+      const otherSheetNames = Object.keys(zip.files).filter(
+        name => /^xl\/worksheets\/sheet\d+\.xml$/i.test(name) && name !== sheetEntry
+      );
+      for (const sPath of otherSheetNames) {
+        const rawXml = await zip.file(sPath).async('string');
+        if (!/\b(NOW|TODAY)\s*\(/i.test(rawXml)) continue;
+        const sDoc = parser.parseFromString(rawXml, 'application/xml');
+        const cells = sDoc.getElementsByTagNameNS(SPREADSHEET_NS, 'c');
+        let changed = false;
+        for (let i = 0; i < cells.length; i++) {
+          const c = cells[i];
+          let fEl = null;
+          let vEl = null;
+          for (const ch of Array.from(c.children)) {
+            if (ch.localName === 'f') fEl = ch;
+            else if (ch.localName === 'v') vEl = ch;
+          }
+          if (fEl && nowTodayRe.test((fEl.textContent || '').trim())) {
+            if (refFormula) {
+              fEl.textContent = refFormula;
+              fEl.removeAttribute('ca');
+            } else {
+              c.removeChild(fEl);
+            }
+            c.removeAttribute('t');
+            if (!vEl) {
+              vEl = sDoc.createElementNS(SPREADSHEET_NS, 'v');
+              c.appendChild(vEl);
+            }
+            vEl.textContent = String(exportSerial);
+            changed = true;
+          }
+        }
+        if (changed) {
+          let outOtherXml = serializer.serializeToString(sDoc);
+          if (!outOtherXml.startsWith('<?xml')) {
+            outOtherXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + outOtherXml;
+          }
+          zip.file(sPath, outOtherXml);
+        }
+      }
+
+      // 4. 開啟 fullCalcOnLoad="1" 並移除 calcChain.xml 讓 Excel 開啟時自動重算連動分頁
+      let calcPr = wbDoc.getElementsByTagNameNS(SPREADSHEET_NS, 'calcPr')[0];
+      if (!calcPr) {
+        calcPr = wbDoc.createElementNS(SPREADSHEET_NS, 'calcPr');
+        wbDoc.documentElement.appendChild(calcPr);
+      }
+      calcPr.setAttribute('fullCalcOnLoad', '1');
+      let outWbXml = serializer.serializeToString(wbDoc);
+      if (!outWbXml.startsWith('<?xml')) {
+        outWbXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + outWbXml;
+      }
+      zip.file('xl/workbook.xml', outWbXml);
+
+      if (zip.file('xl/calcChain.xml')) {
+        zip.remove('xl/calcChain.xml');
+        const ctFile = zip.file('[Content_Types].xml');
+        if (ctFile) {
+          const ctDoc = parser.parseFromString(await ctFile.async('string'), 'application/xml');
+          const overrides = ctDoc.getElementsByTagName('Override');
+          for (let i = overrides.length - 1; i >= 0; i--) {
+            const pn = overrides[i].getAttribute('PartName') || '';
+            if (pn === '/xl/calcChain.xml' || pn === 'xl/calcChain.xml') {
+              overrides[i].parentNode.removeChild(overrides[i]);
+            }
+          }
+          let outCtXml = serializer.serializeToString(ctDoc);
+          if (!outCtXml.startsWith('<?xml')) {
+            outCtXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + outCtXml;
+          }
+          zip.file('[Content_Types].xml', outCtXml);
+        }
+      }
+
+      const blob = await zip.generateAsync({
+        type: 'blob',
+        mimeType: 'application/vnd.ms-excel.sheet.macroEnabled.12',
+        compression: 'DEFLATE',
+        compressionOptions: { level: 6 }
+      });
+      return { blob, updatedRows };
+    }
+
+    async function exportCurrentWarehouseExcel() {
+      const btn = document.getElementById('btnDownloadXlsm');
+      if (btn && btn.disabled) return;
+      if (btn) btn.disabled = true;
+
+      const whId = state.whId || 'lunwei';
+      const dateStamp = getTaiwanDateStamp();
+
+      try {
+        showToast('📥 正在抓取最新庫存並產生 Excel...', 4000);
+
+        // 1. 先抓取最新線上庫存（確保不是過期畫面）
+        const dataRes = await fetch(`/api/warehouse/${encodeURIComponent(whId)}/data?_=${Date.now()}`, { cache: 'no-store' });
+        if (!dataRes.ok) throw new Error(`無法取得最新庫存 (${dataRes.status})`);
+        const freshData = await dataRes.json();
+        if (state.whId === whId) state.whData = freshData;
+
+        // 2. 若為本機 FastAPI 後端，優先嘗試後端直接產出的 .xlsm
+        try {
+          const localRes = await fetch(`/api/warehouse/${encodeURIComponent(whId)}/download?_=${Date.now()}`, { cache: 'no-store', redirect: 'manual' });
+          const ct = (localRes.headers.get('content-type') || '').toLowerCase();
+          if (!localRes.redirected && localRes.status === 200 && (ct.includes('excel') || ct.includes('spreadsheet'))) {
+            const localBlob = await localRes.blob();
+            const baseName = whId === 'lunwei' ? '崙尾倉儲儲位表' : (whId === 'hongsheng' ? '鴻勝儲位表' : whId);
+            triggerBlobDownload(localBlob, `${baseName}_儲位專用_${dateStamp}.xlsm`);
+            showToast(`✅ 已下載最新 ${baseName}（本機即時同步）`, 3500);
+            return;
+          }
+        } catch (_) {
+          // 雲端 Cloudflare D1 環境無此端點，改走前端 XML 無損注入流程
+        }
+
+        // 3. 雲端模式：將最新 D1 資料無損注入對應 .xlsm 範本總表
+        const templates = {
+          lunwei: { file: '崙尾倉儲儲位表_儲位專用.xlsm', base: '崙尾倉儲儲位表', master: '崙尾倉儲儲位表_總表202208' },
+          hongsheng: { file: '鴻勝儲位表_儲位專用.xlsm', base: '鴻勝儲位表', master: '倉庫總表' }
+        };
+        const tpl = templates[whId];
+
+        if (tpl) {
+          const tplUrl = `/downloads/${encodeURIComponent(tpl.file)}?v=1.0.30`;
+          const { blob, updatedRows } = await buildPatchedXlsmBlob(tplUrl, tpl.master, freshData.locations || []);
+          triggerBlobDownload(blob, `${tpl.base}_儲位專用_${dateStamp}.xlsm`);
+          showToast(`✅ 已下載最新 ${tpl.base}（已同步 ${updatedRows} 格即時庫存）`, 4000);
+        } else {
+          // 自訂新倉庫 fallback：用 SheetJS 匯出 .xlsx
+          const whMeta = (state.warehouses || []).find(w => w.id === whId);
+          const whName = (whMeta && whMeta.name) || whId;
+          const rows = [['區域', '儲位', '品號', '品名', '批號', '包材', '數量', '備註']];
+          for (const l of (freshData.locations || [])) {
+            rows.push([
+              l.zone || '',
+              l.location || '',
+              l.item_no || '',
+              l.item_name || '',
+              l.lot_no || '',
+              l.package || '',
+              Number(l.qty || 0) > 0 ? Number(l.qty) : '',
+              l.note || ''
+            ]);
+          }
+          const ws = XLSX.utils.aoa_to_sheet(rows);
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, '倉庫總表');
+          XLSX.writeFile(wb, `${whName}_儲位總表_${dateStamp}.xlsx`);
+          showToast(`✅ 已匯出最新 ${whName} 儲位總表 (.xlsx)`, 3500);
+        }
+      } catch (err) {
+        console.error(err);
+        showToast(`❌ 下載失敗：${err.message || err}`, 5000);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     document.getElementById('btnDownloadXlsm').addEventListener('click', exportCurrentWarehouseExcel);
