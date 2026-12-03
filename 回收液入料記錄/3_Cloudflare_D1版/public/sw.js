@@ -1,4 +1,4 @@
-const CACHE_NAME = 'recycle-d1-v20-admin-ops';
+const CACHE_NAME = 'recycle-d1-v24-1-three-photo-btns';
 const urlsToCache = [
   './',
   './index.html',

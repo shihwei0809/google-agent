@@ -58,6 +58,9 @@ export async function onRequest(context) {
         date TEXT NOT NULL,
         license_plate TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'pending',
+        sample_photo_url TEXT,
+        sample_time TEXT,
+        sample_note TEXT,
         t_before_url TEXT,
         v_photo_url TEXT,
         t_after_url TEXT,
@@ -68,6 +71,17 @@ export async function onRequest(context) {
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       )
     `).run();
+
+    // 安全補齊既有資料表的新欄位（取樣建檔）
+    for (const colSql of [
+      "ALTER TABLE recycle_records ADD COLUMN sample_photo_url TEXT",
+      "ALTER TABLE recycle_records ADD COLUMN sample_time TEXT",
+      "ALTER TABLE recycle_records ADD COLUMN sample_note TEXT"
+    ]) {
+      try {
+        await env.DB.prepare(colSql).run();
+      } catch (_) {}
+    }
 
     // GET 請求處理
     if (request.method === "GET") {
@@ -114,6 +128,23 @@ export async function onRequest(context) {
             detail: "呼叫 Google 試算表失敗: " + gasErr.toString()
           }), { status: 500, headers: corsHeaders });
         }
+      } else if (action === "sampled") {
+        // 已取樣待入料清單 (status = 'sampled')
+        const { results } = await env.DB.prepare(
+          "SELECT id, date, license_plate, status, sample_photo_url, sample_time, sample_note FROM recycle_records WHERE status = 'sampled' ORDER BY created_at ASC"
+        ).all();
+
+        const formatted = results.map(r => ({
+          id: r.id,
+          date: r.date,
+          license_plate: r.license_plate,
+          status: r.status,
+          samplePhotoUrl: r.sample_photo_url,
+          sample_time: r.sample_time,
+          sample_note: r.sample_note || ''
+        }));
+
+        return new Response(JSON.stringify({ records: formatted }), { headers: corsHeaders });
       } else if (action === "query") {
         // 歷史查詢模式：回傳所有紀錄，依建立時間倒序
         const { results } = await env.DB.prepare(
@@ -125,6 +156,9 @@ export async function onRequest(context) {
           date: r.date,
           license_plate: r.license_plate,
           status: r.status,
+          samplePhotoUrl: r.sample_photo_url,
+          sample_time: r.sample_time,
+          sample_note: r.sample_note || '',
           tBeforeUrl: r.t_before_url,
           vPhotoUrl: r.v_photo_url,
           tAfterUrl: r.t_after_url,
@@ -135,12 +169,24 @@ export async function onRequest(context) {
 
         return new Response(JSON.stringify({ records: formatted }), { headers: corsHeaders });
       } else {
-        // 預設模式：僅回傳待入料清單 (status = 'pending')
+        // 預設模式：僅回傳待入料清單 (status = 'pending')，含品管照與洩料前照片狀態
         const { results } = await env.DB.prepare(
-          "SELECT id, date, license_plate, before_time FROM recycle_records WHERE status = 'pending' ORDER BY created_at ASC"
+          "SELECT id, date, license_plate, before_time, sample_photo_url, sample_time, sample_note, t_before_url, v_photo_url FROM recycle_records WHERE status = 'pending' ORDER BY created_at ASC"
         ).all();
 
-        return new Response(JSON.stringify({ records: results }), { headers: corsHeaders });
+        const formatted = results.map(r => ({
+          id: r.id,
+          date: r.date,
+          license_plate: r.license_plate,
+          before_time: r.before_time,
+          samplePhotoUrl: r.sample_photo_url || '',
+          sample_time: r.sample_time || '',
+          sample_note: r.sample_note || '',
+          tBeforeUrl: r.t_before_url || '',
+          vPhotoUrl: r.v_photo_url || ''
+        }));
+
+        return new Response(JSON.stringify({ records: formatted }), { headers: corsHeaders });
       }
     }
 
@@ -149,9 +195,54 @@ export async function onRequest(context) {
       const payload = await request.json();
       const action = payload.action;
 
-      // 1. 入料前登錄 (before_feed)
+      // 0. 取樣建檔 (sample_record)
+      if (action === "sample_record") {
+        const { id, date, license_plate, client_sample_time, s_url, sample_note } = payload;
+        if (!id || !license_plate) {
+          return new Response(JSON.stringify({ success: false, detail: "缺少必要欄位（車號／櫃號）" }), {
+            status: 400,
+            headers: corsHeaders
+          });
+        }
+
+        const existing = await env.DB.prepare("SELECT id, status FROM recycle_records WHERE id = ?").bind(id).first();
+        if (existing) {
+          return new Response(JSON.stringify({ success: true, message: "取樣 ID 已存在，略過新增" }), { headers: corsHeaders });
+        }
+
+        const sTime = client_sample_time || new Date().toLocaleString('zh-TW', { hour12: false });
+        await env.DB.prepare(`
+          INSERT INTO recycle_records (id, date, license_plate, status, sample_photo_url, sample_time, sample_note)
+          VALUES (?, ?, ?, 'sampled', ?, ?, ?)
+        `).bind(id, date, license_plate, s_url || "", sTime, sample_note || "").run();
+
+        return new Response(JSON.stringify({ success: true, message: "取樣建檔紀錄已建立至 D1" }), { headers: corsHeaders });
+      }
+
+      // 0b. 補拍品管室送樣照片 (update_sample_photo)
+      if (action === "update_sample_photo") {
+        const { id, s_url, client_sample_time } = payload;
+        if (!id || !s_url) {
+          return new Response(JSON.stringify({ success: false, detail: "缺少紀錄 ID 或品管送樣照片網址" }), {
+            status: 400,
+            headers: corsHeaders
+          });
+        }
+        const sTime = client_sample_time || new Date().toLocaleString('zh-TW', { hour12: false });
+        await env.DB.prepare(`
+          UPDATE recycle_records
+          SET sample_photo_url = ?,
+              sample_time = ?,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE id = ?
+        `).bind(s_url, sTime, id).run();
+
+        return new Response(JSON.stringify({ success: true, message: "品管送樣照片已補拍更新", s_url, sample_time: sTime }), { headers: corsHeaders });
+      }
+
+      // 1. 入料前登錄 (before_feed：支援由已取樣升級，或直接新建，並支援選填品管送樣照與備註)
       if (action === "before_feed") {
-        const { id, date, license_plate, client_before_time, t_url, v_url } = payload;
+        const { id, date, license_plate, client_before_time, t_url, v_url, s_url, client_sample_time, sample_note } = payload;
         if (!id || !license_plate) {
           return new Response(JSON.stringify({ success: false, detail: "缺少必要欄位" }), {
             status: 400,
@@ -159,17 +250,35 @@ export async function onRequest(context) {
           });
         }
 
-        // 檢查是否已存在
-        const existing = await env.DB.prepare("SELECT id FROM recycle_records WHERE id = ?").bind(id).first();
-        if (existing) {
-          return new Response(JSON.stringify({ success: true, message: "ID 已存在，略過新增" }), { headers: corsHeaders });
-        }
-
         const bTime = client_before_time || new Date().toLocaleString('zh-TW', { hour12: false });
-        await env.DB.prepare(`
-          INSERT INTO recycle_records (id, date, license_plate, status, t_before_url, v_photo_url, before_time)
-          VALUES (?, ?, ?, 'pending', ?, ?, ?)
-        `).bind(id, date, license_plate, t_url || "", v_url || "", bTime).run();
+        const sTime = s_url ? (client_sample_time || bTime) : null;
+        // 檢查是否已存在（sampled 或 pending 皆允許補拍／更新洩料前照片）
+        const existing = await env.DB.prepare("SELECT id, status FROM recycle_records WHERE id = ?").bind(id).first();
+        if (existing) {
+          if (existing.status === "sampled" || existing.status === "pending") {
+            await env.DB.prepare(`
+              UPDATE recycle_records
+              SET date = COALESCE(?, date),
+                  license_plate = ?,
+                  status = 'pending',
+                  t_before_url = COALESCE(NULLIF(?, ''), t_before_url),
+                  v_photo_url = COALESCE(NULLIF(?, ''), v_photo_url),
+                  sample_photo_url = COALESCE(?, sample_photo_url),
+                  sample_time = COALESCE(?, sample_time),
+                  sample_note = COALESCE(?, sample_note),
+                  before_time = COALESCE(NULLIF(before_time, ''), ?),
+                  updated_at = CURRENT_TIMESTAMP
+              WHERE id = ?
+            `).bind(date || null, license_plate, t_url || "", v_url || "", s_url || null, sTime, sample_note || null, bTime, id).run();
+          } else {
+            return new Response(JSON.stringify({ success: true, message: "紀錄已完成，略過更新" }), { headers: corsHeaders });
+          }
+        } else {
+          await env.DB.prepare(`
+            INSERT INTO recycle_records (id, date, license_plate, status, sample_photo_url, sample_time, sample_note, t_before_url, v_photo_url, before_time)
+            VALUES (?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)
+          `).bind(id, date, license_plate, s_url || "", sTime || "", sample_note || "", t_url || "", v_url || "", bTime).run();
+        }
 
         // 伺服器端非同步雙寫至 Google Sheets
         if (context.waitUntil) {
@@ -311,6 +420,7 @@ export async function onRequest(context) {
           if (env.PHOTOS) {
             try {
               await Promise.all([
+                env.PHOTOS.delete(`${id}_sample.jpg`),
                 env.PHOTOS.delete(`${id}_before.jpg`),
                 env.PHOTOS.delete(`${id}_vehicle.jpg`),
                 env.PHOTOS.delete(`${id}_after.jpg`)

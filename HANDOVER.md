@@ -1,5 +1,24 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-03 回收液入料記錄 App v24.1-D1 升級上雲：取樣建檔→待洩車輛三段獨立拍照＋原料車未卸完離廠 8D 報告／一頁式防呆檢核表／6 頁教學簡報)
+* **專案位置**：`回收液入料記錄\`（`3_Cloudflare_D1版\` 與 `docs\`）
+* **正式站與雲端端點**：
+  - **Cloudflare Pages 正式網址**：`https://recycle-portal.pages.dev`（D1：`egups-db`、R2：`recycle-photos`）
+* **已完成開發與產出 (`v24.1-D1`)**：
+  1. **回收液入料記錄系統升級上雲 (`v24.1-D1`)**：
+     - 後端 `schema.sql`、`records.js`、`upload.js`：自動安全補齊 `sample_photo_url`、`sample_time`、`sample_note` 欄位；支援 `status='sampled'`（取樣建檔）、`action=update_sample_photo`（品管送樣照補拍）、`before_feed` 支援 `sampled`/`pending` 原地升級補拍洩料前照，R2 支援 `${id}_sample.jpg`。
+     - 前端 `public/index.html`、`sw.js`（`recycle-d1-v24-1-three-photo-btns`）：改版為極簡 3 分頁（`🧪 取樣建檔` ➔ `📋 待洩車輛 (N)` ➔ `🔍 查詢歷史`）；取樣 5 秒純文字建檔（含 `🌙 半夜放櫃`／`☀️ 日間一般車` 快捷鈕）後自動跳轉至「📋 待洩車輛」；跨夜未卸車自動紅底置頂標示 `⚠️ 跨夜未卸`；每張卡片獨立提供三顆按鈕（`🧪 上傳品管照`、`📥 拍儲槽液位＋車輛照`、`✅ 確認卸畢（拍後液位）`）互不綁定。
+  2. **廠內防呆正式文件與現場教育訓練教材 (`回收液入料記錄\docs\`)**：
+     - `原料車未卸完離廠_8D異常檢討與矯正預防措施報告.docx`（3 頁 A4，整合一般車收鑰匙、半夜放櫃氣壓煞車鎖 Gladhand Lock、地磅淨重／空重 TARE 雙紅線、守衛藍綠雙章零系統操作收票制）。
+     - `原料車進廠卸料與放行防呆檢核表_一頁式表單_v2.docx`（精準 1 頁 A4，強制 `tblLayout="fixed"` 與 `tblGrid` 防爆版）。
+     - `回收液入料記錄_v24_現場簡易操作教學.pptx` & `.pdf`（6 頁 16:9 教學簡報，PDF 供側邊欄直接預覽）。
+* **避坑指南**：
+  - `python-docx` 使用儲存格合併 (`merge()`) 時務必強制設定 `<w:tblLayout w:type="fixed"/>`、`<w:tblW>` 與精確 `<w:tblGrid>`，避免 Word 自動延展導致表格溢出邊界。
+  - 若舊版 `.docx` 正由 Word 開啟鎖定，腳本可另存 `_v2.docx` 並於未鎖定時同步覆寫原檔；`.pptx` 於側邊欄無法直接預覽時，同步匯出 `.pdf` 即可即時檢視。
+  - Cloudflare Pages 部署需先暫存至 `%TEMP%\recycle_portal_cf_stage` 並使用 `NODE_OPTIONS=--use-system-ca` 執行 `npx wrangler pages deploy ./public --project-name=recycle-portal --commit-dirty=true`。
+
+---
+
 ## 今日進度與交接事項 (2026-12-02 鴻勝數位三核心 MV 介紹片 1080p 成片產出：三合一 × 季年報 × SOP線上教學)
 * **專案位置**：`blender_3d_demo\three_systems_mv\`
 * **已完成開發與驗證**：

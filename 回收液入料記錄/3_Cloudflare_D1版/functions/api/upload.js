@@ -67,14 +67,30 @@ export async function onRequest(context) {
     }
 
     // 辨識上傳內容 (支援批次上傳與單張上傳)
+    const sB64 = payload.s_b64 || payload.sample_photo_b64 || (payload.type === "sample" ? payload.image : null);
     const tB64 = payload.t_b64 || payload.tank_level_before_b64 || (payload.type === "tank_before" ? payload.image : null);
     const vB64 = payload.v_b64 || payload.vehicle_photo_b64 || (payload.type === "vehicle" ? payload.image : null);
     const aB64 = payload.a_b64 || payload.tank_level_after_b64 || (payload.type === "tank_after" ? payload.image : null);
 
     const uploads = [];
+    let s_url = null;
     let t_url = null;
     let v_url = null;
     let a_url = null;
+
+    if (sB64) {
+      const parsed = parseBase64(sB64);
+      if (parsed) {
+        const key = `${id}_sample.jpg`;
+        uploads.push(
+          env.PHOTOS.put(key, parsed.bytes, {
+            httpMetadata: { contentType: parsed.mimeType }
+          }).then(() => {
+            s_url = `/api/photos/${key}`;
+          })
+        );
+      }
+    }
 
     if (tB64) {
       const parsed = parseBase64(tB64);
@@ -133,12 +149,13 @@ export async function onRequest(context) {
       try {
         await env.DB.prepare(`
           UPDATE recycle_records 
-          SET t_before_url = COALESCE(?, t_before_url),
+          SET sample_photo_url = COALESCE(?, sample_photo_url),
+              t_before_url = COALESCE(?, t_before_url),
               v_photo_url = COALESCE(?, v_photo_url),
               t_after_url = COALESCE(?, t_after_url),
               updated_at = CURRENT_TIMESTAMP
           WHERE id = ?
-        `).bind(t_url, v_url, a_url, id).run();
+        `).bind(s_url, t_url, v_url, a_url, id).run();
       } catch (dbErr) {
         console.warn("R2 上傳成功但自動寫入 D1 稍有延遲", dbErr);
       }
@@ -148,10 +165,11 @@ export async function onRequest(context) {
       success: true,
       message: "照片成功存入 Cloudflare R2",
       id,
+      s_url,
       t_url,
       v_url,
       a_url,
-      url: t_url || v_url || a_url // 單張模式相容回傳
+      url: s_url || t_url || v_url || a_url // 單張模式相容回傳
     }), {
       status: 200,
       headers: corsHeaders

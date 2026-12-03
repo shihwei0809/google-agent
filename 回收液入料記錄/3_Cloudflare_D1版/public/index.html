@@ -12,8 +12,22 @@
         .header { background: #007bff; color: white; padding: 15px; text-align: center; font-size: 20px; font-weight: bold; position: relative; }
         #syncBtn { position: absolute; right: 15px; top: 12px; background: #ffc107; color: #333; border: none; padding: 5px 10px; border-radius: 5px; font-weight: bold; font-size: 14px; }
         .tabs { display: flex; background: white; margin-bottom: 10px; border-bottom: 1px solid #ddd; }
-        .tab { flex: 1; padding: 15px; text-align: center; cursor: pointer; font-size: 16px; color: #555; }
+        .tab { flex: 1; padding: 12px 4px; text-align: center; cursor: pointer; font-size: 14px; color: #555; white-space: nowrap; }
         .tab.active { color: #007bff; border-bottom: 3px solid #007bff; font-weight: bold; }
+        .badge-overnight { display: inline-block; background: #dc3545; color: #fff; font-size: 11px; font-weight: bold; padding: 2px 7px; border-radius: 10px; margin-left: 6px; vertical-align: middle; }
+        .badge-sampled { display: inline-block; background: #6f42c1; color: #fff; font-size: 12px; font-weight: bold; padding: 2px 7px; border-radius: 10px; }
+        .sample-card { background: white; padding: 12px 14px; border-radius: 8px; margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border-left: 4px solid #6f42c1; }
+        .sample-card.overnight { border-left-color: #dc3545; background: #fff5f5; }
+        .quick-note-group { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+        .quick-note-btn { width: auto; margin-top: 0; padding: 6px 12px; font-size: 13px; background: #eef2f7; color: #333; border: 1px solid #cbd5e1; border-radius: 16px; font-weight: bold; }
+        .quick-note-btn:active { background: #dbeafe; }
+        .linked-banner { background: #e8f4fd; border: 1px solid #007bff; border-left: 4px solid #007bff; color: #0b4f8a; padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+        .summary-bar { padding: 12px 14px; border-radius: 8px; margin-bottom: 12px; font-weight: bold; font-size: 14px; line-height: 1.5; }
+        .summary-bar.alert { background: #fff3cd; border: 1px solid #ffc107; border-left: 5px solid #dc3545; color: #721c24; }
+        .summary-bar.clear { background: #d4edda; border: 1px solid #c3e6cb; border-left: 5px solid #28a745; color: #155724; }
+        .sample-drawer { background: white; padding: 14px; border-radius: 10px; box-shadow: 0 2px 8px rgba(111,66,193,0.18); border: 2px solid #6f42c1; margin-bottom: 14px; }
+        .notice-bar-purple { background: #f3e8ff; border: 1px solid #c084fc; border-left: 4px solid #6f42c1; color: #4c1d95; padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; font-weight: bold; cursor: pointer; }
+        .filter-chip.sampled-chip.active { background: #6f42c1; color: white; border-color: #6f42c1; box-shadow: 0 2px 4px rgba(111,66,193,0.3); }
         .content { padding: 15px; display: none; }
         .content.active { display: block; }
         .form-group { margin-bottom: 15px; background: white; padding: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
@@ -51,18 +65,22 @@
 <div id="updateBanner" onclick="applySystemUpdate()">🎉 系統已發布新版本！點擊此處立即更新 🔄</div>
 <div id="offlineBanner">⚠ 目前離線模式，操作將暫存於手機中</div>
 <div class="header" id="appHeader" style="user-select:none; -webkit-user-select:none;">
-    <span id="appHeaderTitle">入料記錄 App</span> <span id="versionBadge" style="font-size:12px; background:rgba(255,255,255,0.25); color:white; padding:2px 8px; border-radius:12px; margin-left:6px; cursor:pointer;" onclick="forceCheckUpdate()">v20-D1 (作廢刪除與強制結案)</span>
+    <span id="appHeaderTitle">入料記錄 App</span> <span id="versionBadge" style="font-size:12px; background:rgba(255,255,255,0.25); color:white; padding:2px 8px; border-radius:12px; margin-left:6px; cursor:pointer;" onclick="forceCheckUpdate()">v24.1-D1 (三段獨立拍照版)</span>
     <button id="syncBtn" style="display:none; cursor:pointer;" onclick="handleSyncBtnClick()">雲端同步中...</button>
 </div>
 
 <div class="tabs">
-    <div class="tab active" onclick="switchTab('before')">入料前</div>
-    <div class="tab" onclick="switchTab('after')">入料完成！</div>
-    <div class="tab" onclick="switchTab('query')">查詢歷史</div>
+    <div class="tab active" data-tab="sample" onclick="switchTab('sample')">🧪 取樣建檔</div>
+    <div class="tab" data-tab="active" onclick="switchTab('active')">📋 待洩車輛 (<span id="activeTotalBadge">0</span>)</div>
+    <div class="tab" data-tab="query" onclick="switchTab('query')">🔍 查詢歷史</div>
 </div>
 
-<div id="before" class="content active">
-    <form id="beforeForm">
+<!-- 隱藏式品管送樣照補拍相機輸入框 -->
+<input type="file" id="qcSampleRetakeInput" accept="image/*" capture="environment" style="display:none;">
+
+<!-- 分頁 1：🧪 取樣建檔（圖二：純文字快速建檔，存完自動跳「📋 待洩車輛」） -->
+<div id="sample" class="content active">
+    <form id="quickSampleForm">
         <div class="form-group">
             <label>日期</label>
             <input type="date" id="dateInput" required>
@@ -72,28 +90,60 @@
             <input type="text" id="licensePlate" placeholder="請輸入車牌號碼\儲槽號" required>
         </div>
         <div class="form-group">
-            <label>📸 入料前 - 儲槽液位照片</label>
-            <input type="file" id="tankLevelBefore" accept="image/*" capture="environment" required>
+            <label>進廠型態／備註（選填）</label>
+            <input type="text" id="beforeNoteInput" placeholder="例如：半夜放櫃、原料品名">
+            <div class="quick-note-group">
+                <button type="button" class="quick-note-btn" onclick="document.getElementById('beforeNoteInput').value='🌙 半夜放櫃'">🌙 半夜放櫃</button>
+                <button type="button" class="quick-note-btn" onclick="document.getElementById('beforeNoteInput').value='☀️ 日間一般車'">☀️ 日間一般車</button>
+            </div>
         </div>
-        <div class="form-group">
-            <label>📸 入料前 - 車輛照片</label>
-            <input type="file" id="vehiclePhoto" accept="image/*" capture="environment" required>
-        </div>
-        <button type="submit" id="beforeSubmitBtn">儲存</button>
+        <button type="submit" id="quickSampleSubmitBtn" style="background:#007bff;">💾 儲存並進入「📋 待洩車輛」</button>
+        <p style="font-size:12px; color:#666; text-align:center; margin-top:10px;">※ 建檔完成後將自動跳至「📋 待洩車輛」，可於該處上傳品管送樣照與洩料前照片</p>
     </form>
 </div>
 
-<div id="after" class="content">
-    <div id="pendingList"></div>
-    <div id="afterFormContainer" style="display: none;">
-        <button type="button" style="background:#6c757d; margin-bottom:15px;" onclick="cancelAfter()">返回列表</button>
+<!-- 分頁 2：📋 待洩車輛（統一看板：品管送樣照 ＋ 圖三洩料前照片 ＋ 入料後結案） -->
+<div id="active" class="content">
+    <div id="activeBoardMain">
+        <div id="activeSummaryBar" class="summary-bar clear">⏳ 正在載入在廠未結案車輛...</div>
+        <div style="display:flex; justify-content:flex-end; margin-bottom:10px;">
+            <button type="button" onclick="loadActiveBoard()" style="width:auto; margin-top:0; background:#17a2b8; font-size:13px; padding:7px 14px;">🔄 重新整理清單</button>
+        </div>
+        <div id="sampledListInSampleTab"><p style="text-align:center; color:#888; font-size:14px;">載入在場未結案車輛中...</p></div>
+    </div>
+
+    <!-- 圖三：洩料前照片補拍表單（免重打車號） -->
+    <div id="beforeFormContainer" style="display:none;">
+        <button type="button" style="background:#6c757d; margin-bottom:12px;" onclick="cancelBeforePhotos()">← 返回待洩車輛列表</button>
         <div class="form-group">
-            <h3 id="selectedRecordInfo" style="margin-top:0;"></h3>
+            <h3 id="beforeSelectedInfo" style="margin-top:0; color:#007bff;"></h3>
+            <form id="beforeForm">
+                <input type="hidden" id="linkedSampleId" value="">
+                <input type="hidden" id="linkedSamplePlate" value="">
+                <input type="hidden" id="linkedSampleDate" value="">
+                <div class="form-group" style="box-shadow:none; padding:0; margin-bottom:14px;">
+                    <label>📸 入料前 - 儲槽液位照片</label>
+                    <input type="file" id="tankLevelBefore" accept="image/*" capture="environment" required>
+                </div>
+                <div class="form-group" style="box-shadow:none; padding:0; margin-bottom:14px;">
+                    <label>📸 入料前 - 車輛照片</label>
+                    <input type="file" id="vehiclePhoto" accept="image/*" capture="environment" required>
+                </div>
+                <button type="submit" id="beforeSubmitBtn">💾 儲存洩料前照片（開始卸料）</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 入料後照片結案表單 -->
+    <div id="afterFormContainer" style="display: none;">
+        <button type="button" style="background:#6c757d; margin-bottom:12px;" onclick="cancelAfter()">← 返回待洩車輛列表</button>
+        <div class="form-group">
+            <h3 id="selectedRecordInfo" style="margin-top:0; color:#28a745;"></h3>
             <form id="afterForm">
                 <input type="hidden" id="selectedRecordId">
                 <label>📸 入料後 - 儲槽液位照片</label>
                 <input type="file" id="tankLevelAfter" accept="image/*" capture="environment" required>
-                <button type="submit" id="afterSubmitBtn">完成入料記錄</button>
+                <button type="submit" id="afterSubmitBtn">✅ 完成入料記錄</button>
             </form>
             <div class="btn-admin-group" style="margin-top:15px;">
                 <button type="button" class="btn-admin-complete" onclick="adminQuickAction(document.getElementById('selectedRecordId').value, document.getElementById('selectedRecordInfo').innerText.replace('處理中：',''), 'force_complete')">⚡ 管理員強制結案 (免拍照)</button>
@@ -125,6 +175,7 @@
         <!-- 快速狀態篩選標籤 -->
         <div class="filter-chip-group">
             <button type="button" class="filter-chip active" id="chip-all" onclick="setQuickFilter('all')">全部</button>
+            <button type="button" class="filter-chip sampled-chip" id="chip-sampled" onclick="setQuickFilter('sampled')">🧪 已取樣 (<span id="sampledBadgeCount">0</span>)</button>
             <button type="button" class="filter-chip pending-chip" id="chip-pending" onclick="setQuickFilter('pending')">⏳ 待入料 (<span id="pendingBadgeCount">0</span>)</button>
             <button type="button" class="filter-chip completed-chip" id="chip-completed" onclick="setQuickFilter('completed')">✅ 已完成</button>
         </div>
@@ -236,7 +287,24 @@
         }
     }
 
-    document.getElementById('dateInput').value = new Date().toISOString().split('T')[0];
+    function getLocalTodayStr() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    function isOvernightRecord(dateStr) {
+        if (!dateStr) return false;
+        const clean = String(dateStr).split('T')[0].replace(/\//g, '-');
+        return clean.length === 10 && clean < getLocalTodayStr();
+    }
+
+    const todayStrInit = getLocalTodayStr();
+    document.getElementById('dateInput').value = todayStrInit;
+    const sampleDateEl = document.getElementById('sampleDateInput');
+    if (sampleDateEl) sampleDateEl.value = todayStrInit;
 
     // IndexedDB 本地離線暫存初始化
     let db;
@@ -247,6 +315,7 @@
     };
     request.onsuccess = function(e) {
         db = e.target.result;
+        loadActiveBoard();
         autoSync();
     };
 
@@ -353,16 +422,17 @@
     function switchTab(tabId) {
         document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
         document.querySelectorAll('.content').forEach(c => c.classList.remove('active'));
-        if (tabId === 'before') {
-            document.querySelectorAll('.tab')[0].classList.add('active');
-        } else if (tabId === 'after') {
-            document.querySelectorAll('.tab')[1].classList.add('active');
-            loadPendingRecords();
+        const activeTab = document.querySelector(`.tab[data-tab="${tabId}"]`);
+        if (activeTab) activeTab.classList.add('active');
+        if (tabId === 'active') {
+            cancelBeforePhotos();
+            cancelAfter();
+            loadActiveBoard();
         } else if (tabId === 'query') {
-            document.querySelectorAll('.tab')[2].classList.add('active');
             checkQueryAuth();
         }
-        document.getElementById(tabId).classList.add('active');
+        const target = document.getElementById(tabId);
+        if (target) target.classList.add('active');
     }
 
     // 查詢歷史紀錄緩存與目前篩選狀態
@@ -384,44 +454,59 @@
 
         let filtered = cachedQueryRecords.filter(r => {
             // 狀態過濾
+            if (currentFilter === 'sampled' && r.status !== 'sampled') return false;
             if (currentFilter === 'pending' && r.status !== 'pending') return false;
             if (currentFilter === 'completed' && r.status !== 'completed') return false;
 
-            // 關鍵字過濾 (車號、日期、時間)
+            // 關鍵字過濾 (車號、日期、時間、備註)
             if (keyword) {
-                const searchStr = `${r.license_plate || ''} ${r.date || ''} ${r.before_time || ''} ${r.after_time || ''}`;
+                const searchStr = `${r.license_plate || ''} ${r.date || ''} ${r.sample_time || ''} ${r.sample_note || ''} ${r.before_time || ''} ${r.after_time || ''}`;
                 if (!searchStr.includes(keyword)) return false;
             }
             return true;
         });
 
-        // 更新待入料筆數 badge
+        // 更新已取樣與待入料筆數 badge
+        const sampledCount = cachedQueryRecords.filter(r => r.status === 'sampled').length;
+        const sampledBadgeEl = document.getElementById('sampledBadgeCount');
+        if (sampledBadgeEl) sampledBadgeEl.innerText = sampledCount;
+
         const pendingCount = cachedQueryRecords.filter(r => r.status === 'pending').length;
         const badgeEl = document.getElementById('pendingBadgeCount');
         if (badgeEl) badgeEl.innerText = pendingCount;
 
         if (filtered.length === 0) {
-            list.innerHTML = `<p style="text-align:center; color:#666; padding:20px 0;">找不到符合的紀錄${currentFilter === 'pending' ? '（目前無待入料項目）' : ''}</p>`;
+            list.innerHTML = `<p style="text-align:center; color:#666; padding:20px 0;">找不到符合的紀錄${currentFilter === 'sampled' ? '（目前無已取樣待入料項目）' : currentFilter === 'pending' ? '（目前無待入料項目）' : ''}</p>`;
             return;
         }
 
         let html = "";
         filtered.forEach(r => {
             let statusBadge = r.status === "completed" 
-                ? '<span style="background:#28a745; color:white; padding:2px 7px; border-radius:10px; font-size:12px; font-weight:bold;">已完成</span>'
-                : '<span style="background:#ffc107; color:black; padding:2px 7px; border-radius:10px; font-size:12px; font-weight:bold;">⏳ 待入料</span>';
-            
+                ? '<span style="background:#28a745; color:white; padding:2px 7px; border-radius:10px; font-size:12px; font-weight:bold;">✅ 已完成</span>'
+                : r.status === "sampled"
+                ? '<span class="badge-sampled">🧪 已取樣待入料</span>'
+                : '<span style="background:#ffc107; color:black; padding:2px 7px; border-radius:10px; font-size:12px; font-weight:bold;">⏳ 入料中</span>';
+
+            const overnightTag = (r.status !== 'completed' && isOvernightRecord(r.date))
+                ? '<span class="badge-overnight">⚠️ 跨夜未卸</span>'
+                : '';
+
             let durationBadge = '';
             if (r.duration !== null && r.duration !== undefined && r.duration !== '') {
                 durationBadge = `<span style="background:#17a2b8; color:white; padding:2px 6px; border-radius:3px; font-size:12px; margin-left:6px;">⏱ 歷時 ${r.duration} 分鐘</span>`;
             }
 
+            const borderColor = r.status === 'completed' ? '#28a745' : (r.status === 'sampled' ? (overnightTag ? '#dc3545' : '#6f42c1') : (overnightTag ? '#dc3545' : '#ffc107'));
+
             html += `
-                <div class="record-card" style="border-left-color: ${r.status === 'completed' ? '#28a745' : '#ffc107'};">
-                    <p><strong>車號：</strong> <span style="font-size:16px; font-weight:bold;">${r.license_plate}</span> ${statusBadge} ${durationBadge}</p>
-                    <p><strong>入料前時間：</strong> ${r.before_time || r.date || '無'}</p>
+                <div class="record-card" style="border-left-color: ${borderColor};">
+                    <p><strong>車號：</strong> <span style="font-size:16px; font-weight:bold;">${r.license_plate}</span> ${statusBadge} ${overnightTag} ${durationBadge}</p>
+                    ${r.sample_time ? `<p><strong>取樣時間：</strong> ${r.sample_time}${r.sample_note ? `（${r.sample_note}）` : ''}</p>` : ''}
+                    ${r.before_time ? `<p><strong>入料前時間：</strong> ${r.before_time}</p>` : (!r.sample_time ? `<p><strong>日期：</strong> ${r.date || '無'}</p>` : '')}
                     ${r.after_time ? `<p><strong>入料後時間：</strong> ${r.after_time}</p>` : ''}
-                    <div style="margin-top:10px; display:flex; gap:10px; font-size:14px;">
+                    <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap; font-size:14px;">
+                        ${r.samplePhotoUrl ? `<a href="${r.samplePhotoUrl}" target="_blank" style="color:#6f42c1; text-decoration:underline; font-weight:bold;">🧪 取樣照</a>` : ''}
                         ${r.tBeforeUrl ? `<a href="${r.tBeforeUrl}" target="_blank" style="color:#007bff; text-decoration:underline;">前液位照</a>` : ''}
                         ${r.vPhotoUrl ? `<a href="${r.vPhotoUrl}" target="_blank" style="color:#007bff; text-decoration:underline;">車輛照</a>` : ''}
                         ${r.tAfterUrl ? `<a href="${r.tAfterUrl}" target="_blank" style="color:#007bff; text-decoration:underline;">後液位照</a>` : ''}
@@ -430,6 +515,10 @@
                     <div class="btn-admin-group">
                         <button type="button" class="btn-admin-complete" onclick="adminQuickAction('${r.id}', '${r.license_plate}', 'force_complete')">⚡ 強制完成 (免拍照)</button>
                         <button type="button" class="btn-admin-delete" onclick="adminQuickAction('${r.id}', '${r.license_plate}', 'delete')">🗑️ 作廢刪除</button>
+                    </div>
+                    ` : r.status === 'sampled' ? `
+                    <div class="btn-admin-group">
+                        <button type="button" class="btn-admin-delete" onclick="adminQuickAction('${r.id}', '${r.license_plate}', 'delete')">🗑️ 作廢刪除取樣</button>
                     </div>
                     ` : `
                     <div style="display:flex; justify-content:flex-end; margin-top:8px; border-top:1px dashed #eee; padding-top:6px;">
@@ -549,7 +638,439 @@
         });
     }
 
-    // 提交入料前：防呆、壓縮、雙重解鎖保證 (解決按鈕卡死問題)
+    // ===== 在場待辦總覽（統一看板）與取樣建檔 =====
+    let cachedActiveSampled = [];
+    let cachedActivePending = [];
+
+    function openBeforePhotosForm(id, plate, dateStr, note) {
+        const main = document.getElementById('activeBoardMain');
+        const bBox = document.getElementById('beforeFormContainer');
+        const aBox = document.getElementById('afterFormContainer');
+        if (main) main.style.display = 'none';
+        if (aBox) aBox.style.display = 'none';
+        if (bBox) bBox.style.display = 'block';
+        document.getElementById('linkedSampleId').value = id;
+        document.getElementById('linkedSamplePlate').value = plate;
+        document.getElementById('linkedSampleDate').value = dateStr || getLocalTodayStr();
+        const info = document.getElementById('beforeSelectedInfo');
+        if (info) info.innerText = `📥 洩料前拍照：${plate}${note ? '（' + note + '）' : ''}`;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelBeforePhotos() {
+        const main = document.getElementById('activeBoardMain');
+        const bBox = document.getElementById('beforeFormContainer');
+        if (bBox) bBox.style.display = 'none';
+        if (main) main.style.display = 'block';
+    }
+
+    function updateActiveSummaryUI() {
+        const sCount = cachedActiveSampled.length;
+        const pCount = cachedActivePending.length;
+        const total = sCount + pCount;
+        const ovCount = [...cachedActiveSampled, ...cachedActivePending].filter(r => isOvernightRecord(r.date)).length;
+        const missingQcCount = [...cachedActiveSampled, ...cachedActivePending].filter(r => !r.samplePhotoUrl).length;
+
+        const badgeEl = document.getElementById('activeTotalBadge');
+        if (badgeEl) badgeEl.innerText = total;
+
+        const bar = document.getElementById('activeSummaryBar');
+        if (bar) {
+            if (total === 0) {
+                bar.className = 'summary-bar clear';
+                bar.innerHTML = '✅ 目前廠內無待洩／未結案車輛';
+            } else {
+                bar.className = 'summary-bar alert';
+                bar.innerHTML = `🚨 目前在廠未結案共 <u>${total}</u> 台（🧪 待洩未開卸 ${sCount} 台 ｜ ⏳ 卸料中 ${pCount} 台 ｜ 📸 待傳品管照 ${missingQcCount} 台）` +
+                    (ovCount > 0 ? `<br><span style="color:#dc3545;">⚠️ 其中 ${ovCount} 台為「跨夜未卸完」車輛，請優先實測確認！</span>` : '');
+            }
+        }
+    }
+
+    function renderUnifiedActiveBoard() {
+        updateActiveSummaryUI();
+        const container = document.getElementById('sampledListInSampleTab');
+        if (!container) return;
+
+        const combined = [
+            ...cachedActiveSampled.map(r => ({ ...r, _kind: 'sampled' })),
+            ...cachedActivePending.map(r => ({ ...r, _kind: 'pending' }))
+        ];
+
+        // 排序：跨夜車最頂端 → 待洩（未開卸） → 卸料中
+        combined.sort((a, b) => {
+            const ovA = isOvernightRecord(a.date) ? 0 : 1;
+            const ovB = isOvernightRecord(b.date) ? 0 : 1;
+            if (ovA !== ovB) return ovA - ovB;
+            if (a._kind !== b._kind) return a._kind === 'sampled' ? -1 : 1;
+            const tA = a.sample_time || a.before_time || a.date || '';
+            const tB = b.sample_time || b.before_time || b.date || '';
+            return String(tA).localeCompare(String(tB));
+        });
+
+        if (combined.length === 0) {
+            container.innerHTML = '<p style="text-align:center; color:#666; padding:18px 0;">目前無任何待洩車輛，請由「🧪 取樣建檔」新增車輛。</p>';
+            return;
+        }
+
+        container.innerHTML = combined.map(r => {
+            const ov = isOvernightRecord(r.date);
+            const ovBadge = ov ? '<span class="badge-overnight">⚠️ 跨夜未卸</span>' : '';
+            const syncTag = r.syncState === 'new' ? '<span style="color:#d9534f; font-size:12px;"> (同步中)</span>' : '';
+            const hasQcPhoto = Boolean(r.samplePhotoUrl);
+            const hasBeforePhotos = Boolean(r.tBeforeUrl || r.vPhotoUrl);
+            const qcBadge = hasQcPhoto
+                ? `<span style="background:#e8f5e9; color:#2e7d32; padding:2px 7px; border-radius:10px; font-size:11px; font-weight:bold; margin-left:4px;">✅ 品管照已傳</span>`
+                : `<span style="background:#f3e8ff; color:#6f42c1; padding:2px 7px; border-radius:10px; font-size:11px; font-weight:bold; margin-left:4px;">🧪 待傳品管照</span>`;
+            const beforeBadge = hasBeforePhotos
+                ? `<span style="background:#e3f2fd; color:#0d47a1; padding:2px 7px; border-radius:10px; font-size:11px; font-weight:bold; margin-left:4px;">✅ 洩料前已拍</span>`
+                : `<span style="background:#fff3cd; color:#856404; padding:2px 7px; border-radius:10px; font-size:11px; font-weight:bold; margin-left:4px;">📥 待拍洩料前</span>`;
+            const photoLinks = [
+                hasQcPhoto ? `<a href="${r.samplePhotoUrl}" target="_blank" style="color:#6f42c1; font-size:12px; text-decoration:underline;">📸 品管照</a>` : '',
+                r.tBeforeUrl ? `<a href="${r.tBeforeUrl}" target="_blank" style="color:#007bff; font-size:12px; text-decoration:underline;">📸 前液位</a>` : '',
+                r.vPhotoUrl ? `<a href="${r.vPhotoUrl}" target="_blank" style="color:#007bff; font-size:12px; text-decoration:underline;">📸 車輛照</a>` : ''
+            ].filter(Boolean).join('　');
+            const noteText = r.sample_note ? `<div style="font-size:13px; color:#555; margin-top:3px;">備註：${r.sample_note}</div>` : '';
+            const isSampled = r._kind === 'sampled';
+            const statusTag = isSampled
+                ? '<span class="badge-sampled">🧪 待洩（尚未開卸）</span>'
+                : '<span style="background:#ffc107; color:#000; padding:2px 7px; border-radius:10px; font-size:12px; font-weight:bold;">⏳ 卸料中</span>';
+            const tLabel = isSampled ? '建檔時間' : '洩料前時間';
+            const tText = (isSampled ? (r.sample_time || r.client_sample_time) : (r.before_time || r.client_before_time)) || r.date || '';
+
+            return `
+                <div class="${isSampled ? 'sample-card' : 'record-card'} ${ov ? 'overnight' : ''}" style="border-left-color:${ov ? '#dc3545' : (isSampled ? '#6f42c1' : '#ffc107')}; ${ov ? 'background:#fff5f5;' : ''}">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">
+                        <div style="font-size:16px; font-weight:bold;">${r.license_plate} ${ovBadge}${syncTag}</div>
+                        <div>${statusTag}${qcBadge}${beforeBadge}</div>
+                    </div>
+                    <div style="font-size:13px; color:#555; margin-top:4px;">${tLabel}：${tText}${photoLinks ? `　${photoLinks}` : ''}</div>
+                    ${noteText}
+                    <div style="display:flex; gap:6px; margin-top:9px; flex-wrap:wrap;">
+                        <button type="button" style="flex:1; min-width:110px; margin-top:0; background:#6f42c1; padding:9px 6px; font-size:13px;" onclick="triggerQcSamplePhoto('${escapeAttr(r.id)}', '${escapeAttr(r.license_plate)}')">🧪 上傳品管照</button>
+                        <button type="button" style="flex:1; min-width:130px; margin-top:0; background:#007bff; padding:9px 6px; font-size:13px;" onclick="openBeforePhotosForm('${escapeAttr(r.id)}', '${escapeAttr(r.license_plate)}', '${escapeAttr(r.date)}', '${escapeAttr(r.sample_note || '')}')">📥 拍儲槽液位＋車輛照</button>
+                        <button type="button" style="flex:1; min-width:120px; margin-top:0; background:#28a745; padding:9px 6px; font-size:13px;" onclick="selectRecord('${escapeAttr(r.id)}', '${escapeAttr(r.license_plate)}')">✅ 確認卸畢（拍後液位）</button>
+                    </div>
+                    <div class="btn-admin-group">
+                        ${!isSampled ? `<button type="button" class="btn-admin-complete" onclick="adminQuickAction('${escapeAttr(r.id)}', '${escapeAttr(r.license_plate)}', 'force_complete')">⚡ 管理員強制結案 (免拍照)</button>` : ''}
+                        <button type="button" class="btn-admin-delete" onclick="adminQuickAction('${escapeAttr(r.id)}', '${escapeAttr(r.license_plate)}', 'delete')">🗑️ 作廢刪除</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function loadActiveBoard() {
+        await Promise.all([loadSampledRecords(), loadPendingRecords(true)]);
+        renderUnifiedActiveBoard();
+    }
+
+    function setSampleNote(val) {
+        const el = document.getElementById('sampleNoteInput');
+        if (el) el.value = val;
+    }
+
+    function escapeAttr(str) {
+        return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    function selectSampledForBefore(id, plate, dateStr, note) {
+        document.getElementById('linkedSampleId').value = id;
+        document.getElementById('licensePlate').value = plate;
+        if (dateStr) {
+            document.getElementById('dateInput').value = String(dateStr).split('T')[0];
+        }
+        const banner = document.getElementById('linkedSampleBanner');
+        const text = document.getElementById('linkedSampleText');
+        if (text) {
+            text.innerText = `🧪 已帶入取樣車輛：${plate}${note ? '（' + note + '）' : ''}`;
+        }
+        if (banner) banner.style.display = 'flex';
+        switchTab('before');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function clearLinkedSample() {
+        document.getElementById('linkedSampleId').value = '';
+        const banner = document.getElementById('linkedSampleBanner');
+        if (banner) banner.style.display = 'none';
+    }
+
+    function renderSampledLists(records) {
+        cachedActiveSampled = records || [];
+        renderUnifiedActiveBoard();
+
+        const pickerEl = document.getElementById('sampledPickerList');
+        const pickerSec = document.getElementById('sampledPickerSection');
+
+        // 跨夜車自動置頂排序
+        const sorted = [...cachedActiveSampled].sort((a, b) => {
+            const ovA = isOvernightRecord(a.date) ? 0 : 1;
+            const ovB = isOvernightRecord(b.date) ? 0 : 1;
+            if (ovA !== ovB) return ovA - ovB;
+            return String(a.sample_time || a.date || '').localeCompare(String(b.sample_time || b.date || ''));
+        });
+
+        if (pickerEl && pickerSec) {
+            if (sorted.length === 0) {
+                pickerSec.style.display = 'none';
+                pickerEl.innerHTML = '';
+            } else {
+                pickerSec.style.display = 'block';
+                pickerEl.innerHTML = sorted.map(r => {
+                    const ov = isOvernightRecord(r.date);
+                    const ovBadge = ov ? '<span class="badge-overnight">⚠️ 跨夜未卸</span>' : '';
+                    const tText = r.sample_time || r.client_sample_time || r.date || '';
+                    return `
+                        <div class="sample-card ${ov ? 'overnight' : ''}" style="cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px;" onclick="selectSampledForBefore('${escapeAttr(r.id)}', '${escapeAttr(r.license_plate)}', '${escapeAttr(r.date)}', '${escapeAttr(r.sample_note || '')}')">
+                            <div>
+                                <div style="font-weight:bold; font-size:15px;">${r.license_plate} ${ovBadge}</div>
+                                <div style="font-size:12px; color:#666;">取樣：${tText}${r.sample_note ? ' ｜ ' + r.sample_note : ''}</div>
+                            </div>
+                            <span style="background:#6f42c1; color:#fff; padding:5px 10px; border-radius:6px; font-size:12px; font-weight:bold; white-space:nowrap;">點此帶入</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+    }
+
+    async function loadSampledRecords() {
+        let localSampled = [];
+        if (db) {
+            await new Promise((resolve) => {
+                const tx = db.transaction(["records"], "readonly");
+                const req = tx.objectStore("records").getAll();
+                req.onsuccess = () => {
+                    localSampled = (req.result || []).filter(r => r.status === 'sampled');
+                    resolve();
+                };
+                req.onerror = () => resolve();
+            });
+        }
+
+        renderSampledLists(localSampled);
+
+        if (navigator.onLine) {
+            try {
+                const res = await fetch(D1_API + "?action=sampled");
+                if (res.ok) {
+                    const data = await res.json();
+                    const cloudList = Array.isArray(data.records) ? data.records : [];
+                    const cloudIdSet = new Set(cloudList.map(c => String(c.id).trim()));
+
+                    // 清理已於其他手機進入入料或刪除的本機舊快取
+                    if (db) {
+                        const cleanupTx = db.transaction(["records"], "readwrite");
+                        const store = cleanupTx.objectStore("records");
+                        localSampled.forEach(lr => {
+                            if (lr.syncState !== 'new' && !cloudIdSet.has(String(lr.id).trim())) {
+                                store.delete(lr.id);
+                            }
+                        });
+                    }
+
+                    const merged = [...cloudList];
+                    localSampled.forEach(lr => {
+                        if (lr.syncState === 'new' && !cloudIdSet.has(String(lr.id).trim())) {
+                            merged.push(lr);
+                        }
+                    });
+                    renderSampledLists(merged);
+                }
+            } catch (e) {
+                console.warn('載入已取樣清單異常', e);
+            }
+        }
+    }
+
+    // ===== 品管室補拍送樣照片（一鍵開相機直傳 R2 + D1）=====
+    let qcSampleTarget = null;
+
+    function triggerQcSamplePhoto(id, plate) {
+        qcSampleTarget = { id, plate };
+        const input = document.getElementById('qcSampleRetakeInput');
+        if (!input) return;
+        input.value = '';
+        input.click();
+    }
+
+    document.getElementById('qcSampleRetakeInput').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || !qcSampleTarget) return;
+        const { id, plate } = qcSampleTarget;
+        qcSampleTarget = null;
+
+        const loadEl = document.getElementById('loading');
+        if (loadEl) {
+            loadEl.style.display = 'block';
+            loadEl.innerText = `🧪 正在壓縮並上傳【${plate}】品管送樣照片...`;
+        }
+
+        try {
+            const s_b64 = await compressImage(file);
+            const nowStr = new Date().toLocaleString('zh-TW', { hour12: false });
+
+            if (!navigator.onLine) {
+                // 離線暫存至本機 IndexedDB，連線後補傳
+                if (db) {
+                    await new Promise((resolve) => {
+                        const tx = db.transaction(["records"], "readwrite");
+                        const store = tx.objectStore("records");
+                        const req = store.get(id);
+                        req.onsuccess = () => {
+                            const rec = req.result || { id, license_plate: plate, status: 'pending', syncState: 'pending_synced' };
+                            rec.sPhoto_b64 = s_b64;
+                            rec.client_sample_time = nowStr;
+                            rec.qcPhotoPendingSync = true;
+                            store.put(rec);
+                            tx.oncomplete = () => resolve();
+                        };
+                        req.onerror = () => resolve();
+                    });
+                }
+                alert(`✅【${plate}】品管送樣照已暫存於手機，恢復連線後將自動上傳！`);
+                return;
+            }
+
+            // 1. 上傳照片至 Cloudflare R2
+            const upRes = await fetch(UPLOAD_API, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: id, s_b64: s_b64 })
+            });
+            if (!upRes.ok) throw new Error('R2 照片上傳失敗');
+            const upData = await upRes.json();
+            if (!upData.success || !upData.s_url) throw new Error(upData.detail || '未取得照片網址');
+
+            // 2. 更新 Cloudflare D1 品管送樣照欄位
+            const d1Res = await fetch(D1_API, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'update_sample_photo',
+                    id: id,
+                    s_url: upData.s_url,
+                    client_sample_time: nowStr
+                })
+            });
+            if (!d1Res.ok) throw new Error('D1 紀錄更新失敗');
+
+            // 同步更新本機快取（若有）
+            if (db) {
+                const tx = db.transaction(["records"], "readwrite");
+                const store = tx.objectStore("records");
+                const getReq = store.get(id);
+                getReq.onsuccess = () => {
+                    if (getReq.result) {
+                        const rec = getReq.result;
+                        rec.samplePhotoUrl = upData.s_url;
+                        rec.sample_time = nowStr;
+                        delete rec.sPhoto_b64;
+                        delete rec.qcPhotoPendingSync;
+                        store.put(rec);
+                    }
+                };
+            }
+
+            alert(`✅【${plate}】品管送樣照片已補拍上傳完成！`);
+            loadActiveBoard();
+            loadPendingRecords(true);
+        } catch (err) {
+            console.error('補拍品管送樣照失敗', err);
+            alert('❌ 補拍上傳失敗：' + err.message);
+        } finally {
+            if (loadEl) {
+                loadEl.style.display = 'none';
+                loadEl.innerText = '🚀 雲端傳輸中...請稍候';
+            }
+        }
+    });
+
+    // ===== 分頁 1：取樣建檔（圖二：純文字快速建檔 → 自動跳「📋 待洩車輛」）=====
+    document.getElementById('quickSampleForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const submitBtn = document.getElementById('quickSampleSubmitBtn');
+        try {
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerText = '建檔中...';
+            }
+
+            const date = document.getElementById('dateInput').value;
+            const plate = document.getElementById('licensePlate').value.trim();
+            const sampleNote = (document.getElementById('beforeNoteInput')?.value || '').trim();
+
+            if (!plate) {
+                alert('⚠️ 請輸入車號\\儲槽號！');
+                return;
+            }
+
+            const nowStr = new Date().toLocaleString('zh-TW', { hour12: false });
+            const newId = Date.now().toString();
+            const record = {
+                id: newId,
+                date: date,
+                license_plate: plate,
+                client_sample_time: nowStr,
+                sample_time: nowStr,
+                sample_note: sampleNote,
+                samplePhotoUrl: '',
+                status: 'sampled',
+                syncState: 'new'
+            };
+
+            // 1. 存入本機 IndexedDB
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction(["records"], "readwrite");
+                tx.objectStore("records").put(record);
+                tx.oncomplete = () => resolve();
+                tx.onerror = (err) => reject(err);
+            });
+
+            // 2. 在線時立即寫入 D1
+            if (navigator.onLine) {
+                try {
+                    const d1Res = await fetch(D1_API, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            action: 'sample_record',
+                            id: newId,
+                            date: date,
+                            license_plate: plate,
+                            client_sample_time: nowStr,
+                            s_url: '',
+                            sample_note: sampleNote
+                        })
+                    });
+                    if (d1Res.ok) {
+                        record.syncState = 'sampled_synced';
+                        const uTx = db.transaction(["records"], "readwrite");
+                        uTx.objectStore("records").put(record);
+                    }
+                } catch (netErr) {
+                    console.warn('建檔連線延遲，交由背景自動同步', netErr);
+                }
+            }
+
+            document.getElementById('quickSampleForm').reset();
+            document.getElementById('dateInput').value = getLocalTodayStr();
+            // 自動跳轉至「📋 待洩車輛」
+            switchTab('active');
+            autoSync();
+        } catch (err) {
+            console.error('取樣建檔失敗', err);
+            alert('建檔失敗：' + err.message);
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerText = '💾 儲存並進入「📋 待洩車輛」';
+            }
+        }
+    });
+
+    // 提交圖三：洩料前照片（將待洩車輛升級為「⏳ 卸料中」）
     document.getElementById('beforeForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const submitBtn = document.getElementById('beforeSubmitBtn') || e.target.querySelector('button[type="submit"]');
@@ -560,13 +1081,14 @@
                 submitBtn.innerText = '處理與壓縮中...';
             }
 
-            const date = document.getElementById('dateInput').value;
-            const plate = document.getElementById('licensePlate').value.trim();
+            const linkedId = (document.getElementById('linkedSampleId')?.value || '').trim();
+            const plate = (document.getElementById('linkedSamplePlate')?.value || '').trim();
+            const date = (document.getElementById('linkedSampleDate')?.value || getLocalTodayStr()).trim();
             const tFile = document.getElementById('tankLevelBefore').files[0];
             const vFile = document.getElementById('vehiclePhoto').files[0];
 
-            if (!plate || !tFile || !vFile) {
-                alert('⚠️ 請確認完整填寫：車號、入料前液位照、車輛照片，三者皆為必填！');
+            if (!linkedId || !plate || !tFile || !vFile) {
+                alert('⚠️ 請完整拍攝「入料前 - 儲槽液位照片」與「入料前 - 車輛照片」！');
                 return;
             }
 
@@ -576,11 +1098,24 @@
             ]);
 
             const nowStr = new Date().toLocaleString('zh-TW', { hour12: false });
+
+            // 保留原本可能已上傳的品管照資訊
+            let existingSampleUrl = '';
+            let existingSampleNote = '';
+            const found = cachedActiveSampled.find(r => String(r.id) === String(linkedId));
+            if (found) {
+                existingSampleUrl = found.samplePhotoUrl || '';
+                existingSampleNote = found.sample_note || '';
+            }
+
             const record = {
-                id: Date.now().toString(),
+                id: linkedId,
                 date: date,
                 license_plate: plate,
+                samplePhotoUrl: existingSampleUrl,
+                sample_note: existingSampleNote,
                 client_before_time: nowStr,
+                before_time: nowStr,
                 tBefore_b64: tBefore_b64,
                 vPhoto_b64: vPhoto_b64,
                 t_name: tFile ? tFile.name.replace(/\.[^/.]+$/, "") + ".jpg" : "tank_before.jpg",
@@ -589,28 +1124,80 @@
                 syncState: "new"
             };
 
-            const tx = db.transaction(["records"], "readwrite");
-            tx.objectStore("records").add(record);
-            tx.oncomplete = () => {
-                alert('入料前資料已儲存！');
-                document.getElementById('beforeForm').reset();
-                document.getElementById('dateInput').value = new Date().toISOString().split('T')[0];
-                autoSync();
-            };
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction(["records"], "readwrite");
+                tx.objectStore("records").put(record);
+                tx.oncomplete = () => resolve();
+                tx.onerror = (err) => reject(err);
+            });
+
+            // 在線時立即直傳 R2 與更新 D1（免等背景輪詢）
+            if (navigator.onLine) {
+                if (submitBtn) submitBtn.innerText = '☁️ 雲端上傳中...';
+                try {
+                    let t_url = '';
+                    let v_url = '';
+                    const upRes = await fetch(UPLOAD_API, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id: linkedId, t_b64: tBefore_b64, v_b64: vPhoto_b64 })
+                    });
+                    if (upRes.ok) {
+                        const upData = await upRes.json();
+                        if (upData.success) {
+                            t_url = upData.t_url || '';
+                            v_url = upData.v_url || '';
+                        }
+                    }
+
+                    const d1Res = await fetch(D1_API, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            action: 'before_feed',
+                            id: linkedId,
+                            date: date,
+                            license_plate: plate,
+                            client_before_time: nowStr,
+                            t_url: t_url,
+                            v_url: v_url
+                        })
+                    });
+                    if (d1Res.ok) {
+                        record.syncState = 'pending_synced';
+                        record.tBeforeUrl = t_url;
+                        record.vPhotoUrl = v_url;
+                        delete record.tBefore_b64;
+                        delete record.vPhoto_b64;
+                        const uTx = db.transaction(["records"], "readwrite");
+                        uTx.objectStore("records").put(record);
+                    }
+                } catch (netErr) {
+                    console.warn('洩料前照片直傳延遲，交由背景自動同步', netErr);
+                }
+            }
+
+            alert(`✅【${plate}】洩料前照片已儲存，進入「⏳ 卸料中」！`);
+            document.getElementById('beforeForm').reset();
+            cancelBeforePhotos();
+            loadActiveBoard();
+            autoSync();
         } catch (err) {
-            console.error("提交入料前發生錯誤", err);
-            alert("處理入料前記錄失敗：" + err.message);
+            console.error("提交洩料前照片發生錯誤", err);
+            alert("處理洩料前照片失敗：" + err.message);
         } finally {
-            // 關鍵防呆保證：必定解除按鈕鎖定，絕不卡在「處理與壓縮中...」！
             if (submitBtn) {
                 submitBtn.disabled = false;
-                submitBtn.innerText = '儲存';
+                submitBtn.innerText = '💾 儲存洩料前照片（開始卸料）';
             }
         }
     });
 
     // 渲染待入料清單
     function renderPendingList(records, isCloudFetching = false) {
+        cachedActivePending = records || [];
+        renderUnifiedActiveBoard();
+
         const list = document.getElementById('pendingList');
         if (!list) return;
 
@@ -628,12 +1215,21 @@
 
         records.forEach(r => {
             let badge = r.syncState === 'new' ? '<span style="color:#d9534f; font-weight:bold; font-size:12px;"> (本機剛存/同步中)</span>' : '';
+            const ovBadge = isOvernightRecord(r.date) ? '<span class="badge-overnight">⚠️ 跨夜未卸完</span>' : '';
+            const hasQcPhoto = Boolean(r.samplePhotoUrl);
+            const qcBadge = hasQcPhoto
+                ? `<span style="background:#e8f5e9; color:#2e7d32; padding:2px 7px; border-radius:10px; font-size:11px; font-weight:bold; margin-left:6px;">✅ 已拍品管送樣照</span>`
+                : `<span style="background:#f3e8ff; color:#6f42c1; padding:2px 7px; border-radius:10px; font-size:11px; font-weight:bold; margin-left:6px;">🧪 待補品管送樣照</span>`;
+            const qcPhotoLink = hasQcPhoto ? `<a href="${r.samplePhotoUrl}" target="_blank" style="color:#6f42c1; font-size:13px; text-decoration:underline; margin-left:8px;">📸 看送樣照</a>` : '';
             const timeText = r.before_time || r.client_before_time || r.created_at || String(r.date).split("T")[0];
             html += `
-                <div class="record-card">
-                    <p><strong>車號：</strong>${r.license_plate} ${badge}</p>
-                    <p><strong>入料前時間：</strong>${timeText}</p>
-                    <button class="btn-select" onclick="selectRecord('${r.id}', '${r.license_plate}')">選擇完成入料</button>
+                <div class="record-card" style="${ovBadge ? 'border-left-color:#dc3545; background:#fff5f5;' : ''}">
+                    <p><strong>車號：</strong>${r.license_plate} ${ovBadge}${qcBadge}${badge}</p>
+                    <p><strong>入料前時間：</strong>${timeText}${qcPhotoLink}</p>
+                    <div style="display:flex; gap:8px; margin-top:10px;">
+                        <button type="button" style="flex:1; margin-top:0; background:${hasQcPhoto ? '#6c757d' : '#6f42c1'}; font-size:14px; padding:10px 6px;" onclick="triggerQcSamplePhoto('${escapeAttr(r.id)}', '${escapeAttr(r.license_plate)}')">${hasQcPhoto ? '🔄 重拍品管送樣照' : '🧪 補拍品管送樣照'}</button>
+                        <button class="btn-select" style="flex:1; margin-top:0; font-size:14px; padding:10px 6px;" onclick="selectRecord('${escapeAttr(r.id)}', '${escapeAttr(r.license_plate)}')">✅ 選擇完成入料</button>
+                    </div>
                     <div class="btn-admin-group">
                         <button type="button" class="btn-admin-complete" onclick="adminQuickAction('${r.id}', '${r.license_plate}', 'force_complete')">⚡ 管理員強制結案 (免拍照)</button>
                         <button type="button" class="btn-admin-delete" onclick="adminQuickAction('${r.id}', '${r.license_plate}', 'delete')">🗑️ 作廢刪除</button>
@@ -645,9 +1241,15 @@
     }
 
     // 載入待入料清單：雙向絕對對齊，後台刪除前端立即消除幽靈筆！
-    async function loadPendingRecords() {
-        document.getElementById('pendingList').style.display = 'block';
-        document.getElementById('afterFormContainer').style.display = 'none';
+    async function loadPendingRecords(silentMode = false) {
+        if (!silentMode) {
+            const main = document.getElementById('activeBoardMain');
+            const aBox = document.getElementById('afterFormContainer');
+            const bBox = document.getElementById('beforeFormContainer');
+            if (main) main.style.display = 'block';
+            if (aBox) aBox.style.display = 'none';
+            if (bBox) bBox.style.display = 'none';
+        }
         
         if (!db) return;
 
@@ -757,15 +1359,22 @@
     }
 
     function selectRecord(id, plate) {
-        document.getElementById('pendingList').style.display = 'none';
-        document.getElementById('afterFormContainer').style.display = 'block';
+        const main = document.getElementById('activeBoardMain');
+        const bBox = document.getElementById('beforeFormContainer');
+        const aBox = document.getElementById('afterFormContainer');
+        if (main) main.style.display = 'none';
+        if (bBox) bBox.style.display = 'none';
+        if (aBox) aBox.style.display = 'block';
         document.getElementById('selectedRecordId').value = id;
         document.getElementById('selectedRecordInfo').innerText = `處理中：${plate}`;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function cancelAfter() {
-        document.getElementById('afterFormContainer').style.display = 'none';
-        document.getElementById('pendingList').style.display = 'block';
+        const aBox = document.getElementById('afterFormContainer');
+        const main = document.getElementById('activeBoardMain');
+        if (aBox) aBox.style.display = 'none';
+        if (main) main.style.display = 'block';
     }
 
     // 管理員快捷操作：作廢刪除 與 免拍照強制結案
@@ -823,6 +1432,7 @@
                 cancelAfter();
 
                 alert(`✅ 車號【${plate}】紀錄已成功作廢刪除！`);
+                loadSampledRecords();
                 loadPendingRecords();
                 applyQueryFilters();
             } catch (err) {
@@ -1047,8 +1657,52 @@
                     if (r.isProcessing) continue;
                     r.isProcessing = true;
 
+                    // 情境 S：離線建立的「取樣建檔」，補上傳 R2 與 D1
+                    if (r.status === 'sampled' && r.syncState === 'new') {
+                        if (!r.license_plate) continue;
+                        let s_url = r.samplePhotoUrl || '';
+                        if (r.sPhoto_b64) {
+                            try {
+                                const uploadRes = await fetch(UPLOAD_API, {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ id: r.id, s_b64: r.sPhoto_b64 })
+                                });
+                                if (uploadRes.ok) {
+                                    const uploadData = await uploadRes.json();
+                                    if (uploadData.success && uploadData.s_url) s_url = uploadData.s_url;
+                                }
+                            } catch (e) {
+                                console.warn("上傳取樣照至 R2 延遲", e);
+                            }
+                        }
+
+                        const d1Res = await fetch(D1_API, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                action: "sample_record",
+                                id: r.id,
+                                date: r.date,
+                                license_plate: r.license_plate,
+                                client_sample_time: r.client_sample_time || r.sample_time,
+                                s_url: s_url,
+                                sample_note: r.sample_note || ''
+                            })
+                        });
+
+                        if (d1Res.ok) {
+                            r.syncState = 'sampled_synced';
+                            r.samplePhotoUrl = s_url;
+                            delete r.sPhoto_b64;
+                            delete r.isProcessing;
+                            const updateTx = db.transaction(["records"], "readwrite");
+                            updateTx.objectStore("records").put(r);
+                            successCount++;
+                        }
+                    }
                     // 情境 A：入料前與入料後都已在本機完成 (離線作業後連線)
-                    if (r.status === 'completed' && r.syncState === 'new') {
+                    else if (r.status === 'completed' && r.syncState === 'new') {
                         if (!r.license_plate || !r.tBefore_b64 || !r.vPhoto_b64 || !r.tAfter_b64) continue;
 
                         let t_url = r.tBeforeUrl || null;
@@ -1123,29 +1777,34 @@
                             }).catch(() => {});
                         }
                     }
-                    // 情境 B：只完成入料前，上傳至雲端 pending
+                    // 情境 B：只完成入料前，上傳至雲端 pending（同步支援選填品管送樣照與備註）
                     else if (r.status === 'pending' && r.syncState === 'new') {
                         if (!r.license_plate || !r.tBefore_b64 || !r.vPhoto_b64) continue;
 
                         let t_url = r.tBeforeUrl || null;
                         let v_url = r.vPhotoUrl || null;
+                        let s_url = r.samplePhotoUrl || null;
 
-                        // 1. 先將入料前照片存入 Cloudflare R2
+                        // 1. 先將入料前照片（含選填品管送樣照）存入 Cloudflare R2
                         try {
+                            const uploadBody = {
+                                id: r.id,
+                                t_b64: r.tBefore_b64,
+                                v_b64: r.vPhoto_b64
+                            };
+                            if (r.sPhoto_b64) uploadBody.s_b64 = r.sPhoto_b64;
+
                             const uploadRes = await fetch(UPLOAD_API, {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                    id: r.id,
-                                    t_b64: r.tBefore_b64,
-                                    v_b64: r.vPhoto_b64
-                                })
+                                body: JSON.stringify(uploadBody)
                             });
                             if (uploadRes.ok) {
                                 const uploadData = await uploadRes.json();
                                 if (uploadData.success) {
                                     t_url = uploadData.t_url;
                                     v_url = uploadData.v_url;
+                                    if (uploadData.s_url) s_url = uploadData.s_url;
                                 }
                             }
                         } catch (e) {
@@ -1163,7 +1822,10 @@
                                 license_plate: r.license_plate,
                                 client_before_time: r.client_before_time,
                                 t_url: t_url,
-                                v_url: v_url
+                                v_url: v_url,
+                                s_url: s_url || "",
+                                client_sample_time: r.client_sample_time || "",
+                                sample_note: r.sample_note || ""
                             })
                         });
 
@@ -1171,8 +1833,10 @@
                             r.syncState = 'pending_synced';
                             r.tBeforeUrl = t_url;
                             r.vPhotoUrl = v_url;
+                            if (s_url) r.samplePhotoUrl = s_url;
                             delete r.tBefore_b64; // 釋放記憶體
                             delete r.vPhoto_b64;
+                            delete r.sPhoto_b64;
                             delete r.isProcessing;
                             const updateTx = db.transaction(["records"], "readwrite");
                             updateTx.objectStore("records").put(r);
@@ -1194,6 +1858,38 @@
                                     v_url: v_url ? (v_url.startsWith('http') ? v_url : originB + v_url) : ''
                                 })
                             }).catch(() => {});
+                        }
+                    }
+                    // 情境 B2：已同步入料前，離線時補拍了品管送樣照
+                    else if (r.qcPhotoPendingSync && r.sPhoto_b64) {
+                        const upRes = await fetch(UPLOAD_API, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id: r.id, s_b64: r.sPhoto_b64 })
+                        });
+                        if (upRes.ok) {
+                            const upData = await upRes.json();
+                            if (upData.success && upData.s_url) {
+                                const d1Res = await fetch(D1_API, {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        action: "update_sample_photo",
+                                        id: r.id,
+                                        s_url: upData.s_url,
+                                        client_sample_time: r.client_sample_time || new Date().toLocaleString('zh-TW', { hour12: false })
+                                    })
+                                });
+                                if (d1Res.ok) {
+                                    r.samplePhotoUrl = upData.s_url;
+                                    delete r.sPhoto_b64;
+                                    delete r.qcPhotoPendingSync;
+                                    delete r.isProcessing;
+                                    const updateTx = db.transaction(["records"], "readwrite");
+                                    updateTx.objectStore("records").put(r);
+                                    successCount++;
+                                }
+                            }
                         }
                     }
                     // 情境 C：入料前已在雲端，現在手機完成入料後
@@ -1274,7 +1970,10 @@
                     btn.style.background = '#ffc107';
                 }
                 isSyncing = false;
-                if(successCount > 0) loadPendingRecords();
+                if(successCount > 0) {
+                    loadSampledRecords();
+                    loadPendingRecords();
+                }
             };
         };
     }
@@ -1292,8 +1991,8 @@
             } else {
                 let html = '<ul style="padding-left:20px; margin:0;">';
                 unSynced.forEach(r => {
-                    const typeText = r.status === 'completed' ? '已完成(待傳入料後)' : '待入料(待傳入料前)';
-                    const timeText = r.client_before_time || r.before_time || r.date || '未知時間';
+                    const typeText = r.status === 'completed' ? '已完成(待傳入料後)' : (r.status === 'sampled' ? '取樣建檔(待同步)' : '待入料(待傳入料前)');
+                    const timeText = r.client_before_time || r.before_time || r.client_sample_time || r.sample_time || r.date || '未知時間';
                     html += `<li style="margin-bottom:8px;"><strong>[${typeText}]</strong> 車號：${r.license_plate || '未填'} <br><span style="font-size:12px; color:#888;">時間：${timeText}</span></li>`;
                 });
                 html += '</ul>';
