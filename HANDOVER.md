@@ -1,5 +1,23 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-03 下午：回收液入料記錄 v24.2-D1 零閃爍快取＋30秒自動更新、勝一化工里程碑優化 PPTX 產出、地端伺服器遷移架構評估)
+* **專案位置**：`回收液入料記錄\`（`3_Cloudflare_D1版\` 與 `勝一化工_里程碑_優化簡報.pptx`）
+* **已完成開發與產出**：
+  1. **回收液入料記錄系統升級至 `v24.2-D1`（根治重整短暫歸零閃白＋每 30 秒靜默自動更新）**：
+     - **問題根因**：`v24.1` 統一看板重整時先用本機空 IndexedDB 呼叫 `renderPendingList([], true)` 導致畫面閃出 `✅ 目前廠內無待洩／未結案車輛`，且 `loadPendingRecords()` 使用 `Promise.allSettled` 等待慢速 `GAS_URL`（2～5 秒）卡住 D1（~50 ms）渲染。
+     - **修復實作**（`public/index.html`、`public/sw.js` 升版 `recycle-d1-v24-2-no-flash-cache`）：
+       - 實裝 `localStorage` 快照快取（Stale-While-Revalidate），重整瞬間 0ms 保留上次車輛清單不閃白。
+       - 新增 `isSampledFetching` / `isPendingFetching` 狀態，無快取同步中顯示「⏳ 正在向雲端 D1 同步最新車輛狀態...」不誤報無車輛。
+       - D1 讀取完（~50 ms）立即渲染，慢速 GAS 雙向對齊改為背景非阻塞執行。
+       - 新增 `silentRefreshActiveBoard()` 每 30 秒及 `visibilitychange` / `online` 自動靜默刷新（填表拍照中自動跳過防干擾）。
+  2. **勝一化工《里程碑》簡報視覺優化與可編輯 PPTX 產出**：
+     - 產出 `回收液入料記錄\勝一化工_里程碑_優化簡報.pptx`（16:9，共 2 頁）：第 1 頁 100% 鎖定原公司底版（頁首、Logo、綠條、透視網格、右下角 Eshine／勝一化工 Logo）＋原始無損裁切之 3 張高清得獎照片＋全可編輯原生文字／綠藥丸日期／炭灰翠綠邊成長大道／去背金框獎盃；第 2 頁為 AI 視覺滿版參考稿。
+  3. **公司地端伺服器搬遷架構評估**：梳理 D1→SQLite/MSSQL、R2→NAS、Functions→FastAPI/PHP 與內網 HTTPS/SSL（手機拍照與 PWA 必備）改動清單。
+* **避坑指南／待辦**：
+  - 本日電腦網路暫時無法連線 Cloudflare OAuth 認證伺服器（`wrangler` token 過期刷新超時），`v24.2-D1` 已完成本機程式碼更新並同步推上 GitHub `main`；待網路恢復（或手機熱點）後，於 `回收液入料記錄\3_Cloudflare_D1版\` 執行 `npx wrangler login`（若需）並雙擊 `一鍵部署至Cloudflare.bat` 即可部署上線。
+
+---
+
 ## 今日進度與交接事項 (2026-12-03 回收液入料記錄 App v24.1-D1 升級上雲：取樣建檔→待洩車輛三段獨立拍照＋原料車未卸完離廠 8D 報告／一頁式防呆檢核表／6 頁教學簡報)
 * **專案位置**：`回收液入料記錄\`（`3_Cloudflare_D1版\` 與 `docs\`）
 * **正式站與雲端端點**：

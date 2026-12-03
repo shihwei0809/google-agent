@@ -65,7 +65,7 @@
 <div id="updateBanner" onclick="applySystemUpdate()">🎉 系統已發布新版本！點擊此處立即更新 🔄</div>
 <div id="offlineBanner">⚠ 目前離線模式，操作將暫存於手機中</div>
 <div class="header" id="appHeader" style="user-select:none; -webkit-user-select:none;">
-    <span id="appHeaderTitle">入料記錄 App</span> <span id="versionBadge" style="font-size:12px; background:rgba(255,255,255,0.25); color:white; padding:2px 8px; border-radius:12px; margin-left:6px; cursor:pointer;" onclick="forceCheckUpdate()">v24.1-D1 (三段獨立拍照版)</span>
+    <span id="appHeaderTitle">入料記錄 App</span> <span id="versionBadge" style="font-size:12px; background:rgba(255,255,255,0.25); color:white; padding:2px 8px; border-radius:12px; margin-left:6px; cursor:pointer;" onclick="forceCheckUpdate()">v24.2-D1 (零閃爍快取版)</span>
     <button id="syncBtn" style="display:none; cursor:pointer;" onclick="handleSyncBtnClick()">雲端同步中...</button>
 </div>
 
@@ -323,19 +323,33 @@
     window.addEventListener('online', () => {
         document.getElementById('offlineBanner').style.display = 'none';
         autoSync();
+        silentRefreshActiveBoard();
     });
     window.addEventListener('offline', () => {
         document.getElementById('offlineBanner').style.display = 'block';
     });
     if (!navigator.onLine) document.getElementById('offlineBanner').style.display = 'block';
 
+    function silentRefreshActiveBoard() {
+        if (!navigator.onLine || document.hidden) return;
+        const bBox = document.getElementById('beforeFormContainer');
+        const aBox = document.getElementById('afterFormContainer');
+        // 正在填寫洩料前／後拍照表單時跳過，避免干擾操作
+        if ((bBox && bBox.style.display === 'block') || (aBox && aBox.style.display === 'block')) return;
+        loadActiveBoard();
+    }
+
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden && navigator.onLine) {
             autoSync();
+            silentRefreshActiveBoard();
         }
     });
     setInterval(() => {
-        if (navigator.onLine) autoSync();
+        if (navigator.onLine) {
+            autoSync();
+            silentRefreshActiveBoard();
+        }
     }, 30000);
 
     // 查詢授權密碼
@@ -411,6 +425,12 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+        // 0ms 秒繪上次雲端快取快照，重整絕不閃白或歸零
+        if (typeof renderUnifiedActiveBoard === 'function') {
+            isSampledFetching = navigator.onLine;
+            isPendingFetching = navigator.onLine;
+            renderUnifiedActiveBoard();
+        }
         const pwdInput = document.getElementById('queryPasswordInput');
         if (pwdInput) {
             pwdInput.addEventListener('keyup', (e) => {
@@ -639,8 +659,24 @@
     }
 
     // ===== 在場待辦總覽（統一看板）與取樣建檔 =====
-    let cachedActiveSampled = [];
-    let cachedActivePending = [];
+    const ACTIVE_SAMPLED_CACHE_KEY = 'recycle_active_sampled_v1';
+    const ACTIVE_PENDING_CACHE_KEY = 'recycle_active_pending_v1';
+    function readActiveCache(key) {
+        try {
+            const raw = localStorage.getItem(key);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (e) { return []; }
+    }
+    function writeActiveCache(key, arr) {
+        try { localStorage.setItem(key, JSON.stringify(arr || [])); } catch (e) {}
+    }
+
+    let cachedActiveSampled = readActiveCache(ACTIVE_SAMPLED_CACHE_KEY);
+    let cachedActivePending = readActiveCache(ACTIVE_PENDING_CACHE_KEY);
+    let isSampledFetching = false;
+    let isPendingFetching = false;
+    function isBoardSyncing() { return isSampledFetching || isPendingFetching; }
 
     function openBeforePhotosForm(id, plate, dateStr, note) {
         const main = document.getElementById('activeBoardMain');
@@ -676,12 +712,25 @@
 
         const bar = document.getElementById('activeSummaryBar');
         if (bar) {
-            if (total === 0) {
+            if (total === 0 && isBoardSyncing()) {
+                bar.className = 'summary-bar';
+                bar.style.background = '#e3f2fd';
+                bar.style.color = '#0d47a1';
+                bar.style.borderLeftColor = '#007bff';
+                bar.innerHTML = '⏳ 正在向雲端 D1 同步最新車輛狀態...';
+            } else if (total === 0) {
+                bar.style.background = '';
+                bar.style.color = '';
+                bar.style.borderLeftColor = '';
                 bar.className = 'summary-bar clear';
                 bar.innerHTML = '✅ 目前廠內無待洩／未結案車輛';
             } else {
+                bar.style.background = '';
+                bar.style.color = '';
+                bar.style.borderLeftColor = '';
                 bar.className = 'summary-bar alert';
                 bar.innerHTML = `🚨 目前在廠未結案共 <u>${total}</u> 台（🧪 待洩未開卸 ${sCount} 台 ｜ ⏳ 卸料中 ${pCount} 台 ｜ 📸 待傳品管照 ${missingQcCount} 台）` +
+                    (isBoardSyncing() ? ' <span style="font-size:12px; opacity:0.75;">(背景同步中…)</span>' : '') +
                     (ovCount > 0 ? `<br><span style="color:#dc3545;">⚠️ 其中 ${ovCount} 台為「跨夜未卸完」車輛，請優先實測確認！</span>` : '');
             }
         }
@@ -709,7 +758,9 @@
         });
 
         if (combined.length === 0) {
-            container.innerHTML = '<p style="text-align:center; color:#666; padding:18px 0;">目前無任何待洩車輛，請由「🧪 取樣建檔」新增車輛。</p>';
+            container.innerHTML = isBoardSyncing()
+                ? '<p style="text-align:center; color:#666; padding:18px 0;">⏳ 正在向雲端 D1 讀取待洩車輛清單...</p>'
+                : '<p style="text-align:center; color:#666; padding:18px 0;">目前無任何待洩車輛，請由「🧪 取樣建檔」新增車輛。</p>';
             return;
         }
 
@@ -796,8 +847,9 @@
         if (banner) banner.style.display = 'none';
     }
 
-    function renderSampledLists(records) {
+    function renderSampledLists(records, persistCache = true) {
         cachedActiveSampled = records || [];
+        if (persistCache) writeActiveCache(ACTIVE_SAMPLED_CACHE_KEY, cachedActiveSampled);
         renderUnifiedActiveBoard();
 
         const pickerEl = document.getElementById('sampledPickerList');
@@ -849,7 +901,15 @@
             });
         }
 
-        renderSampledLists(localSampled);
+        // 先保留既有快取畫面並合併本機新單，絕不清空為 [] 造成閃爍
+        isSampledFetching = navigator.onLine;
+        const previewSampled = [...cachedActiveSampled];
+        localSampled.forEach(lr => {
+            if (!previewSampled.some(x => String(x.id).trim() === String(lr.id).trim())) {
+                previewSampled.push(lr);
+            }
+        });
+        renderSampledLists(previewSampled, false);
 
         if (navigator.onLine) {
             try {
@@ -876,12 +936,16 @@
                             merged.push(lr);
                         }
                     });
-                    renderSampledLists(merged);
+                    isSampledFetching = false;
+                    renderSampledLists(merged, true);
+                    return;
                 }
             } catch (e) {
                 console.warn('載入已取樣清單異常', e);
             }
         }
+        isSampledFetching = false;
+        renderUnifiedActiveBoard();
     }
 
     // ===== 品管室補拍送樣照片（一鍵開相機直傳 R2 + D1）=====
@@ -1194,8 +1258,9 @@
     });
 
     // 渲染待入料清單
-    function renderPendingList(records, isCloudFetching = false) {
+    function renderPendingList(records, isCloudFetching = false, persistCache = !isCloudFetching) {
         cachedActivePending = records || [];
+        if (persistCache) writeActiveCache(ACTIVE_PENDING_CACHE_KEY, cachedActivePending);
         renderUnifiedActiveBoard();
 
         const list = document.getElementById('pendingList');
@@ -1259,55 +1324,100 @@
         
         req.onsuccess = async () => {
             let localRecords = req.result || [];
-            let allPending = localRecords.filter(r => r.status === 'pending');
-            
-            // 立即顯示本地暫存
-            renderPendingList(allPending, navigator.onLine);
+            let localPending = localRecords.filter(r => r.status === 'pending');
 
-            // 背景向雲端 D1 與 GAS 取得真實 pending 清單
-            if (navigator.onLine) {
+            // 1. 先保留既有快取畫面並合併本機新單，絕不清空為 [] 造成閃爍
+            isPendingFetching = navigator.onLine;
+            const previewPending = [...cachedActivePending];
+            localPending.forEach(lr => {
+                if (!previewPending.some(x => String(x.id).trim() === String(lr.id).trim())) {
+                    previewPending.push(lr);
+                }
+            });
+            renderPendingList(previewPending, navigator.onLine, false);
+
+            if (!navigator.onLine) {
+                isPendingFetching = false;
+                renderPendingList(previewPending, false, false);
+                return;
+            }
+
+            // 2. 優先毫秒級讀取 Cloudflare D1，立刻渲染（絕不被慢速 GAS 拖慢 2~5 秒！）
+            let pendingMap = new Map();
+            let d1Succeeded = false;
+            try {
+                const d1Resp = await fetch(D1_API);
+                if (d1Resp.ok) {
+                    const d1Data = await d1Resp.json();
+                    if (d1Data && Array.isArray(d1Data.records)) {
+                        d1Succeeded = true;
+                        d1Data.records.forEach(r => {
+                            if (r && r.id) pendingMap.set(String(r.id).trim(), r);
+                        });
+                    }
+                }
+            } catch (e) {
+                console.warn('讀取 D1 待入料異常', e);
+            }
+
+            const mergeAndRenderPending = (mapObj, doCleanup = false) => {
+                const cloudPending = Array.from(mapObj.values());
+                const cloudIdSet = new Set(cloudPending.map(c => String(c.id).trim()));
+
+                if (doCleanup && db) {
+                    const cleanupTx = db.transaction(["records"], "readwrite");
+                    const cleanupStore = cleanupTx.objectStore("records");
+                    localRecords.forEach(lr => {
+                        if (lr.status === 'pending' && lr.syncState !== 'new' && !cloudIdSet.has(String(lr.id).trim())) {
+                            cleanupStore.delete(lr.id);
+                        }
+                    });
+                }
+
+                const merged = [...cloudPending];
+                localPending.forEach(lr => {
+                    if (lr.syncState === 'new' && !cloudIdSet.has(String(lr.id).trim())) {
+                        merged.push(lr);
+                    }
+                });
+                isPendingFetching = false;
+                renderPendingList(merged, false, true);
+                return merged;
+            };
+
+            if (d1Succeeded) {
+                // D1 拿到立刻上畫面（~50ms）
+                mergeAndRenderPending(pendingMap, true);
+            }
+
+            // 3. 背景非阻塞執行 GAS 雙向對齊（不卡住畫面，只有差異時才更新）
+            (async () => {
                 try {
-                    let cloudPending = [];
-                    // 平行發送 D1 待入料與 GAS 權威清單
-                    const [d1Res, gasRes, gasQueryRes] = await Promise.allSettled([
-                        fetch(D1_API).then(r => r.ok ? r.json() : Promise.reject(r.statusText)),
+                    const [gasRes, gasQueryRes] = await Promise.allSettled([
                         fetch(GAS_URL).then(r => r.json()),
                         fetch(GAS_URL + "?action=query").then(r => r.json())
                     ]);
 
-                    let pendingMap = new Map();
-                    if (d1Res.status === 'fulfilled' && d1Res.value && Array.isArray(d1Res.value.records)) {
-                        d1Res.value.records.forEach(r => {
-                            if (r && r.id) pendingMap.set(String(r.id).trim(), r);
-                        });
-                    }
-
+                    let changed = !d1Succeeded;
                     if (gasRes.status === 'fulfilled' && gasRes.value && Array.isArray(gasRes.value.records)) {
                         gasRes.value.records.forEach(gr => {
                             if (gr && gr.id) {
                                 const key = String(gr.id).trim();
                                 if (!pendingMap.has(key)) {
                                     pendingMap.set(key, gr);
-                                } else {
-                                    pendingMap.set(key, Object.assign({}, pendingMap.get(key), gr));
+                                    changed = true;
                                 }
                             }
                         });
                     }
 
-                    // 權威對齊與自動回寫機制：
-                    // 若管理員在 Google 試算表直接將某筆改為 completed 或刪除，
-                    // 檢查 GAS Query 結果，若 GAS 該筆狀態已為 completed，必須立即從 pending 清除並自動回寫通知 D1 同步！
                     if (gasQueryRes.status === 'fulfilled' && gasQueryRes.value && Array.isArray(gasQueryRes.value.records)) {
-                        const gasCompletedIds = new Set();
                         gasQueryRes.value.records.forEach(qr => {
                             if (qr && qr.id && qr.status === 'completed') {
                                 const qKey = String(qr.id).trim();
-                                gasCompletedIds.add(qKey);
-                                // 如果 D1 還有這筆 pending，代表後台手動修改了 Google 試算表但尚未回寫 D1
                                 if (pendingMap.has(qKey)) {
-                                    pendingMap.delete(qKey); // 立即從待入料排除
-                                    // 背景自動向 D1 發送狀態回寫同步
+                                    pendingMap.delete(qKey);
+                                    changed = true;
                                     fetch(D1_API, {
                                         method: 'POST',
                                         headers: { 'Content-Type': 'application/json' },
@@ -1322,39 +1432,20 @@
                         });
                     }
 
-                    cloudPending = Array.from(pendingMap.values());
-                    const cloudIdSet = new Set(cloudPending.map(c => String(c.id).trim()));
-
-                    // 關鍵修正：若後台已刪除此筆（或已在其他手機完成），手機 IndexedDB 主動清除孤兒幽靈筆！
-                    const cleanupTx = db.transaction(["records"], "readwrite");
-                    const cleanupStore = cleanupTx.objectStore("records");
-                    
-                    localRecords.forEach(lr => {
-                        // 如果這筆是已經同步過雲端的 (syncState !== 'new')，但雲端目前 pending 已無此筆，代表後台已刪除或已完成
-                        if (lr.status === 'pending' && lr.syncState !== 'new' && !cloudIdSet.has(String(lr.id).trim())) {
-                            cleanupStore.delete(lr.id);
-                        }
-                    });
-
-                    // 合併雲端與本地新填寫的資料
-                    cloudPending.forEach(sr => {
-                        const existingIdx = allPending.findIndex(lr => String(lr.id).trim() === String(sr.id).trim());
-                        if (existingIdx === -1) {
-                            allPending.push(sr);
-                        } else {
-                            allPending[existingIdx] = Object.assign({}, allPending[existingIdx], sr);
-                        }
-                    });
-
-                    // 濾除非雲端又非新寫入的孤兒筆
-                    allPending = allPending.filter(r => r.syncState === 'new' || cloudIdSet.has(String(r.id).trim()));
-
-                } catch(e) { 
-                    console.log('Sync D1/GAS error', e); 
+                    if (changed) {
+                        mergeAndRenderPending(pendingMap, true);
+                    } else if (isPendingFetching) {
+                        isPendingFetching = false;
+                        renderUnifiedActiveBoard();
+                    }
+                } catch (e) {
+                    console.log('Background GAS reconcile skipped', e);
+                    if (isPendingFetching) {
+                        isPendingFetching = false;
+                        renderUnifiedActiveBoard();
+                    }
                 }
-                
-                renderPendingList(allPending, false);
-            }
+            })();
         };
     }
 
