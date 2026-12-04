@@ -1,5 +1,22 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-04 全專案 Cloudflare D1 / R2 盤點、說明書與大廳 D1 資訊整合＋永久登記規範上線)
+* **專案位置**：根目錄 `D1_資料庫與資料表全域對照總表.md`、`說明書\`、`.agents\AGENTS.md`、中央大腦 `my-ai-brain\INSTRUCTIONS.md`
+* **已完成更新與驗證**：
+  1. **全專案 19 個 `wrangler.toml` / `wrangler.jsonc` 盤點與總表更新**：
+     - 更新 `D1_資料庫與資料表全域對照總表.md` 至最新現役 **6 / 10 座 D1**（`hs-material-report-db`、`egups-db`、`weather-monitor-db`、`qc-db`、`storage-rack-db`、`event-checkin-db`），補齊每座資料庫的 UUID、Pages 正式網址、R2 Bucket、資料表前綴、非 D1 專案及 11/26 已刪除歷史庫紀錄。
+     - 同步建立說明書中心版本 `說明書\第三類_AI代理與指南企劃\Cloudflare_D1_資料庫與專案對照總表_說明書.md`。
+  2. **既有 D1 專案說明書與專案大廳同步標註**：
+     - 於 6 份既有 D1 專案說明書補齊 `## ☁️ Cloudflare 雲端架構與 D1 資料庫資訊` 區塊（回收液入料記錄、三合一單 COA 核對、QC 看板、IPA 排程、溫度通報、保養品 AI 網站）。
+     - 於 `說明書\index.html` 對應專案卡片補上 `🗄️ D1: <資料庫名>` 標籤，並新增「📊 Cloudflare D1 資料庫與專案全域對照總表」專屬卡片。
+     - 執行 `portal_tools\compile_manuals.py` 重新編譯 `說明書\manuals_db.js`（42 份說明書經 Node.js 驗證載入正常，7 份含完整 D1 資訊可供即時全文檢索）。
+  3. **寫入永久 AI 規範（Rule 9）**：
+     - 於 `.agents\AGENTS.md`、`C:\Users\C606-PC\.ai\INSTRUCTIONS.md` 與 `my-ai-brain\INSTRUCTIONS.md` 新增「說明書與大廳強制登記 Cloudflare D1 / R2 資料庫資訊規範」，往後建立或修改 D1/R2 專案與說明書時將自動同步更新。
+* **待辦延續**：
+  - `回收液入料記錄 v24.2-D1` 仍待 Cloudflare OAuth 網路恢復後執行部署（`回收液入料記錄\3_Cloudflare_D1版\一鍵部署至Cloudflare.bat`）。
+
+---
+
 ## 今日進度與交接事項 (2026-12-03 下午：回收液入料記錄 v24.2-D1 零閃爍快取＋30秒自動更新、勝一化工里程碑優化 PPTX 產出、地端伺服器遷移架構評估)
 * **專案位置**：`回收液入料記錄\`（`3_Cloudflare_D1版\` 與 `勝一化工_里程碑_優化簡報.pptx`）
 * **已完成開發與產出**：
