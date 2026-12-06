@@ -529,9 +529,12 @@
   </div>
 
   <!-- PWA 安裝提示橫幅 -->
-  <div id="pwa-install-banner">
+  <div id="pwa-install-banner" style="flex-wrap:wrap; gap:8px;">
     <div><b>📱 安裝為獨立 App</b>：將本系統安裝至手機主畫面或電腦桌面，操作體驗更流暢！</div>
-    <button id="pwa-install-btn" onclick="installPWA()">立即安裝</button>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <button id="pwa-install-btn" onclick="installPWA()">立即安裝</button>
+      <button type="button" onclick="document.getElementById('pwa-install-banner').style.display='none'" style="background:rgba(255,255,255,0.2); color:#fff; border:1px solid rgba(255,255,255,0.45); padding:6px 12px; border-radius:8px; cursor:pointer; font-weight:700;">稍後</button>
+    </div>
   </div>
 
   <div class="card">
@@ -539,7 +542,7 @@
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
         <span>進出貨樣品登錄</span>
         <span id="sysVersionBadge" class="mode-badge" style="background:#2563eb; color:white; font-size:0.75rem; padding:3px 9px; border-radius:12px; cursor:pointer; font-weight:bold; letter-spacing:0.5px; box-shadow:0 1px 3px rgba(37,99,235,0.3);" title="點擊強制重新整理並檢查雲端版本" onclick="forceCheckAppUpdate()">
-          🚀 v3.3.9 (重複送樣防呆·D1瘦身優化·TSC 90x60mm 雙軌直印版)
+          🚀 v3.3.10 (回收液送樣雙向同步·送樣時間標示·TSC 90x60mm 雙軌直印版)
         </span>
       </div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -825,7 +828,7 @@
 
   <!-- 系統版本與運行資訊頁尾 (點擊可立即檢查更新) -->
   <div style="text-align:center; padding:22px 10px 10px; color:#64748b; font-size:0.82rem; line-height:1.7;">
-    鴻勝化學 QC 檢驗即時看板系統 · 雲端部署版本：<strong id="footerVersionTag" style="color:#2563eb; background:#eff6ff; padding:3px 9px; border-radius:6px; cursor:pointer; border:1px solid #bfdbfe;" onclick="forceCheckAppUpdate()" title="點擊強制檢查雲端更新">🚀 v3.3.9 (重複送樣防呆·D1瘦身優化·TSC 90x60mm 雙軌直印·Cloudflare D1 旗艦版)</strong><br>
+    鴻勝化學 QC 檢驗即時看板系統 · 雲端部署版本：<strong id="footerVersionTag" style="color:#2563eb; background:#eff6ff; padding:3px 9px; border-radius:6px; cursor:pointer; border:1px solid #bfdbfe;" onclick="forceCheckAppUpdate()" title="點擊強制檢查雲端更新">🚀 v3.3.10 (回收液送樣雙向同步·送樣時間標示·TSC 90x60mm 雙軌直印·Cloudflare D1 旗艦版)</strong><br>
     <span style="font-size:0.76rem; color:#94a3b8;">✨ 包含：D1 讀取瘦身防超額 · 背景頁籤暫停輪詢 · 員工與設定分頻快取 · 單號字首嚴格對齊 (ESPM 進料 / ESXM 出貨) · TSC 雙軌直印</span>
   </div>
 </div>
@@ -1487,6 +1490,7 @@
   }
 
   let allData = [];
+  let recycleRecords = [];
   const IS_GAS = (typeof google !== 'undefined' && google.script && google.script.run);
   const IS_LOCAL_PRINT_PROXY = (location.protocol === 'http:' && (parseInt(location.port, 10) >= 8099 && parseInt(location.port, 10) <= 8150));
   const DEFAULT_GAS_API_URL = IS_LOCAL_PRINT_PROXY ? 'https://qc-samples.pages.dev/api' : '/api';
@@ -1494,6 +1498,57 @@
   if (IS_LOCAL_PRINT_PROXY && GAS_API_URL === '/api') {
     GAS_API_URL = 'https://qc-samples.pages.dev/api';
   }
+
+  function mergeRecycleRecordsToAllData() {
+    if (!recycleRecords.length || !Array.isArray(allData)) return false;
+    const existingDocs = new Set();
+    allData.forEach(s => {
+      String(s.barcode || '').split(/[,，、\s]+/).forEach(t => {
+        const k = t.trim().toLowerCase();
+        if (k) existingDocs.add(k);
+      });
+    });
+    let added = false;
+    recycleRecords.forEach(r => {
+      if (!r.doc_no) return;
+      const docs = String(r.doc_no).split(/[,，、\s]+/).map(s => s.trim()).filter(Boolean);
+      const alreadyInQc = docs.some(d => existingDocs.has(d.toLowerCase()));
+      if (!alreadyInQc) {
+        allData.unshift({
+          id: `recycle_${r.id || docs[0]}`,
+          barcode: r.doc_no,
+          productName: r.product_name || '',
+          tankNo: r.tank_no || '',
+          customer: r.license_plate || '',
+          quantity: r.quantity || '',
+          flowType: '進料',
+          grade: '回收液',
+          dept: r.dept || '資材課',
+          requester: r.requester || '',
+          createdAt: r.sample_time || r.before_time || r.date || new Date().toISOString(),
+          sample_time: r.sample_time || '',
+          status: 'pending',
+          _fromRecycle: true
+        });
+        added = true;
+      }
+    });
+    return added;
+  }
+
+  async function loadRecycleRecords() {
+    try {
+      const res = await fetch(`${GAS_API_URL}?action=getRecycleRecords&_t=${Date.now()}`, { cache: 'no-store' });
+      const data = await res.json();
+      recycleRecords = Array.isArray(data) ? data : (Array.isArray(data?.records) ? data.records : (Array.isArray(data?.value) ? data.value : []));
+      if (mergeRecycleRecordsToAllData() && typeof render === 'function') render();
+      updateT100ButtonCounts();
+      renderT100Dropdown();
+    } catch (e) {
+      console.warn('讀取回收液入料紀錄失敗:', e);
+    }
+  }
+  loadRecycleRecords();
 
   // 優先讀取曾匯入過的排程快取
   const cachedOrders = localStorage.getItem('HS_QC_T100_ORDERS');
@@ -1718,6 +1773,15 @@
       const targetDoc = String(order.doc_no).trim().toLowerCase();
       const matchDoc = allData.find(s => s.barcode && String(s.barcode).toLowerCase().includes(targetDoc));
       if (matchDoc) return matchDoc;
+
+      // 1b. 比對回收液入料記錄 (recycle-portal)
+      if (recycleRecords.length > 0) {
+        const matchRecycle = recycleRecords.find(r => {
+          const rawDocs = String(r.doc_no || '').split(/[,，、\s]+/).map(s => s.trim().toLowerCase()).filter(Boolean);
+          return rawDocs.includes(targetDoc);
+        });
+        if (matchRecycle) return { ...matchRecycle, _fromRecycle: true, status: 'pending' };
+      }
     }
     
     // 2. 槽號 + 品名 + 客戶/車號/櫃號比對 (針對無單號或預先充填送樣)
@@ -1935,11 +1999,15 @@
           const sub = getOrderSubmissionInfo(o);
           let mark = '⏳[待送樣] ';
           if (sub) {
-            if (sub.status === 'completed') mark = '✅[已驗合格] ';
-            else if (sub.status === 'failed' && sub.qcResult === '需特採') mark = '⚠️[不符內控需特採] ';
-            else if (sub.status === 'failed') mark = '⛔[品質不合格重取] ';
-            else if (sub.status === 'pending' && (sub.round > 1 || sub.parentId)) mark = '🔄[已自動重送待驗] ';
-            else mark = '✅[已送樣待驗] ';
+            const rawT = sub.sample_time || sub.before_time || sub.createdAt || '';
+            const mTime = String(rawT).match(/(\d{1,2}:\d{2})/);
+            const tTag = mTime ? ` ${mTime[1].padStart(5, '0')}` : '';
+            if (sub.status === 'completed') mark = `✅[已驗合格${tTag}] `;
+            else if (sub.status === 'failed' && sub.qcResult === '需特採') mark = `⚠️[不符內控需特採${tTag}] `;
+            else if (sub.status === 'failed') mark = `⛔[品質不合格重取${tTag}] `;
+            else if (sub.status === 'pending' && (sub.round > 1 || sub.parentId)) mark = `🔄[已自動重送待驗${tTag}] `;
+            else if (sub._fromRecycle) mark = `♻️[回收已送樣${tTag}] `;
+            else mark = `✅[已送樣待驗${tTag}] `;
           }
           
           let dtStr = o.date || '';
@@ -1965,9 +2033,13 @@
           const sub = getOrderSubmissionInfo(o);
           let mark = '⏳[待送樣] ';
           if (sub) {
-            if (sub.status === 'completed') mark = '✅[已驗合格] ';
-            else if (sub.status === 'failed') mark = '⛔[品質不合格重取] ';
-            else mark = '✅[已送樣待驗] ';
+            const rawT = sub.sample_time || sub.before_time || sub.createdAt || '';
+            const mTime = String(rawT).match(/(\d{1,2}:\d{2})/);
+            const tTag = mTime ? ` ${mTime[1].padStart(5, '0')}` : '';
+            if (sub.status === 'completed') mark = `✅[已驗合格${tTag}] `;
+            else if (sub.status === 'failed') mark = `⛔[品質不合格重取${tTag}] `;
+            else if (sub._fromRecycle) mark = `♻️[回收已送樣${tTag}] `;
+            else mark = `✅[已送樣待驗${tTag}] `;
           }
           
           let dtStr = o.date || '';
@@ -3501,6 +3573,7 @@
             else if (s.status === "退件" || s.status === "重取樣") s.status = "failed";
           });
           allData = data;
+          mergeRecycleRecordsToAllData();
           localStorage.setItem('HS_QC_SAMPLES', JSON.stringify(allData));
           render();
         })
@@ -5589,7 +5662,7 @@
         });
       }
       if (typeof showToast === 'function') {
-        showToast('🔄 正在檢查雲端最新版本 (v3.3.9) 並強制重新載入...', 2000);
+        showToast('🔄 正在檢查雲端最新版本 (v3.3.10) 並強制重新載入...', 2000);
       }
       setTimeout(() => {
         location.reload(true);

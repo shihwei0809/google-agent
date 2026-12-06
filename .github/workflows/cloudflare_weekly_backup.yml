@@ -1,0 +1,71 @@
+name: Cloudflare Weekly Full Backup (D1 + R2)
+
+on:
+  schedule:
+    # 每週日 12:00 (台灣時間 UTC+8 = 04:00 UTC)
+    - cron: '0 4 * * 0'
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Wrangler & Rclone
+        run: |
+          npm install -g wrangler
+          sudo apt-get update && sudo apt-get install -y rclone
+
+      - name: Export All D1 Databases
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          mkdir -p backup/D1
+          for db in event-checkin-db hs-material-report-db storage-rack-db weather-monitor-db qc-db egups-db; do
+            echo "Exporting $db..."
+            wrangler d1 export "$db" --remote --output="backup/D1/${db}.sql" || echo "Failed: $db"
+          done
+
+      - name: Backup All R2 Buckets
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          mkdir -p ~/.config/rclone backup/R2
+          cat <<EOF > ~/.config/rclone/rclone.conf
+          [r2]
+          type = s3
+          provider = Cloudflare
+          access_key_id = ${R2_ACCESS_KEY_ID}
+          secret_access_key = ${R2_SECRET_ACCESS_KEY}
+          endpoint = https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com
+          acl = private
+          EOF
+          for bucket in coa-check-photos recycle-photos training-materials; do
+            echo "Backing up R2 bucket: $bucket..."
+            mkdir -p "backup/R2/${bucket}"
+            rclone copy "r2:${bucket}" "backup/R2/${bucket}"
+          done
+
+      - name: Sync Backup to Google Drive (Optional)
+        if: ${{ secrets.RCLONE_GDRIVE_CONFIG != '' }}
+        env:
+          RCLONE_GDRIVE_CONFIG: ${{ secrets.RCLONE_GDRIVE_CONFIG }}
+        run: |
+          mkdir -p ~/.config/rclone
+          echo "${RCLONE_GDRIVE_CONFIG}" >> ~/.config/rclone/rclone.conf
+          rclone copy backup/D1 gdrive:Cloudflare_備份/D1
+          rclone copy backup/R2 gdrive:Cloudflare_備份/R2
+
+      - name: Upload Backup Artifact (Retain 30 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudflare-full-backup-${{ github.run_id }}
+          path: backup/
+          retention-days: 30

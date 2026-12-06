@@ -78,6 +78,18 @@ export async function onRequest(context) {
       return new Response(JSON.stringify(results), { headers: h });
     }
 
+    if (action === "getRecycleRecords") {
+      try {
+        const res = await fetch(`https://recycle-portal.pages.dev/api/records?_t=${Date.now()}`, {
+          headers: { "Accept": "application/json" }
+        });
+        const text = await res.text();
+        return new Response(text, { status: res.status, headers: h });
+      } catch (e) {
+        return new Response(JSON.stringify({ value: [], error: e.message }), { headers: h });
+      }
+    }
+
     if (action === "fixFlowTypes") {
       const resFix = await env.DB.prepare("UPDATE QC_Samples SET flowType = '進料' WHERE (barcode LIKE '%ESPM%' OR barcode LIKE '%espm%') AND flowType != '進料'").run().catch(()=>{});
       return new Response(JSON.stringify({ success: true, updated: resFix?.meta?.changes || 0 }), { headers: h });
