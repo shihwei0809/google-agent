@@ -53,8 +53,7 @@ jobs:
             rclone copy "r2:${bucket}" "backup/R2/${bucket}"
           done
 
-      - name: Sync Backup to Google Drive (Optional)
-        if: ${{ secrets.RCLONE_GDRIVE_CONFIG != '' }}
+      - name: Sync Backup to Google Drive
         env:
           RCLONE_GDRIVE_CONFIG: ${{ secrets.RCLONE_GDRIVE_CONFIG }}
         run: |
@@ -62,10 +61,3 @@ jobs:
           echo "${RCLONE_GDRIVE_CONFIG}" >> ~/.config/rclone/rclone.conf
           rclone copy backup/D1 gdrive:Cloudflare_備份/D1
           rclone copy backup/R2 gdrive:Cloudflare_備份/R2
-
-      - name: Upload Backup Artifact (Retain 30 days)
-        uses: actions/upload-artifact@v4
-        with:
-          name: cloudflare-full-backup-${{ github.run_id }}
-          path: backup/
-          retention-days: 30
