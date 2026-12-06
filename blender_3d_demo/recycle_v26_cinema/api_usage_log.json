@@ -1,0 +1,99 @@
+{
+  "entries": [
+    {
+      "timestamp": "2026-12-06T17:05:34",
+      "project": "geminiapi-496605",
+      "scene_id": "s01",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 8,
+      "est_usd": 1.2,
+      "est_ntd": 38.4
+    },
+    {
+      "timestamp": "2026-12-06T17:07:06",
+      "project": "geminiapi-496605",
+      "scene_id": "s02",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 8,
+      "est_usd": 1.2,
+      "est_ntd": 38.4
+    },
+    {
+      "timestamp": "2026-12-06T17:08:27",
+      "project": "geminiapi-496605",
+      "scene_id": "s03",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 8,
+      "est_usd": 1.2,
+      "est_ntd": 38.4
+    },
+    {
+      "timestamp": "2026-12-06T17:22:08",
+      "project": "geminiapi-496605",
+      "scene_id": "s03",
+      "model": "veo-3.1-lite-generate-001",
+      "duration_sec": 4,
+      "est_usd": 0.32,
+      "est_ntd": 10.24
+    },
+    {
+      "timestamp": "2026-12-06T17:24:56",
+      "project": "geminiapi-496605",
+      "scene_id": "s03",
+      "model": "veo-3.1-lite-generate-001",
+      "duration_sec": 4,
+      "est_usd": 0.32,
+      "est_ntd": 10.24
+    },
+    {
+      "timestamp": "2026-12-06T17:31:23",
+      "project": "geminiapi-496605",
+      "scene_id": "s03",
+      "model": "veo-3.1-lite-generate-001",
+      "duration_sec": 4,
+      "est_usd": 0.32,
+      "est_ntd": 10.24
+    },
+    {
+      "timestamp": "2026-12-06T17:35:54",
+      "project": "geminiapi-496605",
+      "scene_id": "s03_keyframe",
+      "model": "nano-banana-pro-preview",
+      "duration_sec": 0,
+      "est_usd": 0.05,
+      "est_ntd": 1.6
+    },
+    {
+      "timestamp": "2026-12-06T17:39:56",
+      "project": "geminiapi-496605",
+      "scene_id": "s03_keyframe",
+      "model": "nano-banana-pro-preview",
+      "duration_sec": 0,
+      "est_usd": 0.05,
+      "est_ntd": 1.6
+    },
+    {
+      "timestamp": "2026-12-06T17:42:56",
+      "project": "geminiapi-496605",
+      "scene_id": "s03_keyframe_edit",
+      "model": "nano-banana-pro-preview",
+      "duration_sec": 0,
+      "est_usd": 0.05,
+      "est_ntd": 1.6
+    },
+    {
+      "timestamp": "2026-12-06T19:08:24",
+      "project": "geminiapi-496605",
+      "scene_id": "s03",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 8,
+      "est_usd": 0.8,
+      "est_ntd": 25.6
+    }
+  ],
+  "monthly_summary": {
+    "2026-12": {
+      "total_ntd": 176.32
+    }
+  }
+}

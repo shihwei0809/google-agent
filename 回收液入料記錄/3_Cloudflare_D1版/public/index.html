@@ -204,7 +204,7 @@
 <div id="updateBanner" onclick="applySystemUpdate()">🎉 系統已發布新版本！點擊此處立即更新 🔄</div>
 <div id="offlineBanner">⚠ 目前離線模式，操作將暫存於手機中</div>
 <div class="header" id="appHeader" style="user-select:none; -webkit-user-select:none;">
-    <span id="appHeaderTitle">入料記錄 App</span> <span id="versionBadge" style="font-size:12px; background:rgba(255,255,255,0.25); color:white; padding:2px 8px; border-radius:12px; margin-left:6px; cursor:pointer;" onclick="forceCheckUpdate()">v25.0-D1 (QC同款回收液排程版)</span>
+    <span id="appHeaderTitle">入料記錄 App</span> <span id="versionBadge" style="font-size:12px; background:rgba(255,255,255,0.25); color:white; padding:2px 8px; border-radius:12px; margin-left:6px; cursor:pointer;" onclick="forceCheckUpdate()">v25.4-D1 (QC同款回收液排程版)</span>
     <button id="syncBtn" style="display:none; cursor:pointer;" onclick="handleSyncBtnClick()">雲端同步中...</button>
 </div>
 
@@ -1155,11 +1155,27 @@
         }) || null;
     }
 
+    let cachedRecentAllRecords = [];
+
+    async function loadRecentRecordsForSchedule() {
+        try {
+            const res = await fetch(`/api/records?action=query&_t=${Date.now()}`, { cache: 'no-store' });
+            const data = await res.json();
+            cachedRecentAllRecords = Array.isArray(data) ? data : (Array.isArray(data?.records) ? data.records : []);
+            if (typeof updateT100ButtonCounts === 'function') updateT100ButtonCounts();
+            if (typeof renderT100Dropdown === 'function') renderT100Dropdown();
+            if (typeof renderT100ModalList === 'function') renderT100ModalList();
+        } catch (e) {
+            console.warn('讀取近期入料紀錄失敗:', e);
+        }
+    }
+    loadRecentRecordsForSchedule();
+
     function getRecycleSubmissionInfo(order) {
         if (!order || !order.doc_no) return null;
         const doc = String(order.doc_no).trim();
         if (!doc) return null;
-        const allRecs = [...cachedActiveSampled, ...cachedActivePending, ...cachedQueryRecords];
+        const allRecs = [...cachedActiveSampled, ...cachedActivePending, ...cachedQueryRecords, ...cachedRecentAllRecords];
         return allRecs.find(r => {
             const rawDocs = String(r.doc_no || '').split(',').map(s => s.trim()).filter(Boolean);
             return rawDocs.includes(doc);
@@ -1262,7 +1278,7 @@
             if (pickerBtnText) pickerBtnText.textContent = `📅 ${filterDesc} 無回收液排程`;
         } else {
             html += `<option value="">-- 點此選擇 ${filterDesc} 回收液進料排程 (共 ${filteredOrders.length} 車次，僅顯示回收液進料) --</option>`;
-            if (pickerBtnText) pickerBtnText.textContent = `📅 選擇 ${filterDesc} 排程 (共 ${filteredOrders.length} 車次)`;
+            if (pickerBtnText) pickerBtnText.textContent = `📅 選擇 ${filterDesc} 排程 (${filteredOrders.length} 車：✅已建檔 ${submittedInView} / ⏳待取樣 ${pendingInView})`;
 
             const buildOpt = (o) => {
                 const globalIdx = t100Orders.indexOf(o);
@@ -1299,7 +1315,10 @@
         const modal = document.getElementById('t100Modal');
         const titleEl = document.getElementById('t100ModalTitle');
         const searchEl = document.getElementById('t100ModalSearch');
-        if (titleEl) titleEl.textContent = `🚛 ${window._t100FilterDesc || '回收液'}排程 (${(window._t100FilteredOrders || []).length} 車次)`;
+        const modalList = window._t100FilteredOrders || [];
+        const modalSubmitted = modalList.filter(o => getRecycleSubmissionInfo(o)).length;
+        const modalPending = modalList.length - modalSubmitted;
+        if (titleEl) titleEl.textContent = `🚛 ${window._t100FilterDesc || '回收液'}排程 (${modalList.length} 車：✅已建檔 ${modalSubmitted} ｜ ⏳待取樣 ${modalPending})`;
         if (searchEl) searchEl.value = '';
         renderT100ModalList();
         if (modal) modal.classList.add('open');
@@ -1321,6 +1340,12 @@
         const body = document.getElementById('t100ModalBody');
         if (!body) return;
         const list = window._t100FilteredOrders || [];
+        const titleEl = document.getElementById('t100ModalTitle');
+        if (titleEl) {
+            const modalSubmitted = list.filter(o => getRecycleSubmissionInfo(o)).length;
+            const modalPending = list.length - modalSubmitted;
+            titleEl.textContent = `🚛 ${window._t100FilterDesc || '回收液'}排程 (${list.length} 車：✅已建檔 ${modalSubmitted} ｜ ⏳待取樣 ${modalPending})`;
+        }
         const q = (document.getElementById('t100ModalSearch')?.value || '').trim().toLowerCase();
         const filtered = q ? list.filter(o => {
             const text = `${o.doc_no || ''} ${o.productName || ''} ${o.tankNo || ''} ${o.container || ''} ${o.customer || ''}`.toLowerCase();
@@ -3077,7 +3102,7 @@
     })();
 </script>
 <div style="text-align:right; font-size:11px; color:#64748b; padding:10px 16px 14px;">
-    Cloudflare D1 雲端正式版 ｜ v25.0-D1 ｜ 製作人 shihwei0809
+    Cloudflare D1 雲端正式版 ｜ v25.4-D1 ｜ 製作人 shihwei0809
 </div>
 </body>
 </html>

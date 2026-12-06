@@ -22,6 +22,33 @@ async function forwardToGas(payload, origin = "https://recycle-portal.pages.dev"
   }
 }
 
+async function forwardToQcSample(data) {
+  try {
+    const res = await fetch("https://qc-samples.pages.dev/api?action=submitSample", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "submitSample",
+        id: `recycle_${data.id}`,
+        barcode: data.doc_no || "",
+        productName: data.product_name || "",
+        tankNo: data.tank_no || "",
+        customer: data.license_plate || "",
+        quantity: data.quantity || "",
+        flowType: data.flow_type || "進料",
+        grade: data.grade || "回收液",
+        dept: data.dept || "資材課",
+        requester: data.requester || "",
+        remark: data.sample_note || ""
+      })
+    });
+    return res.ok || res.status === 409;
+  } catch (err) {
+    console.warn("forwardToQcSample warning:", err);
+    return false;
+  }
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -271,7 +298,11 @@ export async function onRequest(context) {
           requester || ""
         ).run();
 
-        return new Response(JSON.stringify({ success: true, message: "取樣建檔紀錄已建立至 D1" }), { headers: corsHeaders });
+        const qcSynced = await forwardToQcSample({
+          id, license_plate, sample_note, doc_no, flow_type, grade, product_name, tank_no, quantity, dept, requester
+        });
+
+        return new Response(JSON.stringify({ success: true, qc_synced: qcSynced, message: "取樣建檔紀錄已建立至 D1 並同步至 QC" }), { headers: corsHeaders });
       }
 
       // 0b. 補拍品管室送樣照片 (update_sample_photo)

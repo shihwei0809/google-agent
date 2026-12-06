@@ -80,7 +80,7 @@ export async function onRequest(context) {
 
     if (action === "getRecycleRecords") {
       try {
-        const res = await fetch(`https://recycle-portal.pages.dev/api/records?_t=${Date.now()}`, {
+        const res = await fetch(`https://recycle-portal.pages.dev/api/records?action=query&_t=${Date.now()}`, {
           headers: { "Accept": "application/json" }
         });
         const text = await res.text();

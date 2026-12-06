@@ -12,6 +12,9 @@
   3. **共用工具修復**：
      - 修復 `.agents\skills\sop-cinema-video\scripts\colab_t4_voice.py`（`bv_dir` 筆誤改為 `bv_code`、補齊 `--no-deps` 遺漏之 `urllib3`/`llvmlite`/`cloudpickle` 等相依套件、擷取並印出 `worker.py` stderr）。
      - 修復 `blender_3d_demo\auto_upload_flow.py` 第 557 行 `fill_prompt` 誤選隱藏 `g-recaptcha-response` 文字框問題，改為過濾 `:visible`。
+  4. **Vertex AI Veo 3.1 圖生影、Flow 0 點免費關鍵幀精修與路線 B 終極版**：
+     - 開通 GCP 專案 `geminiapi-496605` 之 Vertex AI API（綁定 NT$2,550 抵用金，已關閉 `Auto-reload`），建立 `blender_3d_demo\recycle_v26_cinema\gen_veo_vertex.py`（支援 `--draft` 省錢測試、`--image` 首幀圖生影、預設關閉原生音訊與 `api_usage_log.json` 費用記帳本，本月累計 NT$176.32）。
+     - 建立 `flow_edit_s03_keyframe.py`（Flow Nano Banana 2.1 0 點免費改圖），迭代定稿 `s03_keyframe_v6.png`（單一連續軟管接泵浦低端吸入口、40×30 cm 不鏽鋼承接盤、4 英吋小壓力錶、雙支方管鋼腳柱、雙人完整 PPE＋低筒黑色安全鞋＋F25 172–174 cm 高挑比例），並以 Veo 3.1 I2V 生成 8 秒 720p `v03_final.mp4` 置換完成最終 `回收液入料記錄_v26_路線B微電影混剪版.mp4`（122.54s）。
 * **避坑指南**：
   - `ffmpeg -f concat -c copy` 串接靜態圖＋語音片段時，務必使用 `apad=whole_dur` 讓每段音訊與視訊完全等長，否則每段結尾靜音會被跳過導致音訊累積提早。
   - 若後續取得現場實際「軟管接泵浦＋1/2" 排氣閥」與儲槽液位計照片，可將實景圖加入 `recycle_v26_cinema\storyboard.json` 重新洗 `v01`～`v03` 後重跑 `build_v26_route_b_cinema.py`。
