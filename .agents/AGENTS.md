@@ -78,7 +78,8 @@
    - AI 必須優先回覆：
      > *「為了避免跨電腦進度不同步，我先為您執行『開工檢查與三軌合一智慧對齊』，完成後會立刻執行/回答您的任務。」*
 2. **背景執行【三軌合一智慧對齊】標準程序**：
-   - **軌道 1 (中央大腦同步與標記更新)**：動態切換至中央大腦目錄（優先為 `$env:USERPROFILE\.ai`，或備用 `my-ai-brain` 目錄）執行 `git checkout -- .last_sync_date; git pull origin main`，確保全域規則最新，並將當天的日期 `YYYYMMDD` 寫入該目錄的 `.last_sync_date`。
+   - **優先呼叫固定開工腳本**：執行單一固定指令 `powershell -ExecutionPolicy Bypass -File "C:\GOOGLE ANGET\AutoSync_StartWork.ps1"`（依實際專案根目錄調整）一次完成三軌對齊；`.last_sync_date` 已列入 `.gitignore`，不需再執行 `git checkout --`。
+   - **軌道 1 (中央大腦同步與標記更新)**：動態切換至中央大腦目錄（優先為 `$env:USERPROFILE\.ai`，或備用 `my-ai-brain` 目錄）執行 `git pull origin main`，確保全域規則最新，並將當天的日期 `YYYYMMDD` 寫入該目錄的 `.last_sync_date`。
    - **軌道 2 (主程式庫 `google-agent` 拉取)**：執行 `git pull origin main` 確保本機程式碼為最新。
    - **軌道 3 (讀取 `HANDOVER.md`)**：將 `HANDOVER.md` 內的「前次進度與交接事項」以 Markdown `text` 區塊完整顯示給使用者看，對齊開發狀態。
 3. **無縫接軌原任務**：開工同步確認無誤後，AI 必須**自動接續執行使用者剛才交付的原始任務**，不需使用者再次下達指令。

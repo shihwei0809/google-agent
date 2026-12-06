@@ -46,110 +46,171 @@ def get_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default()
 
 
-def build_r01_three_in_one(ffmpeg_exe: str) -> Path:
-    """用勝一三合一單產生系統真實操作截圖組裝 9.0 秒平滑 Ken Burns 實機展示。"""
-    out_mp4 = REAL_DIR / "r01_three_in_one.mp4"
-    slides = [
-        ("image_shinyi_import.png", "步驟 1｜勝一訂單與排程一鍵匯入"),
-        ("image_coa.png", "步驟 2｜COA 檢驗截圖 OCR 自動辨識"),
-        ("image7.png", "步驟 3｜52 廠區代號與 10-11 碼批號自動對齊"),
-        ("image6.png", "步驟 4｜一鍵批次產出三合一單與修正卡"),
-    ]
-    seg_sec = 2.5
-    fade_sec = 0.35
-    font = get_font(34)
-    seg_videos: list[Path] = []
+FLOW_CLIPS_DIR = PROJECT_DIR / "flow_clips"
 
-    for idx, (img_name, caption) in enumerate(slides):
-        src = SHINYI_ASSETS / img_name
-        if not src.exists():
-            raise FileNotFoundError(f"找不到三合一截圖：{src}")
 
-        # 製作深色科技感 1920x1080 底圖 + Lanczos 高清置中截圖 + 頂部膠囊標籤
-        canvas = Image.new("RGB", (W, H), (11, 18, 32))
-        draw = ImageDraw.Draw(canvas)
-        # 科技感格線背景
-        for gx in range(0, W, 80):
-            draw.line([(gx, 0), (gx, H)], fill=(18, 30, 52), width=1)
-        for gy in range(0, H, 80):
-            draw.line([(0, gy), (W, gy)], fill=(18, 30, 52), width=1)
-
-        shot = Image.open(src).convert("RGB")
-        max_w, max_h = 1660, 820
-        ratio = min(max_w / shot.width, max_h / shot.height)
-        nw, nh = int(shot.width * ratio), int(shot.height * ratio)
-        shot_resized = shot.resize((nw, nh), Image.Resampling.LANCZOS)
-
-        px = (W - nw) // 2
-        py = 135 + (max_h - nh) // 2
-        # 外框光暈與卡片邊框
-        draw.rounded_rectangle(
-            [px - 8, py - 8, px + nw + 8, py + nh + 8],
-            radius=16,
-            outline=(0, 212, 255),
-            width=4,
-        )
-        canvas.paste(shot_resized, (px, py))
-
-        # 頂部膠囊標題
-        bbox = draw.textbbox((0, 0), caption, font=font)
-        tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-        pill_w, pill_h = tw + 64, th + 28
-        pill_x = (W - pill_w) // 2
-        pill_y = 44
-        draw.rounded_rectangle(
-            [pill_x, pill_y, pill_x + pill_w, pill_y + pill_h],
-            radius=pill_h // 2,
-            fill=(15, 35, 65),
-            outline=(0, 242, 254),
-            width=3,
-        )
-        draw.text((pill_x + 32, pill_y + 12), caption, font=font, fill=(240, 250, 255))
-
-        frame_png = WORK_DIR / f"r01_slide_{idx}.png"
-        canvas.save(frame_png, quality=95)
-
-        seg_mp4 = WORK_DIR / f"r01_seg_{idx}.mp4"
-        frames = int(seg_sec * FPS)
-        # Ken Burns 微推鏡 (1.00 -> 1.05)
-        vf = (
-            f"zoompan=z='min(zoom+0.0008,1.06)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
-            f"d={frames}:s={W}x{H}:fps={FPS},format=yuv420p"
-        )
-        subprocess.run(
-            [
-                ffmpeg_exe, "-y", "-loop", "1", "-i", str(frame_png),
-                "-vf", vf, "-t", f"{seg_sec:.2f}",
-                "-c:v", "libx264", "-preset", "fast", "-crf", "18", str(seg_mp4),
-            ],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        seg_videos.append(seg_mp4)
-
-    # xfade 串接 4 段 -> 取精準 9.00 秒
+def normalize_clip_for_xfade(
+    ffmpeg_exe: str, src: Path, dst: Path, dur: float, crop_mode: str = "increase", start_ss: float = 0.0
+) -> Path:
+    """將素材統一轉成 1920x1080 24fps yuv420p 靜音片段，供 xfade 精準串接。"""
+    if crop_mode == "increase":
+        vf = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS},setsar=1,format=yuv420p"
+    else:
+        vf = f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,fps={FPS},setsar=1,format=yuv420p"
     cmd = [ffmpeg_exe, "-y"]
-    for sv in seg_videos:
-        cmd += ["-i", str(sv)]
-    off1 = seg_sec - fade_sec
-    off2 = off1 + (seg_sec - fade_sec)
-    off3 = off2 + (seg_sec - fade_sec)
-    fc = (
-        f"[0:v][1:v]xfade=transition=fade:duration={fade_sec}:offset={off1:.2f}[v01];"
-        f"[v01][2:v]xfade=transition=fade:duration={fade_sec}:offset={off2:.2f}[v02];"
-        f"[v02][3:v]xfade=transition=fade:duration={fade_sec}:offset={off3:.2f},format=yuv420p[vout]"
-    )
+    if start_ss > 0:
+        cmd += ["-ss", f"{start_ss:.2f}"]
     cmd += [
-        "-filter_complex", fc,
-        "-map", "[vout]",
-        "-t", "9.00",
-        "-r", str(FPS),
-        "-c:v", "libx264", "-preset", "medium", "-crf", "18",
-        str(out_mp4),
+        "-i", str(src),
+        "-t", f"{dur:.2f}",
+        "-vf", vf,
+        "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+        "-an",
+        str(dst),
     ]
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    print(f"  ✅ [r01] 已產出三合一實機截圖動效：{out_mp4.name} ({out_mp4.stat().st_size:,} bytes)")
+    subprocess.run(
+        cmd,
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return dst
+
+
+def build_r01_three_in_one(ffmpeg_exe: str) -> Path:
+    """組合電影操作延伸鏡頭 (r01_c1/c2/c3) × 真實三合一系統 UI 截圖（無重疊殘影）。"""
+    out_mp4 = REAL_DIR / "r01_three_in_one.mp4"
+    font = get_font(34)
+
+    # 1. 產出單張精修版真實 UI 截圖卡片（僅使用最清晰的 image_shinyi_import.png，杜絕文字疊影）
+    src = SHINYI_ASSETS / "image_shinyi_import.png"
+    if not src.exists():
+        raise FileNotFoundError(f"找不到三合一截圖：{src}")
+    caption = "勝一訂單與排程一鍵匯入（52 廠區自動對齊）"
+    canvas = Image.new("RGB", (W, H), (11, 18, 32))
+    draw = ImageDraw.Draw(canvas)
+    for gx in range(0, W, 80):
+        draw.line([(gx, 0), (gx, H)], fill=(18, 30, 52), width=1)
+    for gy in range(0, H, 80):
+        draw.line([(0, gy), (W, gy)], fill=(18, 30, 52), width=1)
+
+    shot = Image.open(src).convert("RGB")
+    max_w, max_h = 1660, 820
+    ratio = min(max_w / shot.width, max_h / shot.height)
+    nw, nh = int(shot.width * ratio), int(shot.height * ratio)
+    shot_resized = shot.resize((nw, nh), Image.Resampling.LANCZOS)
+    px = (W - nw) // 2
+    py = 135 + (max_h - nh) // 2
+    draw.rounded_rectangle([px - 8, py - 8, px + nw + 8, py + nh + 8], radius=16, outline=(0, 212, 255), width=4)
+    canvas.paste(shot_resized, (px, py))
+
+    bbox = draw.textbbox((0, 0), caption, font=font)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    pill_w, pill_h = tw + 64, th + 28
+    pill_x = (W - pill_w) // 2
+    pill_y = 44
+    draw.rounded_rectangle([pill_x, pill_y, pill_x + pill_w, pill_y + pill_h], radius=pill_h // 2, fill=(15, 35, 65), outline=(0, 242, 254), width=3)
+    draw.text((pill_x + 32, pill_y + 12), caption, font=font, fill=(240, 250, 255))
+
+    ui_png = WORK_DIR / "r01_ui_clean.png"
+    canvas.save(ui_png, quality=95)
+    ui_seg = WORK_DIR / "r01_ui_seg.mp4"
+    ui_dur = 3.2
+    frames = int(ui_dur * FPS)
+    subprocess.run(
+        [
+            ffmpeg_exe, "-y", "-loop", "1", "-i", str(ui_png),
+            "-vf", (
+                f"zoompan=z='min(zoom+0.0006,1.04)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+                f"d={frames}:s={W}x{H}:fps={FPS},format=yuv420p"
+            ),
+            "-t", f"{ui_dur:.2f}",
+            "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-an", str(ui_seg),
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+    # 2. 準備電影操作鏡頭（r01_c1 -> 真實 UI 截圖 -> r01_c2 -> r01_c3）
+    parts: list[tuple[Path, float]] = []
+    c1 = FLOW_CLIPS_DIR / "r01_c1_flow.mp4"
+    c2 = FLOW_CLIPS_DIR / "r01_c2_flow.mp4"
+    c3 = FLOW_CLIPS_DIR / "r01_c3_flow.mp4"
+    if c1.exists():
+        parts.append((normalize_clip_for_xfade(ffmpeg_exe, c1, WORK_DIR / "r01_c1_norm.mp4", 3.5), 3.5))
+    parts.append((ui_seg, ui_dur))
+    if c2.exists():
+        parts.append((normalize_clip_for_xfade(ffmpeg_exe, c2, WORK_DIR / "r01_c2_norm.mp4", 3.5), 3.5))
+    if c3.exists():
+        parts.append((normalize_clip_for_xfade(ffmpeg_exe, c3, WORK_DIR / "r01_c3_norm.mp4", 3.5), 3.5))
+
+    # 3. 使用短 0.2s 轉場串接（俐落不重疊殘影）
+    fade_sec = 0.20
+    cmd = [ffmpeg_exe, "-y"]
+    for p, _ in parts:
+        cmd += ["-i", str(p)]
+    fc_lines = []
+    prev_lbl = "[0:v]"
+    cur_t = parts[0][1]
+    for i in range(1, len(parts)):
+        out_lbl = "[vout]" if i == len(parts) - 1 else f"[v{i}]"
+        offset = max(0.1, cur_t - fade_sec)
+        fc_lines.append(f"{prev_lbl}[{i}:v]xfade=transition=fade:duration={fade_sec:.2f}:offset={offset:.2f}{out_lbl}")
+        prev_lbl = out_lbl
+        cur_t = offset + parts[i][1]
+    fc = ";".join(fc_lines)
+    if len(parts) == 1:
+        shutil.copy2(parts[0][0], out_mp4)
+    else:
+        cmd += [
+            "-filter_complex", fc + ",format=yuv420p" if False else fc,
+            "-map", "[vout]",
+            "-r", str(FPS),
+            "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-an",
+            str(out_mp4),
+        ]
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    print(f"  ✅ [r01] 已產出三合一電影操作×實機混剪：{out_mp4.name} ({out_mp4.stat().st_size:,} bytes)")
+    return out_mp4
+
+
+def build_hybrid_pair(
+    ffmpeg_exe: str,
+    flow_clip: Path,
+    raw_demo: Path,
+    out_mp4: Path,
+    label: str,
+    flow_sec: float = 4.5,
+    raw_sec: float = 6.5,
+    raw_start_ss: float = 0.0,
+    fade_sec: float = 0.35,
+) -> Path:
+    """將電影操作延伸鏡頭 (前段) 與 Playwright 實機錄影 (後段) 以 xfade 混剪。"""
+    if not flow_clip.exists():
+        shutil.copy2(raw_demo, out_mp4)
+        print(f"  ⚠️ [{label}] 找不到 {flow_clip.name}，保留原實機錄影")
+        return out_mp4
+
+    p1 = normalize_clip_for_xfade(ffmpeg_exe, flow_clip, WORK_DIR / f"{out_mp4.stem}_p1.mp4", flow_sec, "increase")
+    p2 = normalize_clip_for_xfade(
+        ffmpeg_exe, raw_demo, WORK_DIR / f"{out_mp4.stem}_p2.mp4", raw_sec, "decrease", start_ss=raw_start_ss
+    )
+    offset = flow_sec - fade_sec
+    subprocess.run(
+        [
+            ffmpeg_exe, "-y", "-i", str(p1), "-i", str(p2),
+            "-filter_complex", f"[0:v][1:v]xfade=transition=fade:duration={fade_sec:.2f}:offset={offset:.2f},format=yuv420p[vout]",
+            "-map", "[vout]",
+            "-r", str(FPS),
+            "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-an",
+            str(out_mp4),
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    print(f"  ✅ [{label}] 已產出電影過場×實機混剪：{out_mp4.name} ({out_mp4.stat().st_size:,} bytes)")
     return out_mp4
 
 
@@ -375,27 +436,55 @@ def actions_r03_sop(page) -> None:
 
 
 def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="產出 r01-r03 實機操作 × 電影操作混剪片段")
+    parser.add_argument("--hybrid-only", action="store_true", help="略過重跑 Playwright 錄影，直接使用既有 raw 錄影與 Flow 電影鏡頭混剪")
+    args = parser.parse_args()
+
     REAL_DIR.mkdir(parents=True, exist_ok=True)
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     ffmpeg_exe = mv_builder.find_ffmpeg()
 
-    print("🎬 開始產出 r01–r03 實機操作片段 (1920x1080 · 9.0s)...")
+    print("🎬 開始產出 r01–r03 電影操作 × 實機展示混剪片段 (1920x1080 · 24fps)...")
     build_r01_three_in_one(ffmpeg_exe)
-    record_web_demo(
+
+    r02_raw = REAL_DIR / "r02_playwright_raw.mp4"
+    r03_raw = REAL_DIR / "r03_playwright_raw.mp4"
+    if not args.hybrid_only or not r02_raw.exists():
+        record_web_demo(
+            ffmpeg_exe=ffmpeg_exe,
+            url="https://hs-material-quarterly-report.pages.dev",
+            fallback_url=Path(r"c:\GOOGLE ANGET\季年報資料\1_Web_網頁版\index.html").as_uri(),
+            out_mp4=r02_raw,
+            actions_fn=actions_r02_quarterly,
+            label="r02 季年報",
+        )
+    if not args.hybrid_only or not r03_raw.exists():
+        record_web_demo(
+            ffmpeg_exe=ffmpeg_exe,
+            url="https://education-training-pwa.pages.dev",
+            fallback_url=None,
+            out_mp4=r03_raw,
+            actions_fn=actions_r03_sop,
+            label="r03 SOP教學",
+        )
+
+    build_hybrid_pair(
         ffmpeg_exe=ffmpeg_exe,
-        url="https://hs-material-quarterly-report.pages.dev",
-        fallback_url=Path(r"c:\GOOGLE ANGET\季年報資料\1_Web_網頁版\index.html").as_uri(),
+        flow_clip=FLOW_CLIPS_DIR / "r02_c1_flow.mp4",
+        raw_demo=r02_raw,
         out_mp4=REAL_DIR / "r02_quarterly_report.mp4",
-        actions_fn=actions_r02_quarterly,
         label="r02 季年報",
     )
-    record_web_demo(
+    build_hybrid_pair(
         ffmpeg_exe=ffmpeg_exe,
-        url="https://education-training-pwa.pages.dev",
-        fallback_url=None,
+        flow_clip=FLOW_CLIPS_DIR / "r03_c1_flow.mp4",
+        raw_demo=r03_raw,
         out_mp4=REAL_DIR / "r03_sop_training.mp4",
-        actions_fn=actions_r03_sop,
         label="r03 SOP教學",
+        raw_sec=6.0,
+        raw_start_ss=3.0,
     )
 
     # 抽取 t=4.5s 預覽圖供檢查
@@ -410,7 +499,7 @@ def main() -> None:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-    print("✅ 3 段實機操作影片與預覽截圖全部完成！")
+    print("✅ 3 段實機操作混剪影片與預覽截圖全部完成！")
 
 
 if __name__ == "__main__":

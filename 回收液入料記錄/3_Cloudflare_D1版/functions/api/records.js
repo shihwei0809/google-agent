@@ -61,6 +61,14 @@ export async function onRequest(context) {
         sample_photo_url TEXT,
         sample_time TEXT,
         sample_note TEXT,
+        doc_no TEXT,
+        flow_type TEXT,
+        grade TEXT,
+        product_name TEXT,
+        tank_no TEXT,
+        quantity TEXT,
+        dept TEXT,
+        requester TEXT,
         t_before_url TEXT,
         v_photo_url TEXT,
         t_after_url TEXT,
@@ -72,11 +80,19 @@ export async function onRequest(context) {
       )
     `).run();
 
-    // 安全補齊既有資料表的新欄位（取樣建檔）
+    // 安全補齊既有資料表的新欄位（取樣建檔 + QC 同款欄位）
     for (const colSql of [
       "ALTER TABLE recycle_records ADD COLUMN sample_photo_url TEXT",
       "ALTER TABLE recycle_records ADD COLUMN sample_time TEXT",
-      "ALTER TABLE recycle_records ADD COLUMN sample_note TEXT"
+      "ALTER TABLE recycle_records ADD COLUMN sample_note TEXT",
+      "ALTER TABLE recycle_records ADD COLUMN doc_no TEXT",
+      "ALTER TABLE recycle_records ADD COLUMN flow_type TEXT",
+      "ALTER TABLE recycle_records ADD COLUMN grade TEXT",
+      "ALTER TABLE recycle_records ADD COLUMN product_name TEXT",
+      "ALTER TABLE recycle_records ADD COLUMN tank_no TEXT",
+      "ALTER TABLE recycle_records ADD COLUMN quantity TEXT",
+      "ALTER TABLE recycle_records ADD COLUMN dept TEXT",
+      "ALTER TABLE recycle_records ADD COLUMN requester TEXT"
     ]) {
       try {
         await env.DB.prepare(colSql).run();
@@ -131,7 +147,7 @@ export async function onRequest(context) {
       } else if (action === "sampled") {
         // 已取樣待入料清單 (status = 'sampled')
         const { results } = await env.DB.prepare(
-          "SELECT id, date, license_plate, status, sample_photo_url, sample_time, sample_note FROM recycle_records WHERE status = 'sampled' ORDER BY created_at ASC"
+          "SELECT id, date, license_plate, status, sample_photo_url, sample_time, sample_note, doc_no, flow_type, grade, product_name, tank_no, quantity, dept, requester FROM recycle_records WHERE status = 'sampled' ORDER BY created_at ASC"
         ).all();
 
         const formatted = results.map(r => ({
@@ -141,7 +157,15 @@ export async function onRequest(context) {
           status: r.status,
           samplePhotoUrl: r.sample_photo_url,
           sample_time: r.sample_time,
-          sample_note: r.sample_note || ''
+          sample_note: r.sample_note || '',
+          doc_no: r.doc_no || '',
+          flow_type: r.flow_type || '',
+          grade: r.grade || '',
+          product_name: r.product_name || '',
+          tank_no: r.tank_no || '',
+          quantity: r.quantity || '',
+          dept: r.dept || '',
+          requester: r.requester || ''
         }));
 
         return new Response(JSON.stringify({ records: formatted }), { headers: corsHeaders });
@@ -159,6 +183,14 @@ export async function onRequest(context) {
           samplePhotoUrl: r.sample_photo_url,
           sample_time: r.sample_time,
           sample_note: r.sample_note || '',
+          doc_no: r.doc_no || '',
+          flow_type: r.flow_type || '',
+          grade: r.grade || '',
+          product_name: r.product_name || '',
+          tank_no: r.tank_no || '',
+          quantity: r.quantity || '',
+          dept: r.dept || '',
+          requester: r.requester || '',
           tBeforeUrl: r.t_before_url,
           vPhotoUrl: r.v_photo_url,
           tAfterUrl: r.t_after_url,
@@ -171,7 +203,7 @@ export async function onRequest(context) {
       } else {
         // 預設模式：僅回傳待入料清單 (status = 'pending')，含品管照與洩料前照片狀態
         const { results } = await env.DB.prepare(
-          "SELECT id, date, license_plate, before_time, sample_photo_url, sample_time, sample_note, t_before_url, v_photo_url FROM recycle_records WHERE status = 'pending' ORDER BY created_at ASC"
+          "SELECT id, date, license_plate, before_time, sample_photo_url, sample_time, sample_note, doc_no, flow_type, grade, product_name, tank_no, quantity, dept, requester, t_before_url, v_photo_url FROM recycle_records WHERE status = 'pending' ORDER BY created_at ASC"
         ).all();
 
         const formatted = results.map(r => ({
@@ -182,6 +214,14 @@ export async function onRequest(context) {
           samplePhotoUrl: r.sample_photo_url || '',
           sample_time: r.sample_time || '',
           sample_note: r.sample_note || '',
+          doc_no: r.doc_no || '',
+          flow_type: r.flow_type || '',
+          grade: r.grade || '',
+          product_name: r.product_name || '',
+          tank_no: r.tank_no || '',
+          quantity: r.quantity || '',
+          dept: r.dept || '',
+          requester: r.requester || '',
           tBeforeUrl: r.t_before_url || '',
           vPhotoUrl: r.v_photo_url || ''
         }));
@@ -197,7 +237,7 @@ export async function onRequest(context) {
 
       // 0. 取樣建檔 (sample_record)
       if (action === "sample_record") {
-        const { id, date, license_plate, client_sample_time, s_url, sample_note } = payload;
+        const { id, date, license_plate, client_sample_time, s_url, sample_note, doc_no, flow_type, grade, product_name, tank_no, quantity, dept, requester } = payload;
         if (!id || !license_plate) {
           return new Response(JSON.stringify({ success: false, detail: "缺少必要欄位（車號／櫃號）" }), {
             status: 400,
@@ -212,9 +252,24 @@ export async function onRequest(context) {
 
         const sTime = client_sample_time || new Date().toLocaleString('zh-TW', { hour12: false });
         await env.DB.prepare(`
-          INSERT INTO recycle_records (id, date, license_plate, status, sample_photo_url, sample_time, sample_note)
-          VALUES (?, ?, ?, 'sampled', ?, ?, ?)
-        `).bind(id, date, license_plate, s_url || "", sTime, sample_note || "").run();
+          INSERT INTO recycle_records (id, date, license_plate, status, sample_photo_url, sample_time, sample_note, doc_no, flow_type, grade, product_name, tank_no, quantity, dept, requester)
+          VALUES (?, ?, ?, 'sampled', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(
+          id,
+          date,
+          license_plate,
+          s_url || "",
+          sTime,
+          sample_note || "",
+          doc_no || "",
+          flow_type || "進料",
+          grade || "回收液",
+          product_name || "",
+          tank_no || "",
+          quantity || "",
+          dept || "",
+          requester || ""
+        ).run();
 
         return new Response(JSON.stringify({ success: true, message: "取樣建檔紀錄已建立至 D1" }), { headers: corsHeaders });
       }

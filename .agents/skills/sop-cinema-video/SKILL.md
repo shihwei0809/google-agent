@@ -77,6 +77,8 @@ python build_bpm_plan_c_video.py
 - 電影後製共用模組：`.agents/skills/sop-cinema-video/scripts/cinema_post_engine.py`
 - Colab T4 CLI 工具：`.agents/skills/sop-cinema-video/scripts/colab_t4_voice.py`
 - Colab T4 免費版語音工作站 Notebook：`.agents/skills/sop-cinema-video/templates/colab_t4_voice_clone.ipynb`
+- Colab T4 免費版語音＋LatentSync AI 對嘴一體化 Notebook：`.agents/skills/sop-cinema-video/templates/colab_t4_voice_lipsync.ipynb`
+- Kaggle 免費雙 T4 背景全自動語音＋LatentSync AI 對嘴 Notebook：`.agents/skills/sop-cinema-video/templates/kaggle_t4_voice_lipsync.ipynb`
 - Colab 商用劇情短片工作站 Notebook（Wan 2.2 Apache-2.0＋NT$50 自動停機煞車）：`.agents/skills/sop-cinema-video/templates/colab_wan22_sop_cinema.ipynb`
 - Colab 商用劇情短片全自動 CLI 遙控器（免開瀏覽器、山獅霸同款 `google-colab-cli`＋雙重 NT$50 煞車＋`finally` 強制關機）：`.agents/skills/sop-cinema-video/scripts/colab_wan22_cli.py`
 - Flow Agent 與省點公式：`.agents/skills/sop-cinema-video/references/flow_agent_formula.md`

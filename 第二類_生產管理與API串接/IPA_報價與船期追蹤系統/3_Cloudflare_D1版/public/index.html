@@ -917,7 +917,7 @@
     </div>
   </div>
 
-  <div class="version-footer">v2.1.3 ｜ Cloudflare D1 雲端正式版 ｜ 製作人 shihwei0809</div>
+  <div class="version-footer">v2.1.4 ｜ Cloudflare D1 雲端正式版 ｜ 製作人 shihwei0809</div>
 
   <!-- 引入標準離線優先佇列模組 -->
   <script src="pwa_offline_sync_template.js"></script>
@@ -944,6 +944,15 @@
         year: 'numeric',
         month: '2-digit'
       }).format(new Date()).slice(0, 7);
+    }
+
+    function getTaiwanTodayIso() {
+      return new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Asia/Taipei',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(new Date());
     }
 
     function getNextMonths(baseYm, count) {
@@ -1734,6 +1743,10 @@
       const mimeType = file.type || 'image/png';
       const base64Data = String(dataUrl).split(',')[1] || '';
 
+      const twTodayIso = getTaiwanTodayIso();
+      const curYear = twTodayIso.slice(0, 4);
+      const nextYear = String(Number(curYear) + 1);
+
       const promptText = [
         '你是一位精密的化工船期表格 OCR 專家。請將圖片中的船期/採購表格完整逐列轉為純文字 Tab 分隔 (TSV)。',
         '規則：',
@@ -1742,7 +1755,8 @@
         '   第1行表頭固定為：SC/PO\\tPacking\\tQ\'ty (MT)\\tCustomer\\tPI/PO\\tPOD\\tCLOSED\\tETD\\tETA\\tVessel & Voyage',
         '   資料列若原圖沒有 SC/PO 欄，第 1 欄留空；若原圖沒有 Packing 欄，第 2 欄固定填 ISO-Tank。',
         '   若某列 CLOSED 或其他欄位為空白，請保留空字串（連續兩個 Tab），切勿省略欄位造成錯位。',
-        '   日期保持 YYYY-MM-DD，船名與航次完全照原圖字元輸出。',
+        `   今天日期是 ${twTodayIso}（當前年份 ${curYear}）。若原圖日期有明確月日，請輸出 YYYY-MM-DD；若原圖省略年份（如 12/11、12/25），請優先依據 PO/SC 單號中的年份（如 2026... 則為 2026）或以 ${curYear}（跨年 1~2 月則為 ${nextYear}）補齊，絕對不可預設為 2024。`,
+        '   若 ETD/ETA 為「12/中」、「12/底」、「待定」等非標準日期文字，請原字元保留，切勿自行編造日期。船名與航次完全照原圖字元輸出。',
         '3. 若圖片是 4 欄採購預計入廠通知（如 CIF-3 2610-I03 175MT | ETD | ETA | 預計入廠日），每列輸出 4 欄以 Tab 分隔：單號與噸數\\tETD\\tETA\\t預計入廠日。'
       ].join('\n');
 
@@ -1840,6 +1854,29 @@
       const seenOrders = {};
       let diffCount = 0;
 
+      const todayIso = getTaiwanTodayIso();
+      const curYearNum = parseInt(todayIso.slice(0, 4), 10);
+      const normalizeImportDate = (rawVal, orderHint = '') => {
+        const v = (rawVal || '').trim();
+        if (!v || v.includes('待定')) return v;
+        const isoM = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (isoM) {
+          let y = parseInt(isoM[1], 10);
+          const hintM = String(orderHint || '').match(/(202[5-9])\d{4,}/) || String(orderHint || '').match(/\b(202[5-9])\b/);
+          const hintYear = hintM ? parseInt(hintM[1], 10) : curYearNum;
+          if (y < hintYear) y = hintYear;
+          return `${y}-${isoM[2]}-${isoM[3]}`;
+        }
+        const mdM = v.match(/^(\d{1,2})\/(\d{1,2})$/);
+        if (mdM) {
+          const mon = parseInt(mdM[1], 10);
+          const day = parseInt(mdM[2], 10);
+          const y = inferYearForMonth(mon);
+          return `${y}-${String(mon).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        }
+        return v;
+      };
+
       lines.forEach((line) => {
         if (line.includes('SC/PO') || line.includes('Packing') || line.includes('Vessel & Voyage') || line.includes("Q'ty") || line.includes('PI/PO')) return;
 
@@ -1854,8 +1891,8 @@
             const piPo = (isEightCol ? cols[2] : cols[4] || '').trim();
             const podRaw = (isEightCol ? cols[3] : cols[5] || 'TAICHUNG').trim() || 'TAICHUNG';
             const closedRaw = (isEightCol ? cols[4] : cols[6] || '').trim();
-            const etdRaw = (isEightCol ? cols[5] : cols[7] || '').trim();
-            const etaRaw = (isEightCol ? cols[6] : cols[8] || '').trim();
+            const etdRaw = normalizeImportDate(isEightCol ? cols[5] : cols[7] || '', `${scPo} ${piPo}`);
+            const etaRaw = normalizeImportDate(isEightCol ? cols[6] : cols[8] || '', `${scPo} ${piPo}`);
             const vesselVoy = (isEightCol ? cols[7] : cols[9] || '').trim();
 
             seenOrders[piPo] = (seenOrders[piPo] || 0) + 1;
@@ -1873,17 +1910,24 @@
 
             const shortKey = (piPo.match(/(\d{4}-[A-Z]\d+)/) || [])[1] || piPo;
             const prev = oldMap[orderNo] || oldMap[shortKey];
+            const isStrictIsoEta = /^\d{4}-\d{2}-\d{2}$/.test(etaRaw);
             let statusStr = '⏳ 船期與入廠待定';
-            if (etaRaw) {
-              if (etaRaw < new Date().toISOString().slice(0, 10) && (!prev || prev.status.includes('已入廠'))) {
+            if (etaRaw && !etaRaw.includes('待定')) {
+              if (!isStrictIsoEta) {
+                statusStr = `預計入廠: 待定 (ETA: ${etaRaw})`;
+              } else if (etaRaw < todayIso && (!prev || prev.status.includes('已入廠'))) {
                 statusStr = `✅ 已入廠結案 (ETA:${etaRaw.slice(5)})`;
               } else if (prev && !prev.status.includes('待定')) {
                 statusStr = prev.status;
               } else {
                 const etaDt = new Date(etaRaw + 'T00:00:00');
-                const inDt1 = new Date(etaDt.getTime() + 4 * 86400000);
-                const inDt2 = new Date(etaDt.getTime() + 5 * 86400000);
-                statusStr = `預計入廠: ${inDt1.getMonth()+1}/${inDt1.getDate()}-${inDt2.getDate()}`;
+                if (!isNaN(etaDt.getTime())) {
+                  const inDt1 = new Date(etaDt.getTime() + 4 * 86400000);
+                  const inDt2 = new Date(etaDt.getTime() + 5 * 86400000);
+                  statusStr = `預計入廠: ${inDt1.getMonth()+1}/${inDt1.getDate()}-${inDt2.getDate()}`;
+                } else {
+                  statusStr = `預計入廠: 待定 (ETA: ${etaRaw})`;
+                }
               }
             }
 
@@ -1901,8 +1945,9 @@
               buy_price_twd_kg: Number((((isFob ? 1018.0 : 1025.0) * fx.USD_TWD) / 1000).toFixed(2)),
               pol: `起運港 (ETD: ${etdRaw || '待定'})`,
               pod: `${podRaw} (ETA: ${etaRaw || '待定'})`,
+              etd: etdRaw || '',
               eta: etaRaw || '待定',
-              days_left: etaRaw ? Math.round((new Date(etaRaw) - new Date()) / 86400000) : 99,
+              days_left: isStrictIsoEta ? Math.round((new Date(etaRaw + 'T00:00:00') - new Date(todayIso + 'T00:00:00')) / 86400000) : 99,
               status: statusStr,
               note: `SC/PO: ${scPo || '標準合約'} | PI/PO: ${piPo} | 船名航次: ${vesselVoy || '待定'}`,
               ais_url: imo ? `https://www.vesselfinder.com/?imo=${imo}` : 'https://www.vesselfinder.com/?p=TWTXG',
@@ -2319,7 +2364,7 @@
       if (st.includes('已入廠') || st.includes('已到港卸櫃') || st.includes('已結案')) return true;
       if (st.includes('待定')) return false;
 
-      const todayIso = new Date().toISOString().slice(0, 10);
+      const todayIso = getTaiwanTodayIso();
       const inDates = extractDateRangeList(st).length ? extractDateRangeList(st) : extractDateRangeList(s.note || '');
       if (inDates.length > 0) {
         const lastInPlantDate = inDates[inDates.length - 1];
@@ -2458,7 +2503,7 @@
         tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--muted); padding:22px;">${emptyMsg}</td></tr>`;
         return;
       }
-      const todayIso = new Date().toISOString().slice(0, 10);
+      const todayIso = getTaiwanTodayIso();
       tbody.innerHTML = displayList.map(s => {
         const isTank = (s.box_type || '').includes('Tank') || (s.box_type || '').includes('槽');
         const boxBadge = isTank
@@ -2472,6 +2517,7 @@
         const etdIso = extractSingleDate(s.etd || '') || extractSingleDate(s.pol || '');
         const etaIso = extractSingleDate(s.eta || '') || extractSingleDate(s.pod || '');
         const isNotDeparted = Boolean(etdIso && etdIso > todayIso);
+        const isPendingVessel = !s.vessel_name || /待定|待確認/i.test(s.vessel_name);
 
         const rawLiveAis = parseLiveAisEta(s.note || '', etaIso);
         const isLiveAisValid = Boolean(
@@ -2483,7 +2529,7 @@
         const liveAis = isLiveAisValid ? rawLiveAis : null;
 
         const effectiveEtaIso = (liveAis && liveAis.isoDate) ? liveAis.isoDate : etaIso;
-        const arrivedPort = !expired && !isNotDeparted && (
+        const arrivedPort = !expired && !isNotDeparted && !isPendingVessel && (
           (liveAis && liveAis.type === 'ATA') ||
           (effectiveEtaIso && effectiveEtaIso <= todayIso)
         );
@@ -2517,6 +2563,8 @@
         }
         if (arrivedPort) {
           etaBadge = `<div style="margin-bottom:4px;"><span class="badge badge-box">⚓ 船已到港報關中</span></div>` + etaBadge;
+        } else if (!expired && isPendingVessel) {
+          etaBadge = `<div style="margin-bottom:4px;"><span class="badge badge-eta-warn">📋 船期安排中 / 待定船班</span></div>` + etaBadge;
         }
 
         const imo = extractImoFromVessel(s.vessel_name, s.imo);

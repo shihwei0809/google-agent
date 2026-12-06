@@ -141,6 +141,43 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     ass_path.write_text("".join(lines), encoding="utf-8-sig")
 
 
+def resolve_scene_breezy_audio(ffmpeg_exe: str, item_id: str) -> Path | None:
+    """偵測 s01~s05 是否有聯發科 BreezyVoice 台灣口語音檔（支援 s01/s05 男女雙人自動拼接）。"""
+    breezy_dir = PROJECT_DIR / "audio_breezy"
+    direct = breezy_dir / f"{item_id}.mp3"
+    if direct.exists() and direct.stat().st_size > 15_000:
+        return direct
+
+    if item_id in ("s01", "s05"):
+        f_mp3 = breezy_dir / f"{item_id}_f.mp3"
+        m_mp3 = breezy_dir / f"{item_id}_m.mp3"
+        if f_mp3.exists() and f_mp3.stat().st_size > 15_000 and m_mp3.exists() and m_mp3.stat().st_size > 15_000:
+            f_dur, _ = probe_media(ffmpeg_exe, f_mp3)
+            min_handoff_ms = 3800 if item_id == "s01" else 3200
+            m_delay_ms = max(int((f_dur + 0.35) * 1000), min_handoff_ms)
+            stitched = BUILD_DIR / f"stitched_{item_id}.mp3"
+            subprocess.run(
+                [
+                    ffmpeg_exe, "-y",
+                    "-i", str(f_mp3), "-i", str(m_mp3),
+                    "-filter_complex",
+                    (
+                        f"[0:a]adelay=200|200[a0];"
+                        f"[1:a]adelay={m_delay_ms}|{m_delay_ms}[a1];"
+                        f"[a0][a1]amix=inputs=2:duration=longest:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11[aout]"
+                    ),
+                    "-map", "[aout]",
+                    "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+                    str(stitched),
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            return stitched
+    return None
+
+
 def main() -> None:
     ffmpeg_exe = mv_builder.find_ffmpeg()
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
@@ -180,13 +217,16 @@ def main() -> None:
 
         if not is_demo:
             sc = scene_map[item_id]
-            src_mp4 = PROJECT_DIR / sc["flow_clip"]
+            lipsync_mp4 = PROJECT_DIR / "lipsynced_clips" / f"{item_id}_flow.mp4"
+            use_lipsync = lipsync_mp4.exists() and lipsync_mp4.stat().st_size > 100_000
+            src_mp4 = lipsync_mp4 if use_lipsync else (PROJECT_DIR / sc["flow_clip"])
             dur, has_aud = probe_media(ffmpeg_exe, src_mp4)
             vf = (
                 f"scale={W}:{H}:force_original_aspect_ratio=increase,"
                 f"crop={W}:{H},fps={FPS},setsar=1,format=yuv420p"
             )
-            if has_aud:
+            breezy_aud = None if use_lipsync else resolve_scene_breezy_audio(ffmpeg_exe, item_id)
+            if use_lipsync:
                 cmd = [
                     ffmpeg_exe, "-y", "-i", str(src_mp4),
                     "-vf", vf,
@@ -195,6 +235,35 @@ def main() -> None:
                     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
                     str(norm_mp4),
                 ]
+                voice_note = "LatentSync 聯發科台灣口音對嘴"
+            elif breezy_aud is not None:
+                aud_dur, _ = probe_media(ffmpeg_exe, breezy_aud)
+                if aud_dur > dur - 0.15:
+                    tempo = min(1.18, aud_dur / max(0.5, dur - 0.20))
+                    af = f"atempo={tempo:.3f},apad,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000"
+                else:
+                    af = "adelay=150|150,apad,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000"
+                cmd = [
+                    ffmpeg_exe, "-y", "-i", str(src_mp4), "-i", str(breezy_aud),
+                    "-map", "0:v", "-map", "1:a",
+                    "-vf", vf,
+                    "-af", af,
+                    "-t", f"{dur:.2f}",
+                    "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+                    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+                    str(norm_mp4),
+                ]
+                voice_note = "聯發科 BreezyVoice 台灣口語"
+            elif has_aud:
+                cmd = [
+                    ffmpeg_exe, "-y", "-i", str(src_mp4),
+                    "-vf", vf,
+                    "-af", "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000",
+                    "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+                    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+                    str(norm_mp4),
+                ]
+                voice_note = "有原生對白"
             else:
                 cmd = [
                     ffmpeg_exe, "-y", "-i", str(src_mp4),
@@ -205,6 +274,7 @@ def main() -> None:
                     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
                     str(norm_mp4),
                 ]
+                voice_note = "無對白"
             subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             actual_dur, _ = probe_media(ffmpeg_exe, norm_mp4)
             timeline_segs.append({
@@ -217,11 +287,15 @@ def main() -> None:
                 "has_voice": True,
             })
             cur_t += actual_dur
-            print(f"  ✔ [{item_id}] AI 主持段：{actual_dur:.2f}s (有原生對白)")
+            print(f"  ✔ [{item_id}] AI 主持段：{actual_dur:.2f}s ({voice_note})")
         else:
             spec = demo_specs[item_id]
             src_mp4 = spec["video"]
             aud_mp3 = spec["audio"]
+            if not (aud_mp3.exists() and aud_mp3.stat().st_size > 40_000):
+                fallback_mp3 = PROJECT_DIR / "final_audio" / f"{item_id}.mp3"
+                if fallback_mp3.exists() and fallback_mp3.stat().st_size > 40_000:
+                    aud_mp3 = fallback_mp3
             vid_dur, _ = probe_media(ffmpeg_exe, src_mp4)
             has_valid_voice = aud_mp3.exists() and aud_mp3.stat().st_size > 40_000
 

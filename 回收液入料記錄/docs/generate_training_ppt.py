@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-產生《回收液入料記錄 App (v24.1) 現場簡易操作教學》6 頁 16:9 教學簡報
-輸出：d:\GOOGLE ANGET\回收液入料記錄\docs\回收液入料記錄_v24_現場簡易操作教學.pptx
+產生《回收液入料記錄 App (v25.0-D1) 現場簡易操作教學》6 頁 16:9 教學簡報
+輸出：c:\GOOGLE ANGET\回收液入料記錄\docs\回收液入料記錄_v25_現場簡易操作教學.pptx
 """
 
 import os
@@ -12,7 +12,7 @@ from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 from pptx.enum.shapes import MSO_SHAPE
 
 OUT_DIR = os.path.dirname(os.path.abspath(__file__))
-OUT_PPT = os.path.join(OUT_DIR, "回收液入料記錄_v24_現場簡易操作教學.pptx")
+OUT_PPT = os.path.join(OUT_DIR, "回收液入料記錄_v25_現場簡易操作教學.pptx")
 
 # 企業色盤
 C_NAVY = RGBColor(0x1B, 0x36, 0x5D)
@@ -114,7 +114,7 @@ def add_header(slide, title, subtitle, page_num):
     add_text(slide, 0.55, 0.65, 10.8, 0.35, subtitle, size=12.5, color=RGBColor(0xD6, 0xEA, 0xF8))
     add_text(slide, 11.8, 0.30, 1.1, 0.45, f"{page_num} / 6", size=14, bold=True, color=RGBColor(0xFD, 0xD8, 0xB5), align=PP_ALIGN.RIGHT)
     # 頁尾
-    add_text(slide, 0.55, 7.12, 9.5, 0.3, "入料記錄 App (v24.1-D1) ｜ 線上入口：https://recycle-portal.pages.dev", size=10.5, color=C_MUTED)
+    add_text(slide, 0.55, 7.12, 9.5, 0.3, "入料記錄 App (v25.0-D1) ｜ 線上入口：https://recycle-portal.pages.dev", size=10.5, color=C_MUTED)
 
 
 def build_ppt():
@@ -130,11 +130,11 @@ def build_ppt():
     add_rect(s1, 0.35, 5.85, 12.983, 0.06, C_BLUE)
 
     # 徽章
-    badge = add_rect(s1, 0.9, 1.25, 3.6, 0.48, C_BLUE, rounded=True)
-    add_text(s1, 0.9, 1.28, 3.6, 0.42, "現場防呆升級 ｜ 版本 v24.1-D1", size=14, bold=True, color=C_WHITE, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
+    badge = add_rect(s1, 0.9, 1.25, 4.3, 0.48, C_BLUE, rounded=True)
+    add_text(s1, 0.9, 1.28, 4.3, 0.42, "現場防呆升級 ｜ 版本 v25.0-D1", size=14, bold=True, color=C_WHITE, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
 
-    add_text(s1, 0.9, 2.0, 11.5, 1.2, "原料／回收液入料記錄 App\n現場簡易操作教學", size=40, bold=True, color=C_WHITE)
-    add_text(s1, 0.9, 3.85, 11.2, 0.9, "取樣 5 秒快速建檔  ➔  待洩車輛統一看板（跨夜紅標置頂）  ➔  三段獨立拍照防呆", size=20, color=RGBColor(0xD6, 0xEA, 0xF8))
+    add_text(s1, 0.9, 2.0, 11.5, 1.2, "回收液入料記錄 App\n現場簡易操作教學", size=40, bold=True, color=C_WHITE)
+    add_text(s1, 0.9, 3.85, 11.5, 0.9, "T100 回收液排程直選（自動排除非回收液） ➔ 同車多單合併 ➔ 待洩車輛三段獨立拍照", size=19, color=RGBColor(0xD6, 0xEA, 0xF8))
 
     # 網址框
     add_rect(s1, 0.9, 4.95, 7.8, 0.65, RGBColor(0x25, 0x46, 0x73), border_color=C_ORANGE, border_pt=1.5, rounded=True)
@@ -147,8 +147,8 @@ def build_ppt():
     add_header(s2, "一、30 秒看懂新版作業流程（為什麼改版？）", "杜絕「跨夜未卸完誤放行」，從取樣那一刻就把車輛納入全廠待洩看板！", 2)
 
     steps = [
-        ("STEP 1", "🧪 取樣建檔", C_BLUE, "5 秒完成・免拍照",
-         "• 輸入「日期」與「車號\\儲槽號」\n• 選填備註（可一鍵點 🌙 半夜放櫃）\n• 按儲存後自動跳至「📋 待洩車輛」"),
+        ("STEP 1", "🧪 取樣建檔", C_BLUE, "T100 排程直選・免重打",
+         "• 下拉直接選「回收液進料」排程\n• 同車多單自動跳合併＋加總數量\n• 掃工號帶出姓名，按儲存跳待洩看板"),
         ("STEP 2", "🧪 上傳品管照", C_PURPLE, "到品管室隨時補拍",
          "• 現場取樣當下免拍品管照\n• 走到品管室送樣時，在「待洩車輛」直接點紫色按鈕一鍵拍照上傳"),
         ("STEP 3", "📥 拍儲槽液位＋車輛照", C_BLUE, "準備開卸・免重打車號",
@@ -183,22 +183,22 @@ def build_ppt():
 
     # ========== Slide 3: 步驟一 取樣建檔 ==========
     s3 = prs.slides.add_slide(blank)
-    add_header(s3, "二、步驟一：🧪 取樣建檔（現場 5 秒完成）", "人員到場取樣時，只要打日期與車號／儲槽號即可，完全不用拍照！", 3)
+    add_header(s3, "二、步驟一：🧪 取樣建檔（QC 同款排程直選 × 防呆過濾）", "僅抓取「回收液進料」T100 排程，動向固定進料、等級固定回收液，杜絕人員選錯！", 3)
 
     # 左側操作說明
     add_rect(s3, 0.55, 1.45, 6.2, 5.35, C_WHITE, border_color=C_BORDER, rounded=True)
-    add_text(s3, 0.85, 1.65, 5.6, 0.45, "操作步驟（3 個欄位就搞定）", size=18, bold=True, color=C_BLUE)
+    add_text(s3, 0.85, 1.65, 5.6, 0.45, "操作步驟（選排程 → 掃工號 → 儲存）", size=18, bold=True, color=C_BLUE)
     add_bullets(s3, 0.85, 2.25, 5.6, 4.3, [
-        ("1. 確認日期：", "系統預設為今天，通常免改。"),
-        ("2. 輸入「車號\\儲槽號」：", "例如 HAB-5991/TKC07 或櫃號，只需輸入這一次，後續拍照全部自動帶入、免重打！"),
-        ("3. 進廠型態／備註（選填）：", "若是半夜放櫃，點一下「🌙 半夜放櫃」快捷按鈕，方便早班接班一眼辨識。"),
-        ("4. 點擊「💾 儲存並進入待洩車輛」：", "資料即時寫入雲端 D1，並自動切換到「📋 待洩車輛」清單。"),
-    ], size=14.5, space_after=14)
+        ("1. 挑選 T100 回收液排程：", "綠色區塊已自動排除非回收液與出貨單，支援「今日／昨日／待取樣／顯示全部」篩選，選取後自動帶入單號、品名、槽號、車牌與數量。"),
+        ("2. 同車多單自動合併：", "EBR-P1R、NBAC-P1R、CPN-P1R 同車有多筆單號時會自動彈出合併視窗，預設勾選當日未建檔單號並自動加總數量。"),
+        ("3. 固定防呆欄位：", "「動向」固定為進料、「等級」固定為回收液，現場人員免選也不會誤選。"),
+        ("4. 掃工號帶出送樣人員：", "輸入或掃描工號即自動帶出姓名；選填備註（可點 🌙 半夜放櫃）後按「💾 儲存」自動跳至待洩看板。"),
+    ], size=13.5, space_after=11)
 
     # 右側手機示意畫面
     add_rect(s3, 7.25, 1.45, 5.5, 5.35, C_WHITE, border_color=C_NAVY, border_pt=2.0, rounded=True)
     add_rect(s3, 7.25, 1.45, 5.5, 0.55, C_BLUE)
-    add_text(s3, 7.4, 1.54, 5.2, 0.38, "入料記錄 App  v24.1-D1", size=14, bold=True, color=C_WHITE, align=PP_ALIGN.CENTER)
+    add_text(s3, 7.4, 1.54, 5.2, 0.38, "入料記錄 App  v25.0-D1", size=14, bold=True, color=C_WHITE, align=PP_ALIGN.CENTER)
     # Tabs 模擬
     add_rect(s3, 7.25, 2.00, 1.83, 0.42, C_BLUE_BG)
     add_text(s3, 7.25, 2.04, 1.83, 0.34, "🧪 取樣建檔", size=11.5, bold=True, color=C_BLUE, align=PP_ALIGN.CENTER)
@@ -206,25 +206,34 @@ def build_ppt():
     add_text(s3, 10.91, 2.04, 1.83, 0.34, "🔍 查詢歷史", size=11.5, color=C_MUTED, align=PP_ALIGN.CENTER)
     add_rect(s3, 7.25, 2.40, 1.83, 0.04, C_BLUE)
 
-    # 表單模擬
-    add_text(s3, 7.55, 2.60, 4.9, 0.3, "日期", size=12, bold=True, color=C_TEXT)
-    add_rect(s3, 7.55, 2.90, 4.9, 0.42, C_BG, border_color=C_BORDER, rounded=True)
-    add_text(s3, 7.68, 2.96, 4.6, 0.3, "2026 / 12 / 03", size=12, color=C_TEXT)
+    # T100 綠色排程框模擬
+    add_rect(s3, 7.50, 2.55, 5.0, 0.85, C_GREEN_BG, border_color=C_GREEN, rounded=True)
+    add_text(s3, 7.62, 2.60, 4.76, 0.28, "🚛 T100 回收液排程（僅顯示回收液進料）", size=11, bold=True, color=C_GREEN)
+    add_rect(s3, 7.62, 2.92, 4.76, 0.38, C_WHITE, border_color=C_GREEN, rounded=True)
+    add_text(s3, 7.72, 2.97, 4.56, 0.28, "⏳[待取樣] ESPM411-... | EBR-P1R [槽:TKC08]", size=10.5, color=C_TEXT)
 
-    add_text(s3, 7.55, 3.45, 4.9, 0.3, "車號\\儲槽號", size=12, bold=True, color=C_TEXT)
-    add_rect(s3, 7.55, 3.75, 4.9, 0.42, C_BG, border_color=C_BORDER, rounded=True)
-    add_text(s3, 7.68, 3.81, 4.6, 0.3, "HAB-5991/TKC07", size=12, color=C_TEXT)
+    # 表單欄位模擬（2x3 精簡格）
+    fields_sim = [
+        ("出通/入庫單號", "ESPM411-20261205001"),
+        ("動向 / 等級（固定）", "進料 ｜ 回收液"),
+        ("品名 / 槽號", "EBR-P1R ｜ TKC08"),
+        ("車牌/櫃號 / 數量", "AAG-678 ｜ 16000 KG"),
+    ]
+    for idx_f, (fl, fv) in enumerate(fields_sim):
+        row = idx_f // 2
+        col_i = idx_f % 2
+        fx = 7.50 + col_i * 2.55
+        fy = 3.55 + row * 0.82
+        add_text(s3, fx, fy, 2.45, 0.25, fl, size=10.5, bold=True, color=C_TEXT)
+        add_rect(s3, fx, fy + 0.27, 2.45, 0.38, C_BG, border_color=C_BORDER, rounded=True)
+        add_text(s3, fx + 0.08, fy + 0.32, 2.30, 0.28, fv, size=10.5, color=C_TEXT)
 
-    add_text(s3, 7.55, 4.30, 4.9, 0.3, "進廠型態／備註（選填）", size=12, bold=True, color=C_TEXT)
-    add_rect(s3, 7.55, 4.60, 4.9, 0.40, C_BG, border_color=C_BORDER, rounded=True)
-    add_text(s3, 7.68, 4.65, 4.6, 0.3, "🌙 半夜放櫃", size=12, color=C_MUTED)
-    add_rect(s3, 7.55, 5.10, 1.75, 0.34, C_BLUE_BG, border_color=C_BLUE, rounded=True)
-    add_text(s3, 7.55, 5.12, 1.75, 0.30, "🌙 半夜放櫃", size=11, bold=True, color=C_NAVY, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
-    add_rect(s3, 9.45, 5.10, 1.75, 0.34, C_BG, border_color=C_BORDER, rounded=True)
-    add_text(s3, 9.45, 5.12, 1.75, 0.30, "☀️ 日間一般車", size=11, bold=True, color=C_TEXT, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
+    add_text(s3, 7.50, 5.20, 5.0, 0.25, "送樣人員（工號自動帶出） / 備註", size=10.5, bold=True, color=C_TEXT)
+    add_rect(s3, 7.50, 5.47, 5.0, 0.38, C_BG, border_color=C_BORDER, rounded=True)
+    add_text(s3, 7.60, 5.52, 4.8, 0.28, "工號帶出姓名 ｜ 🌙 半夜放櫃", size=10.5, color=C_MUTED)
 
-    add_rect(s3, 7.55, 5.75, 4.9, 0.55, C_BLUE, rounded=True)
-    add_text(s3, 7.55, 5.80, 4.9, 0.45, "💾 儲存並進入「📋 待洩車輛」", size=13.5, bold=True, color=C_WHITE, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
+    add_rect(s3, 7.50, 6.02, 5.0, 0.52, C_BLUE, rounded=True)
+    add_text(s3, 7.50, 6.06, 5.0, 0.44, "💾 儲存並進入「📋 待洩車輛」", size=13, bold=True, color=C_WHITE, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
 
     # ========== Slide 4: 步驟二 待洩車輛看板與三顆獨立按鈕 ==========
     s4 = prs.slides.add_slide(blank)
@@ -325,10 +334,11 @@ def build_ppt():
     add_rect(s6, 6.95, 1.45, 5.83, 0.58, C_NAVY)
     add_text(s6, 7.18, 1.54, 5.4, 0.4, "💡 手機操作常見問題 Q&A", size=17, bold=True, color=C_WHITE)
     add_bullets(s6, 7.20, 2.22, 5.35, 4.4, [
-        ("Q1：手機畫面還是舊版怎麼辦？", "\n點擊頂部綠色「🎉 立即更新」橫幅，或直接點藍色標題列上的版本號（例如 v20-D1）即可強制清除快取更新至最新版！"),
-        ("Q2：儲槽區沒有 4G／Wi-Fi 訊號能拍照嗎？", "\n可以！系統內建離線暫存，照片會先安全存於手機，走回有訊號處（或打開網頁）會自動補傳至雲端。"),
-        ("Q3：如何查詢過去的紀錄與 4 張照片？", "\n切換至「🔍 查詢歷史」輸入授權密碼，即可依車號／日期／狀態查詢並點開「品管照、前液位、車輛照、後液位」。"),
-    ], size=13.8, space_after=14)
+        ("Q1：手機畫面還是舊版怎麼辦？", "\n點擊頂部綠色「🎉 立即更新」橫幅，或直接點藍色標題列上的版本號（v25.0-D1）即可強制清除快取更新至最新版！"),
+        ("Q2：為何排程裡找不到 IPA 或出貨車次？", "\n系統已自動排除所有非回收液與出貨排程，只保留「回收液進料」車次，避免人員誤選。"),
+        ("Q3：同一台車有多張單號怎麼辦？", "\n選取 EBR-P1R / NBAC-P1R / CPN-P1R 時會自動跳出合併視窗，勾選後自動串接單號並加總數量。"),
+        ("Q4：儲槽區沒有訊號能拍照嗎？", "\n可以！系統內建離線暫存，照片會先安全存於手機，恢復連線後自動補傳至雲端。"),
+    ], size=13.0, space_after=10)
 
     prs.save(OUT_PPT)
     print("GENERATED_PPT:", OUT_PPT)

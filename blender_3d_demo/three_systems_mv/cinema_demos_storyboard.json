@@ -1,0 +1,65 @@
+{
+  "title": "鴻勝數位三核心 — 電影操作延伸鏡頭 (50點精裝版)",
+  "actors": [
+    "f25",
+    "m25"
+  ],
+  "scenes": [
+    {
+      "id": "r01_c1",
+      "section": "三合一單操作鏡頭 1｜匯入排程與掃描 COA",
+      "start": 0.0,
+      "end": 8.0,
+      "chars": [
+        "m25"
+      ],
+      "flow_clip": "flow_clips/r01_c1_flow.mp4",
+      "flow_prompt_en": "Cinematic 35mm medium shot in a sleek, dimly lit modern logistics command office with cool cyan and blue monitor glow. The exact 25-year-old Taiwanese man (M25, clean-shaven, short sharp hair, dark overshirt over white tee) sits at a dual-monitor workstation, leaning forward with focused confidence. He clicks a mouse and taps the keyboard to import shipping schedules and scan a chemical Certificate of Analysis (COA) sheet on a dark high-tech UI; glowing barcode lines and factory codes align automatically on screen. Smooth subtle dolly-in, photorealistic 24fps, no spoken dialogue, subtle ambient office and keyboard sound effects only, no on-screen text or subtitles."
+    },
+    {
+      "id": "r01_c2",
+      "section": "三合一單操作鏡頭 2｜過肩一鍵批次出單與綠燈驗證",
+      "start": 8.0,
+      "end": 16.0,
+      "chars": [
+        "m25"
+      ],
+      "flow_clip": "flow_clips/r01_c2_flow.mp4",
+      "flow_prompt_en": "Cinematic over-the-shoulder 35mm shot behind the exact 25-year-old Taiwanese man (M25, short sharp hair, dark overshirt) looking at a crisp dual-monitor logistics dashboard. His hand clicks a glowing cyan primary action button on screen; the interface rapidly generates neat three-in-one chemical tanker dispatch sheets with bright green verification checkmarks lighting up across every row. M25 leans back slightly and gives a satisfied, confident nod in profile. Smooth subtle push-in toward the monitors, photorealistic 24fps, no spoken dialogue, subtle crisp UI chime and mouse click audio only, no on-screen text or subtitles."
+    },
+    {
+      "id": "r01_c3",
+      "section": "三合一單操作鏡頭 3｜槽車發貨區平板掃碼快速通關",
+      "start": 16.0,
+      "end": 24.0,
+      "chars": [
+        "m25"
+      ],
+      "flow_clip": "flow_clips/r01_c3_flow.mp4",
+      "flow_prompt_en": "Cinematic 35mm medium-wide shot in a clean, brightly lit modern chemical logistics loading bay with a sleek stainless steel tanker truck parked cleanly in the background. The exact 25-year-old Taiwanese man (M25, clean-shaven, dark overshirt over white tee) holds a rugged tablet, scans a barcode label on a clipboard dispatch sheet; the tablet screen flashes a crisp green pass indicator. He looks up with a capable smile and gives a crisp thumbs-up dispatch signal toward the bay. Smooth lateral tracking shot, photorealistic 24fps, no spoken dialogue, subtle clean ambient facility sound only, no on-screen text or subtitles."
+    },
+    {
+      "id": "r02_c1",
+      "section": "季年報操作鏡頭｜拖曳報表展開動態 KPI 與一鍵出雙 PPT",
+      "start": 24.0,
+      "end": 32.0,
+      "chars": [
+        "f25"
+      ],
+      "flow_clip": "flow_clips/r02_c1_flow.mp4",
+      "flow_prompt_en": "Cinematic 35mm medium over-the-shoulder and side-angle shot in a sunlit modern Taipei glass conference room. The exact 25-year-old Taiwanese woman (F25, long straight dark-brown hair, tiny beauty mark under right eye, cream knit top) works at a sleek laptop connected to a large presentation display. She drags a report file onto a dark-mode BI analytics dashboard; vibrant glowing KPI cards, dual-axis trend curves, and red anomaly alerts animate smoothly across the screen, then switch cleanly into a polished slide deck preview. F25 smiles with poised satisfaction. Smooth subtle arc dolly, photorealistic 24fps, no spoken dialogue, subtle soft office ambience only, no on-screen text or subtitles."
+    },
+    {
+      "id": "r03_c1",
+      "section": "SOP 平台操作鏡頭｜現場手機秒開紅框教材與 AI 助教",
+      "start": 32.0,
+      "end": 40.0,
+      "chars": [
+        "m25"
+      ],
+      "flow_clip": "flow_clips/r03_c1_flow.mp4",
+      "flow_prompt_en": "Cinematic 35mm medium two-shot in a bright, clean modern industrial warehouse corridor with neat shelving in soft bokeh. The exact 25-year-old Taiwanese man (M25, clean-shaven, dark overshirt) holds a smartphone horizontally, demonstrating a clean mobile SOP training interface with red highlight callout boxes to a smiling young Taiwanese warehouse colleague beside him. M25 taps a glowing AI assistant chat icon on the phone screen; both look at the screen and nod encouragingly. Smooth subtle push-in, photorealistic 24fps, no spoken dialogue, subtle ambient warehouse hum only, no on-screen text or subtitles."
+    }
+  ],
+  "flow_project_url": "https://flow.google.com/project/e14774c7-f348-4211-9c22-f4a3ab6ab1b2"
+}

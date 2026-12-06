@@ -104,7 +104,7 @@ def cx(args, inp=None, timeout=900, tries=4, check=True) -> str:
 
 
 def vm(name: str, code: str, timeout: int = 300) -> str:
-    return cx(["exec", "-s", name], inp=code, timeout=timeout)
+    return cx(["exec", "-s", name, "--timeout", str(timeout)], inp=code, timeout=timeout)
 
 
 def vm_sh(name: str, cmd: str, timeout: int = 600) -> str:
@@ -198,7 +198,7 @@ if ENGINE == "breezyvoice":
             "absl-py==2.5.0", "aiohttp", "antlr4-python3-runtime==4.9.3", "conformer==0.3.2",
             "diffusers==0.32.0", "einops==0.8.2", "fsspec==2024.12.0", "g2pw==0.1.1", "gdown==5.1.0",
             "huggingface-hub==0.36.2", "hydra-core==1.3.2", "hyperpyyaml==1.2.2", "inflect==7.3.1",
-            "librosa==0.10.2", "lightning==2.2.4", "matplotlib==3.7.5", "networkx==3.1",
+            "librosa==0.10.2", "lazy_loader", "pooch", "decorator", "audioread", "joblib", "msgpack", "soxr", "lightning==2.2.4", "lightning-utilities", "torchmetrics", "matplotlib==3.7.5", "pyparsing", "cycler", "kiwisolver", "python-dateutil", "contourpy", "fonttools", "networkx==3.1", "requests", "regex", "numba", "tiktoken", "more-itertools", "pygments", "rich", "beautifulsoup4", "threadpoolctl", "importlib-metadata", "python-dotenv", "markdown-it-py", "pytz", "cffi", "coloredlogs", "flatbuffers", "annotated-types", "async-timeout", "attrs", "frozenlist", "multidict", "propcache", "yarl", "pyarrow",
             "numpy==1.26.4", "omegaconf==2.3.0", "onnxruntime-gpu", "openai-whisper==20231117",
             "opencc-python-reimplemented==0.1.7", "packaging==24.2", "pandas", "pillow",
             "protobuf==4.25.0", "pydantic==2.7.0", "pydantic-core==2.18.1", "pydantic-settings==2.7.0",
@@ -210,6 +210,13 @@ if ENGINE == "breezyvoice":
     if not (bv_model / "llm.pt").exists():
         from huggingface_hub import snapshot_download
         snapshot_download("MediaTek-Research/BreezyVoice-300M", revision="e33b502e0ac21c16b0ee0d00df66ac3fa737393d", local_dir=str(bv_model))
+    g2pw_dir = bv_dir / "code" / "G2PWModel"
+    if not (g2pw_dir / "version").exists():
+        from huggingface_hub import snapshot_download
+        snapshot_download("alextomcat/G2PWModel", local_dir=str(g2pw_dir))
+    if (g2pw_dir / "g2pW.onnx").exists() and not (g2pw_dir / "g2pw.onnx").exists():
+        import shutil
+        shutil.copy2(g2pw_dir / "g2pW.onnx", g2pw_dir / "g2pw.onnx")
 else:
     vx_venv = Path("/content/VoxCPM2/venv")
     vx_py = vx_venv / "bin" / "python"
@@ -327,9 +334,11 @@ if REF_NAME and (WORK / REF_NAME).exists():
 
 if ENGINE == 'breezyvoice' and not REF_TEXT:
     import opencc
+    import librosa
     from faster_whisper import WhisperModel
     wm = WhisperModel('small', device='cpu', compute_type='int8')
-    segs, _ = wm.transcribe(str(REF_WAV), language='zh', beam_size=5)
+    ref_arr16, _ = librosa.load(str(REF_WAV), sr=16000, mono=True)
+    segs, _ = wm.transcribe(ref_arr16.astype('float32'), language='zh', beam_size=5)
     REF_TEXT = opencc.OpenCC('s2twp').convert(''.join(s.text for s in segs).strip())
     del wm
     gc.collect()
@@ -422,7 +431,8 @@ for j in spec['jobs']:
     for c in cands:
         x, sr = sf.read(str(c), dtype='float32'); mono = x.mean(axis=1) if x.ndim > 1 else x
         tr, _ = librosa.effects.trim(mono, top_db=38); dur = round(max(len(tr), 1)/sr, 2)
-        segs, _ = asr.transcribe(str(c), language='zh', beam_size=5)
+        arr16 = librosa.resample(mono, orig_sr=sr, target_sr=16000).astype('float32') if sr != 16000 else mono.astype('float32')
+        segs, _ = asr.transcribe(arr16, language='zh', beam_size=5)
         heard = s2t.convert(''.join(s.text for s in segs)).strip()
         sim = round(difflib.SequenceMatcher(None, cc(heard), tgt).ratio(), 4)
         scored.append(dict(file=c.name, sim=sim, dur_s=dur, heard=heard))

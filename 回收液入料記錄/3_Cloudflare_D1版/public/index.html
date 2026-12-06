@@ -58,6 +58,145 @@
     .filter-chip.active { background: #007bff; color: white; border-color: #007bff; box-shadow: 0 2px 4px rgba(0,123,255,0.3); }
     .filter-chip.pending-chip.active { background: #ffc107; color: #000; border-color: #ffc107; box-shadow: 0 2px 4px rgba(255,193,7,0.4); }
     .filter-chip.completed-chip.active { background: #28a745; color: white; border-color: #28a745; box-shadow: 0 2px 4px rgba(40,167,69,0.3); }
+
+    /* ===== QC 同款 T100 回收液排程與送樣表單樣式 ===== */
+    .t100-banner { background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .t100-banner button { width: auto; margin-top: 0; }
+    .t100-badge { background: #16a34a; color: #fff; font-size: 13px; font-weight: bold; padding: 5px 10px; border-radius: 6px; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+    .t100-date-picker { width: auto !important; padding: 6px 10px !important; border: 1.5px solid #16a34a !important; border-radius: 6px; font-size: 13px !important; font-weight: bold; color: #14532d; background: #fff; cursor: pointer; }
+    .btn-t100-filter { padding: 6px 12px; border-radius: 6px; border: 1px solid #86efac; background: #fff; color: #166534; font-size: 13px; font-weight: bold; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+    .btn-t100-filter:hover { background: #dcfce7; }
+    .btn-t100-filter.active { background: #16a34a; color: #fff; border-color: #16a34a; box-shadow: 0 1px 3px rgba(22, 163, 74, 0.3); }
+    .t100-select-wrapper { flex: 1; min-width: 260px; }
+    .t100-select { width: 100%; padding: 9px 12px; border: 1.5px solid #16a34a; border-radius: 6px; font-weight: 600; color: #14532d; background: #fff; font-size: 14px; box-sizing: border-box; }
+    .btn-t100-action { background: #0284c7; color: #fff; border: none; padding: 9px 14px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .t100-alert-box { display: none; width: 100%; background: #fffbeb; border: 1.5px solid #f59e0b; color: #92400e; padding: 10px 14px; border-radius: 6px; font-size: 13px; box-sizing: border-box; align-items: center; gap: 8px; }
+    .qc-form-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+    .qc-form-grid { display: grid; align-items: end; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 14px; }
+    @media (min-width: 1100px) { .qc-form-grid { grid-template-columns: repeat(6, 1fr); } }
+    .qc-field label { display: block; font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 6px; }
+    .qc-field label.required::after { content: " *"; color: #dc2626; font-weight: bold; }
+    .label-hint { font-size: 11px; color: #64748b; font-weight: normal; margin-left: 4px; }
+    .qc-field input, .qc-field select { width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 14px; background: #fff; color: #0f172a; }
+    .qc-field input:focus, .qc-field select:focus { outline: none; border-color: #007bff; box-shadow: 0 0 0 2px rgba(0,123,255,0.12); }
+        /* 手機友善卡片式排程彈窗 */
+        .t100-picker-btn {
+            width: 100%;
+            text-align: left;
+            padding: 11px 14px;
+            background: #ffffff;
+            border: 1.5px solid #16a34a;
+            border-radius: 10px;
+            color: #166534;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            box-shadow: 0 1px 3px rgba(22, 163, 74, 0.12);
+        }
+        .t100-picker-btn:active { background: #f0fdf4; }
+        .t100-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.58);
+            z-index: 9999;
+            align-items: flex-end;
+            justify-content: center;
+        }
+        .t100-modal-backdrop.open { display: flex; }
+        .t100-modal-sheet {
+            background: #f8fafc;
+            width: 100%;
+            max-width: 640px;
+            max-height: 84vh;
+            border-radius: 18px 18px 0 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 -8px 30px rgba(0,0,0,0.25);
+        }
+        @media (min-width: 640px) {
+            .t100-modal-backdrop { align-items: center; padding: 16px; }
+            .t100-modal-sheet { border-radius: 16px; max-height: 80vh; }
+        }
+        .t100-modal-header {
+            background: #ffffff;
+            padding: 14px 16px 10px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .t100-modal-title-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .t100-modal-close {
+            background: #e2e8f0;
+            border: none;
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #334155;
+            cursor: pointer;
+        }
+        .t100-modal-search {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 9px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 14px;
+            background: #f8fafc;
+        }
+        .t100-modal-body {
+            padding: 12px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .t100-card {
+            background: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 12px 14px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+            transition: border-color 0.15s, background 0.15s;
+        }
+        .t100-card:active { background: #f0fdf4; border-color: #16a34a; }
+        .t100-card.is-qc { border-color: #38bdf8; background: #f0f9ff; }
+        .t100-card.is-done { border-color: #bbf7d0; background: #f0fdf4; opacity: 0.85; }
+        .t100-card-row1 {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .t100-card-badge {
+            font-size: 12px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+        .t100-card-badge.pending { background: #fef3c7; color: #92400e; }
+        .t100-card-badge.qc { background: #e0f2fe; color: #0369a1; }
+        .t100-card-badge.done { background: #dcfce7; color: #166534; }
+        .t100-card-doc { font-size: 13px; font-weight: 700; color: #0f172a; font-family: monospace; }
+        .t100-card-row2 { font-size: 15px; font-weight: 800; color: #1e293b; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+        .t100-card-row3 { font-size: 12.5px; color: #475569; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
     </style>
 </head>
 <body>
@@ -65,7 +204,7 @@
 <div id="updateBanner" onclick="applySystemUpdate()">🎉 系統已發布新版本！點擊此處立即更新 🔄</div>
 <div id="offlineBanner">⚠ 目前離線模式，操作將暫存於手機中</div>
 <div class="header" id="appHeader" style="user-select:none; -webkit-user-select:none;">
-    <span id="appHeaderTitle">入料記錄 App</span> <span id="versionBadge" style="font-size:12px; background:rgba(255,255,255,0.25); color:white; padding:2px 8px; border-radius:12px; margin-left:6px; cursor:pointer;" onclick="forceCheckUpdate()">v24.2-D1 (零閃爍快取版)</span>
+    <span id="appHeaderTitle">入料記錄 App</span> <span id="versionBadge" style="font-size:12px; background:rgba(255,255,255,0.25); color:white; padding:2px 8px; border-radius:12px; margin-left:6px; cursor:pointer;" onclick="forceCheckUpdate()">v25.0-D1 (QC同款回收液排程版)</span>
     <button id="syncBtn" style="display:none; cursor:pointer;" onclick="handleSyncBtnClick()">雲端同步中...</button>
 </div>
 
@@ -78,28 +217,141 @@
 <!-- 隱藏式品管送樣照補拍相機輸入框 -->
 <input type="file" id="qcSampleRetakeInput" accept="image/*" capture="environment" style="display:none;">
 
-<!-- 分頁 1：🧪 取樣建檔（圖二：純文字快速建檔，存完自動跳「📋 待洩車輛」） -->
+<!-- 分頁 1：🧪 取樣建檔（QC 送樣同款介面 × 嚴格僅抓「回收液」T100 排程） -->
 <div id="sample" class="content active">
-    <form id="quickSampleForm">
-        <div class="form-group">
-            <label>日期</label>
-            <input type="date" id="dateInput" required>
+    <!-- T100 回收液排程快速選擇區塊 -->
+    <div class="t100-banner">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; width:100%;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="t100-badge">🚛 T100 回收液排程</span>
+                <div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <label for="t100DateFilter" style="font-size:13px; margin:0; color:#166534; font-weight:bold;">📅 日期：</label>
+                    <input type="date" id="t100DateFilter" class="t100-date-picker" onchange="onT100DateFilterChange(this.value)" title="切換指定日期查詢回收液排程">
+                    <button type="button" class="btn-t100-filter active" id="btnFilterToday" onclick="setT100FilterMode('today')">📅 今日排程</button>
+                    <button type="button" class="btn-t100-filter" id="btnFilterYesterday" onclick="setT100FilterMode('yesterday')">📆 昨日排程</button>
+                    <button type="button" class="btn-t100-filter" id="btnFilterPending" onclick="setT100FilterMode('pending')">📦 待取樣排程</button>
+                    <button type="button" class="btn-t100-filter" id="btnFilterAll" onclick="setT100FilterMode('all')">🔍 顯示全部</button>
+                </div>
+            </div>
+            <span id="t100StatsBadge" style="background:#dcfce7; color:#15803d; padding:4px 10px; border-radius:12px; font-size:12px; font-weight:bold; border:1px solid #86efac;">
+                載入回收液排程中...
+            </span>
         </div>
-        <div class="form-group">
-            <label>車號\儲槽號</label>
-            <input type="text" id="licensePlate" placeholder="請輸入車牌號碼\儲槽號" required>
+
+        <div style="display:flex; gap:8px; width:100%; align-items:center; flex-wrap:wrap;">
+            <div class="t100-select-wrapper">
+                <button type="button" id="t100PickerBtn" class="t100-picker-btn" onclick="openT100Modal()">
+                    <span id="t100PickerBtnText">-- 點此選擇回收液進料排程 --</span>
+                    <span style="font-size:12px; opacity:0.8;">▼ 展開清單</span>
+                </button>
+                <select id="t100Select" class="t100-select" style="display:none;" onchange="onT100SelectChange(this.value)">
+                    <option value="">-- 點此直接選擇 T100 回收液排程（已自動排除非回收液） --</option>
+                </select>
+            </div>
+            <button type="button" class="btn-t100-action" onclick="loadRecycleT100Orders(true)" style="background:#f0fdf4; color:#15803d; border:1px solid #86efac;">🔄 重新整理排程</button>
+            <button type="button" class="btn-t100-action" onclick="resetQuickSampleForm()" style="background:#e2e8f0; color:#334155;">清空重選</button>
         </div>
-        <div class="form-group">
-            <label>進廠型態／備註（選填）</label>
-            <input type="text" id="beforeNoteInput" placeholder="例如：半夜放櫃、原料品名">
-            <div class="quick-note-group">
+
+        <div id="t100AlreadySubmittedAlert" class="t100-alert-box">
+            <span style="font-size:16px;">⚠️</span>
+            <span id="t100AlertText" style="flex:1;">此車次單號已建立過取樣紀錄！</span>
+        </div>
+    </div>
+
+    <div id="t100Modal" class="t100-modal-backdrop" onclick="if(event.target===this) closeT100Modal()">
+        <div class="t100-modal-sheet">
+            <div class="t100-modal-header">
+                <div class="t100-modal-title-row">
+                    <strong id="t100ModalTitle" style="font-size:16px; color:#0f172a;">🚛 選擇回收液進料排程</strong>
+                    <button type="button" class="t100-modal-close" onclick="closeT100Modal()">✕ 關閉</button>
+                </div>
+                <input type="text" id="t100ModalSearch" class="t100-modal-search" placeholder="🔍 搜尋單號、品名、槽號、車號或客戶..." oninput="renderT100ModalList()">
+            </div>
+            <div id="t100ModalBody" class="t100-modal-body"></div>
+        </div>
+    </div>
+
+    <div class="qc-form-card">
+        <form id="quickSampleForm">
+            <div class="qc-form-grid">
+                <div class="qc-field">
+                    <label>出通/入庫單號<span class="label-hint">(選填，提前充填庫存留空自動帶入)</span></label>
+                    <input type="text" id="sampleBarcode" placeholder="選填，留空自動帶入" oninput="onSampleBarcodeInput(this.value)">
+                </div>
+                <div class="qc-field">
+                    <label>動向</label>
+                    <select id="sampleFlowType" tabindex="-1" style="background:#f1f5f9; color:#334155; font-weight:bold; pointer-events:none;">
+                        <option value="進料" selected>進料</option>
+                    </select>
+                </div>
+                <div class="qc-field">
+                    <label class="required">等級</label>
+                    <select id="sampleGrade" required tabindex="-1" style="background:#f1f5f9; color:#334155; font-weight:bold; pointer-events:none;">
+                        <option value="回收液" selected>回收液</option>
+                    </select>
+                </div>
+                <div class="qc-field">
+                    <label class="required">品名</label>
+                    <input type="text" id="sampleProductName" list="recycleProductList" placeholder="點選或輸入回收液品名" required>
+                    <datalist id="recycleProductList">
+                        <option value="EBR-P1R"></option>
+                        <option value="NBAC-P1R"></option>
+                        <option value="CPN-P1R"></option>
+                        <option value="heavy-R"></option>
+                        <option value="EBRR"></option>
+                    </datalist>
+                </div>
+                <div class="qc-field">
+                    <label class="required">進出貨槽號</label>
+                    <input type="text" id="sampleTankNo" placeholder="例: TKC08" required>
+                </div>
+                <div class="qc-field">
+                    <label class="required">車牌/櫃號</label>
+                    <input type="text" id="licensePlate" placeholder="例: AAG-678 (櫃:6108)" required>
+                </div>
+                <div class="qc-field">
+                    <label>數量</label>
+                    <input type="text" id="sampleQuantity" placeholder="例: 8000 KG">
+                </div>
+                <div class="qc-field">
+                    <label>送樣單位 (Teams 分流通報依據)</label>
+                    <select id="sampleDept">
+                        <option value="資材課" selected>資材課</option>
+                        <option value="二部一課">二部一課</option>
+                        <option value="二部二課">二部二課</option>
+                        <option value="一部一課">一部一課</option>
+                        <option value="一部二課">一部二課</option>
+                    </select>
+                </div>
+                <div class="qc-field">
+                    <label class="required">送樣人員</label>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <input type="text" id="sampleEmpIdInput" placeholder="掃描或輸入工號" style="width:115px; flex-shrink:0;"
+                            oninput="this.value=this.value.toUpperCase(); lookupSampleEmployeeId(this.value);"
+                            onkeydown="if(event.key==='Enter'){event.preventDefault(); document.getElementById('sampleRequester').focus();}">
+                        <input type="text" id="sampleRequester" placeholder="姓名（工號查到後自動填入）" required style="flex:1;">
+                    </div>
+                    <div id="empLookupMsg" style="font-size:12px; color:#64748b; margin-top:3px;"></div>
+                </div>
+                <div class="qc-field">
+                    <label>備註 (選填)</label>
+                    <input type="text" id="beforeNoteInput" placeholder="如果有特殊狀況請填寫...">
+                </div>
+                <div class="qc-field">
+                    <label class="required">建檔日期</label>
+                    <input type="date" id="dateInput" required>
+                </div>
+            </div>
+
+            <div class="quick-note-group" style="margin-bottom:12px;">
                 <button type="button" class="quick-note-btn" onclick="document.getElementById('beforeNoteInput').value='🌙 半夜放櫃'">🌙 半夜放櫃</button>
                 <button type="button" class="quick-note-btn" onclick="document.getElementById('beforeNoteInput').value='☀️ 日間一般車'">☀️ 日間一般車</button>
             </div>
-        </div>
-        <button type="submit" id="quickSampleSubmitBtn" style="background:#007bff;">💾 儲存並進入「📋 待洩車輛」</button>
-        <p style="font-size:12px; color:#666; text-align:center; margin-top:10px;">※ 建檔完成後將自動跳至「📋 待洩車輛」，可於該處上傳品管送樣照與洩料前照片</p>
-    </form>
+
+            <button type="submit" id="quickSampleSubmitBtn" style="background:#007bff;">💾 儲存並進入「📋 待洩車輛」</button>
+            <p style="font-size:12px; color:#666; text-align:center; margin-top:10px; margin-bottom:0;">※ 本頁僅抓取「回收液」排程，避免人員誤選其他等級；建檔完成後自動跳至「📋 待洩車輛」</p>
+        </form>
+    </div>
 </div>
 
 <!-- 分頁 2：📋 待洩車輛（統一看板：品管送樣照 ＋ 圖三洩料前照片 ＋ 入料後結案） -->
@@ -187,6 +439,25 @@
     </div>
 </div>
 
+<!-- 同車次多單號合併確認彈窗 -->
+<div id="truckMergeModal" class="sync-modal">
+    <div class="sync-modal-content" style="max-width:95%; width:560px; max-height:85vh; display:flex; flex-direction:column;">
+        <h3 style="margin-top:0; margin-bottom:10px; color:#0f172a; font-size:17px;">🚛 同車次多單號合併確認</h3>
+        <div id="truckMergeHeaderInfo" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px; margin-bottom:10px; font-size:13px;"></div>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
+            <button type="button" onclick="selectTruckMergeOnlyTargetDate()" style="width:auto; margin:0; padding:5px 10px; font-size:12px; background:#0284c7;">🎯 僅勾選當日</button>
+            <button type="button" onclick="selectTruckMergeAll(true)" style="width:auto; margin:0; padding:5px 10px; font-size:12px; background:#16a34a;">☑️ 全選</button>
+            <button type="button" onclick="selectTruckMergeAll(false)" style="width:auto; margin:0; padding:5px 10px; font-size:12px; background:#64748b;">⬜ 全取消</button>
+            <span id="truckMergeSelectedCount" style="margin-left:auto; font-size:12px; font-weight:bold; color:#0284c7;">已勾選 0 筆單號</span>
+        </div>
+        <div id="truckMergeList" style="flex:1; overflow-y:auto; margin-bottom:12px; padding-right:2px;"></div>
+        <div style="display:flex; gap:8px;">
+            <button type="button" onclick="closeTruckMergeModal(false)" style="flex:1; margin:0; background:#64748b; font-size:14px; padding:10px;">僅保留原單號</button>
+            <button type="button" onclick="confirmTruckMerge()" style="flex:1; margin:0; background:#16a34a; font-size:14px; padding:10px;">✅ 確認合併帶入</button>
+        </div>
+    </div>
+</div>
+
 <!-- 未同步資料管理彈窗 -->
 <div id="syncModal" class="sync-modal">
     <div class="sync-modal-content">
@@ -210,6 +481,7 @@
     // GAS_URL: Google Apps Script (備用純文字日誌紀錄)
     const D1_API = "/api/records";
     const UPLOAD_API = "/api/upload";
+    const QC_API_URL = "https://qc-samples.pages.dev/api";
     const GAS_URL = "https://script.google.com/macros/s/AKfycbxRnwQm3KmR3eZSGFK4-cm5chGdj5jc8DJiTTvU-OzIkAX9qtFdvPsn_UgTEcuhaRkU/exec";
 
     // 嚴謹的 Service Worker 更新偵測 (遵循 Google PWA 標準規範)
@@ -431,6 +703,8 @@
             isPendingFetching = navigator.onLine;
             renderUnifiedActiveBoard();
         }
+        if (typeof loadRecycleT100Orders === 'function') loadRecycleT100Orders();
+        if (typeof loadEmployeesFromQcCloud === 'function') loadEmployeesFromQcCloud();
         const pwdInput = document.getElementById('queryPasswordInput');
         if (pwdInput) {
             pwdInput.addEventListener('keyup', (e) => {
@@ -478,9 +752,9 @@
             if (currentFilter === 'pending' && r.status !== 'pending') return false;
             if (currentFilter === 'completed' && r.status !== 'completed') return false;
 
-            // 關鍵字過濾 (車號、日期、時間、備註)
+            // 關鍵字過濾 (車號、單號、品名、槽號、送樣人、日期、時間、備註)
             if (keyword) {
-                const searchStr = `${r.license_plate || ''} ${r.date || ''} ${r.sample_time || ''} ${r.sample_note || ''} ${r.before_time || ''} ${r.after_time || ''}`;
+                const searchStr = `${r.license_plate || ''} ${r.doc_no || ''} ${r.product_name || ''} ${r.tank_no || ''} ${r.dept || ''} ${r.requester || ''} ${r.date || ''} ${r.sample_time || ''} ${r.sample_note || ''} ${r.before_time || ''} ${r.after_time || ''}`;
                 if (!searchStr.includes(keyword)) return false;
             }
             return true;
@@ -519,9 +793,18 @@
 
             const borderColor = r.status === 'completed' ? '#28a745' : (r.status === 'sampled' ? (overnightTag ? '#dc3545' : '#6f42c1') : (overnightTag ? '#dc3545' : '#ffc107'));
 
+            const qcMetaParts = [
+                r.doc_no ? `單號：${r.doc_no}` : '',
+                r.product_name ? `品名：${r.product_name}` : '',
+                r.tank_no ? `槽號：${r.tank_no}` : '',
+                r.quantity ? `數量：${r.quantity}` : '',
+                (r.dept || r.requester) ? `送樣：${[r.dept, r.requester].filter(Boolean).join(' / ')}` : ''
+            ].filter(Boolean);
+
             html += `
                 <div class="record-card" style="border-left-color: ${borderColor};">
                     <p><strong>車號：</strong> <span style="font-size:16px; font-weight:bold;">${r.license_plate}</span> ${statusBadge} ${overnightTag} ${durationBadge}</p>
+                    ${qcMetaParts.length > 0 ? `<p style="font-size:13px; color:#334155;">${qcMetaParts.join(' ｜ ')}</p>` : ''}
                     ${r.sample_time ? `<p><strong>取樣時間：</strong> ${r.sample_time}${r.sample_note ? `（${r.sample_note}）` : ''}</p>` : ''}
                     ${r.before_time ? `<p><strong>入料前時間：</strong> ${r.before_time}</p>` : (!r.sample_time ? `<p><strong>日期：</strong> ${r.date || '無'}</p>` : '')}
                     ${r.after_time ? `<p><strong>入料後時間：</strong> ${r.after_time}</p>` : ''}
@@ -782,6 +1065,16 @@
                 r.vPhotoUrl ? `<a href="${r.vPhotoUrl}" target="_blank" style="color:#007bff; font-size:12px; text-decoration:underline;">📸 車輛照</a>` : ''
             ].filter(Boolean).join('　');
             const noteText = r.sample_note ? `<div style="font-size:13px; color:#555; margin-top:3px;">備註：${r.sample_note}</div>` : '';
+            const qcMetaParts = [
+                r.product_name ? `品名：<b>${r.product_name}</b>` : '',
+                r.tank_no ? `槽號：<b>${r.tank_no}</b>` : '',
+                r.doc_no ? `單號：<code>${r.doc_no}</code>` : '',
+                r.quantity ? `數量：${r.quantity}` : '',
+                (r.dept || r.requester) ? `送樣：${[r.dept, r.requester].filter(Boolean).join(' / ')}` : ''
+            ].filter(Boolean);
+            const qcMetaHtml = qcMetaParts.length > 0
+                ? `<div style="font-size:13px; color:#334155; margin-top:4px; background:#f8fafc; padding:5px 8px; border-radius:5px;">${qcMetaParts.join(' ｜ ')}</div>`
+                : '';
             const isSampled = r._kind === 'sampled';
             const statusTag = isSampled
                 ? '<span class="badge-sampled">🧪 待洩（尚未開卸）</span>'
@@ -795,6 +1088,7 @@
                         <div style="font-size:16px; font-weight:bold;">${r.license_plate} ${ovBadge}${syncTag}</div>
                         <div>${statusTag}${qcBadge}${beforeBadge}</div>
                     </div>
+                    ${qcMetaHtml}
                     <div style="font-size:13px; color:#555; margin-top:4px;">${tLabel}：${tText}${photoLinks ? `　${photoLinks}` : ''}</div>
                     ${noteText}
                     <div style="display:flex; gap:6px; margin-top:9px; flex-wrap:wrap;">
@@ -809,6 +1103,583 @@
                 </div>
             `;
         }).join('');
+        if (typeof renderT100Dropdown === 'function') {
+            renderT100Dropdown();
+            updateT100ButtonCounts();
+        }
+    }
+
+    // ===== QC 同款 T100 回收液排程過濾模組 ＋ 工號查詢 =====
+    const RECYCLE_T100_CACHE_KEY = 'recycle_t100_orders_v1';
+    const RECYCLE_QC_EMP_CACHE_KEY = 'recycle_qc_emp_map_v1';
+    let t100Orders = [];
+    let t100ExcludedCount = 0;
+    let t100FilterMode = 'today';
+
+    function isRecycleOrder(o) {
+        if (!o) return false;
+        const flow = String(o.flowType || '').trim();
+        if (flow && !flow.includes('進')) return false;
+        const docUpper = String(o.doc_no || '').trim().toUpperCase();
+        if (docUpper.startsWith('ESXM')) return false;
+        const g = String(o.grade || '').trim();
+        if (g === '回收液' || g.includes('回收')) return true;
+        // 優先依品名特徵比對（因為 T100 匯入之回收液訂單在資料庫 grade 欄位可能為「工業級」）
+        const p = String(o.productName || '').trim().toUpperCase();
+        if (p.includes('-P1R') || p.includes('-R') || p.includes('EBRR') || p.includes('HEAVY-R') || p.includes('回收') || p.endsWith('R')) {
+            return true;
+        }
+        if (['UPS', '電子級', '工業級', 'IF'].includes(g)) return false;
+        return false;
+    }
+
+    let qcSampleRecords = [];
+
+    async function loadQcSamplesCache() {
+        try {
+            const res = await fetch(`/api/qc-samples?_t=${Date.now()}`, { cache: 'no-store' });
+            const data = await res.json();
+            qcSampleRecords = Array.isArray(data) ? data : (Array.isArray(data?.value) ? data.value : []);
+        } catch (e) {
+            console.warn('讀取 QC 取樣紀錄失敗:', e);
+        }
+    }
+
+    function getQcSampleInfo(order) {
+        if (!order || !order.doc_no || !qcSampleRecords.length) return null;
+        const doc = String(order.doc_no).trim();
+        if (!doc) return null;
+        return qcSampleRecords.find(r => {
+            const rawDocs = String(r.barcode || '').split(',').map(s => s.trim()).filter(Boolean);
+            return rawDocs.includes(doc);
+        }) || null;
+    }
+
+    function getRecycleSubmissionInfo(order) {
+        if (!order || !order.doc_no) return null;
+        const doc = String(order.doc_no).trim();
+        if (!doc) return null;
+        const allRecs = [...cachedActiveSampled, ...cachedActivePending, ...cachedQueryRecords];
+        return allRecs.find(r => {
+            const rawDocs = String(r.doc_no || '').split(',').map(s => s.trim()).filter(Boolean);
+            return rawDocs.includes(doc);
+        }) || null;
+    }
+
+    function getLocalDateOffsetStr(offsetDays = 0) {
+        const d = new Date();
+        d.setDate(d.getDate() + offsetDays);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    function updateT100ButtonCounts() {
+        const todayStr = getLocalTodayStr();
+        const yStr = getLocalDateOffsetStr(-1);
+        const todayCount = t100Orders.filter(o => o.date === todayStr).length;
+        const yesterdayCount = t100Orders.filter(o => o.date === yStr).length;
+        const pendingCount = t100Orders.filter(o => !getRecycleSubmissionInfo(o)).length;
+
+        const btnToday = document.getElementById('btnFilterToday');
+        if (btnToday) btnToday.innerHTML = `📅 今日排程 <span style="background:rgba(255,255,255,0.35);border-radius:10px;padding:1px 7px;font-size:11px;margin-left:3px;">${todayCount}</span>`;
+        const btnYest = document.getElementById('btnFilterYesterday');
+        if (btnYest) btnYest.innerHTML = `📆 昨日排程 <span style="background:rgba(255,255,255,0.35);border-radius:10px;padding:1px 7px;font-size:11px;margin-left:3px;">${yesterdayCount}</span>`;
+        const btnPending = document.getElementById('btnFilterPending');
+        if (btnPending) btnPending.innerHTML = `📦 待取樣排程 <span style="background:rgba(255,255,255,0.35);border-radius:10px;padding:1px 7px;font-size:11px;margin-left:3px;">${pendingCount}</span>`;
+        const btnAll = document.getElementById('btnFilterAll');
+        if (btnAll) btnAll.innerHTML = `🔍 顯示全部 <span style="background:rgba(255,255,255,0.35);border-radius:10px;padding:1px 7px;font-size:11px;margin-left:3px;">${t100Orders.length}</span>`;
+    }
+
+    function setT100FilterMode(mode) {
+        t100FilterMode = mode;
+        const dateInput = document.getElementById('t100DateFilter');
+        if (mode === 'today' && dateInput) dateInput.value = getLocalTodayStr();
+        if (mode === 'yesterday' && dateInput) dateInput.value = getLocalDateOffsetStr(-1);
+
+        const map = { today: 'btnFilterToday', yesterday: 'btnFilterYesterday', pending: 'btnFilterPending', all: 'btnFilterAll' };
+        Object.entries(map).forEach(([k, id]) => {
+            const el = document.getElementById(id);
+            if (el) el.className = 'btn-t100-filter' + (mode === k ? ' active' : '');
+        });
+        renderT100Dropdown();
+    }
+
+    function onT100DateFilterChange(val) {
+        if (!val) return;
+        t100FilterMode = 'date';
+        ['btnFilterToday', 'btnFilterYesterday', 'btnFilterPending', 'btnFilterAll'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.className = 'btn-t100-filter' + (id === 'btnFilterToday' && val === getLocalTodayStr() ? ' active' : '');
+        });
+        renderT100Dropdown();
+    }
+
+    function renderT100Dropdown() {
+        const sel = document.getElementById('t100Select');
+        if (!sel) return;
+
+        const todayStr = getLocalTodayStr();
+        const yStr = getLocalDateOffsetStr(-1);
+        const dateInput = document.getElementById('t100DateFilter');
+        if (dateInput && !dateInput.value) dateInput.value = todayStr;
+        const selectedDate = (dateInput && dateInput.value) ? dateInput.value : todayStr;
+
+        let filteredOrders = [];
+        let filterDesc = '';
+        if (t100FilterMode === 'today') {
+            filteredOrders = t100Orders.filter(o => o.date === todayStr);
+            filterDesc = `今日 (${todayStr})`;
+        } else if (t100FilterMode === 'yesterday') {
+            filteredOrders = t100Orders.filter(o => o.date === yStr);
+            filterDesc = `昨日 (${yStr})`;
+        } else if (t100FilterMode === 'date') {
+            filteredOrders = t100Orders.filter(o => o.date === selectedDate);
+            filterDesc = selectedDate;
+        } else if (t100FilterMode === 'pending') {
+            filteredOrders = t100Orders.filter(o => !getRecycleSubmissionInfo(o));
+            filterDesc = '待取樣回收液排程';
+        } else {
+            filteredOrders = [...t100Orders];
+            filterDesc = '全部回收液排程';
+        }
+
+        const submittedInView = filteredOrders.filter(o => getRecycleSubmissionInfo(o)).length;
+        const pendingInView = filteredOrders.length - submittedInView;
+        const statsBadge = document.getElementById('t100StatsBadge');
+        if (statsBadge) {
+            const excludedNote = t100ExcludedCount > 0 ? ` · 已自動排除 ${t100ExcludedCount} 筆非回收液` : '';
+            statsBadge.innerHTML = `${filterDesc} 回收液: <b>${filteredOrders.length}</b> 車 (✅已建檔: ${submittedInView} | ⏳待取樣: ${pendingInView})${excludedNote}`;
+        }
+
+        let html = '';
+        const pickerBtnText = document.getElementById('t100PickerBtnText');
+        if (filteredOrders.length === 0) {
+            const totalPending = t100Orders.filter(o => !getRecycleSubmissionInfo(o)).length;
+            const hint = totalPending > 0 ? `尚有 ${totalPending} 筆待取樣回收液進料，可點「待取樣排程」或「顯示全部」` : '目前無待處理之回收液進料排程';
+            html = `<option value="">-- 📅 ${filterDesc} 無回收液進料排程 (${hint}) --</option>`;
+            if (pickerBtnText) pickerBtnText.textContent = `📅 ${filterDesc} 無回收液排程`;
+        } else {
+            html += `<option value="">-- 點此選擇 ${filterDesc} 回收液進料排程 (共 ${filteredOrders.length} 車次，僅顯示回收液進料) --</option>`;
+            if (pickerBtnText) pickerBtnText.textContent = `📅 選擇 ${filterDesc} 排程 (共 ${filteredOrders.length} 車次)`;
+
+            const buildOpt = (o) => {
+                const globalIdx = t100Orders.indexOf(o);
+                const sub = getRecycleSubmissionInfo(o);
+                const qc = !sub ? getQcSampleInfo(o) : null;
+                const mark = sub ? '✅[已建檔] ' : (qc ? '🧪[QC已取樣] ' : '⏳[待取樣] ');
+                const dtStr = o.date ? (o.time && o.time !== '排程' ? `${o.date} ${o.time}` : o.date) : (o.time || '');
+                const dtBadge = dtStr ? `[${dtStr}] ` : '';
+                const tankBadge = o.tankNo ? ` [槽:${o.tankNo}]` : '';
+                const boxBadge = o.container ? ` [車/櫃:${o.container}]` : '';
+                const optVal = o.doc_no ? `${o.doc_no}___${globalIdx}` : `${globalIdx}`;
+                return `<option value="${optVal}">${mark}${dtBadge}${o.doc_no || ''} | ${o.productName || ''}${tankBadge}${boxBadge} (${o.customer || ''} ${o.quantity || ''})</option>`;
+            };
+
+            html += `<optgroup label="📥 【回收液進料/入庫排程】(${filteredOrders.length} 車次)">`;
+            filteredOrders.forEach(o => { html += buildOpt(o); });
+            html += `</optgroup>`;
+        }
+        sel.innerHTML = html;
+        window._t100FilteredOrders = filteredOrders;
+        window._t100FilterDesc = filterDesc;
+    }
+
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function openT100Modal() {
+        const modal = document.getElementById('t100Modal');
+        const titleEl = document.getElementById('t100ModalTitle');
+        const searchEl = document.getElementById('t100ModalSearch');
+        if (titleEl) titleEl.textContent = `🚛 ${window._t100FilterDesc || '回收液'}排程 (${(window._t100FilteredOrders || []).length} 車次)`;
+        if (searchEl) searchEl.value = '';
+        renderT100ModalList();
+        if (modal) modal.classList.add('open');
+        if (!qcSampleRecords.length) {
+            loadQcSamplesCache().then(() => {
+                updateT100ButtonCounts();
+                renderT100Dropdown();
+                renderT100ModalList();
+            });
+        }
+    }
+
+    function closeT100Modal() {
+        const modal = document.getElementById('t100Modal');
+        if (modal) modal.classList.remove('open');
+    }
+
+    function renderT100ModalList() {
+        const body = document.getElementById('t100ModalBody');
+        if (!body) return;
+        const list = window._t100FilteredOrders || [];
+        const q = (document.getElementById('t100ModalSearch')?.value || '').trim().toLowerCase();
+        const filtered = q ? list.filter(o => {
+            const text = `${o.doc_no || ''} ${o.productName || ''} ${o.tankNo || ''} ${o.container || ''} ${o.customer || ''}`.toLowerCase();
+            return text.includes(q);
+        }) : list;
+
+        if (!filtered.length) {
+            body.innerHTML = `<div style="text-align:center; padding:28px 12px; color:#64748b; font-size:14px;">沒有符合條件的回收液排程</div>`;
+            return;
+        }
+
+        body.innerHTML = filtered.map(o => {
+            const globalIdx = t100Orders.indexOf(o);
+            const sub = getRecycleSubmissionInfo(o);
+            const qc = !sub ? getQcSampleInfo(o) : null;
+            const optVal = o.doc_no ? `${o.doc_no}___${globalIdx}` : `${globalIdx}`;
+            const timeText = (o.time && o.time !== '排程') ? o.time : (o.date || '');
+            const badgeHtml = sub
+                ? `<span class="t100-card-badge done">✅ 已建檔</span>`
+                : (qc ? `<span class="t100-card-badge qc">🧪 QC已取樣 · 點選跳卸料</span>` : `<span class="t100-card-badge pending">⏳ 待取樣</span>`);
+            const cardClass = sub ? 'is-done' : (qc ? 'is-qc' : '');
+            return `
+                <div class="t100-card ${cardClass}" onclick="selectT100Card('${escapeAttr(optVal)}')">
+                    <div class="t100-card-row1">
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                            ${badgeHtml}
+                            ${timeText ? `<span style="font-size:12px; color:#475569; font-weight:700;">🕒 ${escapeHtml(timeText)}</span>` : ''}
+                        </div>
+                        <span class="t100-card-doc">${escapeHtml(o.doc_no || '')}</span>
+                    </div>
+                    <div class="t100-card-row2">
+                        <span>${escapeHtml(o.productName || '-')}</span>
+                        ${o.tankNo ? `<span style="font-size:12px; background:#f1f5f9; color:#334155; padding:2px 7px; border-radius:6px;">槽:${escapeHtml(o.tankNo)}</span>` : ''}
+                        ${o.container ? `<span style="font-size:12px; background:#eff6ff; color:#1d4ed8; padding:2px 7px; border-radius:6px;">${escapeHtml(o.container)}</span>` : ''}
+                    </div>
+                    <div class="t100-card-row3">
+                        <span>${escapeHtml(o.customer || '-')}</span>
+                        <strong style="color:#0f172a;">${escapeHtml(o.quantity || '')}</strong>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function selectT100Card(optVal) {
+        const sel = document.getElementById('t100Select');
+        if (sel) sel.value = optVal;
+        closeT100Modal();
+        onT100SelectChange(optVal);
+    }
+
+    function onT100SelectChange(val) {
+        const alertBox = document.getElementById('t100AlreadySubmittedAlert');
+        const alertText = document.getElementById('t100AlertText');
+        if (!val) {
+            if (alertBox) alertBox.style.display = 'none';
+            return;
+        }
+        let item = null;
+        if (typeof val === 'string' && val.includes('___')) {
+            const [doc, idxStr] = val.split('___');
+            item = t100Orders.find(o => o.doc_no === doc) || t100Orders[parseInt(idxStr)];
+        } else {
+            item = t100Orders[parseInt(val)];
+        }
+        if (!item) return;
+
+        const docNo = String(item.doc_no || '').trim();
+        document.getElementById('sampleBarcode').value = docNo;
+        onSampleBarcodeInput(docNo, item.flowType);
+        document.getElementById('sampleGrade').value = '回收液';
+        document.getElementById('sampleProductName').value = item.productName || '';
+        document.getElementById('sampleTankNo').value = item.tankNo || '';
+        document.getElementById('licensePlate').value = item.container || item.customer || '';
+        document.getElementById('sampleQuantity').value = item.quantity || '';
+        if (item.date) document.getElementById('dateInput').value = String(item.date).split('T')[0];
+
+        const existing = getRecycleSubmissionInfo(item);
+        const qcInfo = !existing ? getQcSampleInfo(item) : null;
+        if (existing && alertBox && alertText) {
+            alertBox.style.display = 'flex';
+            alertText.innerHTML = `<strong>⚠️ 重複提醒：</strong>單號 <code>${docNo}</code> 已於系統建檔過（車號：${existing.license_plate || '-'}），請確認是否需要重複建檔。`;
+        } else if (qcInfo) {
+            if (alertBox) alertBox.style.display = 'none';
+            const banner = document.getElementById('linkedSampleBanner');
+            const text = document.getElementById('linkedSampleText');
+            const plate = item.container || qcInfo.customer || item.customer || '';
+            if (plate) document.getElementById('licensePlate').value = plate;
+            if (text) {
+                text.innerText = `🧪 偵測到 QC 系統已取樣（${docNo}），已自動跳轉至卸料槽作業！`;
+            }
+            if (banner) banner.style.display = 'flex';
+            switchTab('active');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        } else if (alertBox) {
+            alertBox.style.display = 'none';
+        }
+
+        const pickerBtnText = document.getElementById('t100PickerBtnText');
+        if (pickerBtnText) pickerBtnText.textContent = `✅ ${docNo} | ${item.productName || ''} (${item.tankNo || '-'})`;
+
+        // 同車次多單號合併檢查（與 QC 系統相同邏輯：EBR-P1R / NBAC-P1R / CPN-P1R）
+        const MULTI_ORDER_ALLOWED_PRODUCTS = ['EBR-P1R', 'NBAC-P1R', 'CPN-P1R'];
+        const pUpper = String(item.productName || '').trim().toUpperCase();
+        const targetTruck = (item.container || item.customer || '').trim();
+        if (MULTI_ORDER_ALLOWED_PRODUCTS.includes(pUpper) && targetTruck) {
+            const candidates = (t100Orders || []).filter(o => {
+                const oTruck = (o.container || o.customer || '').trim();
+                const isSameTruck = (o.container && item.container && o.container.trim() === item.container.trim()) ||
+                                    (targetTruck && oTruck === targetTruck);
+                const isSameProd = String(o.productName || '').trim().toUpperCase() === pUpper;
+                return isSameTruck && isSameProd;
+            });
+            if (candidates.length > 1) {
+                openTruckMergeModal(item, candidates);
+                return;
+            }
+        }
+    }
+
+    let activeTruckMergeContext = null;
+
+    function openTruckMergeModal(targetItem, candidates) {
+        activeTruckMergeContext = { targetItem, candidates };
+        const modal = document.getElementById('truckMergeModal');
+        const headerInfo = document.getElementById('truckMergeHeaderInfo');
+        const listContainer = document.getElementById('truckMergeList');
+        if (!modal || !headerInfo || !listContainer) return;
+
+        const truckName = targetItem.container || targetItem.customer || '-';
+        const targetDate = targetItem.date || '';
+
+        headerInfo.innerHTML = `
+            <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                <span>🚚 車次/櫃號：<b style="color:#0284c7;">${truckName}</b></span>
+                <span>動向：<b>進料</b></span>
+                <span>品名：<b>${targetItem.productName || '-'}</b></span>
+                <span>槽號：<b>${targetItem.tankNo || '-'}</b></span>
+            </div>
+            <div style="margin-top:6px; font-size:12px; color:#475569; background:#e0f2fe; padding:4px 8px; border-radius:5px; border-left:3px solid #0284c7;">
+                🎯 您點選之排程日期為 <b>【${targetDate || '無指定日期'}】</b>：系統已自動為您<b>預設勾選該日同車次的所有未建檔連續單號</b>。
+            </div>
+        `;
+
+        const sorted = [...candidates].sort((a, b) => {
+            const aSameDate = (a.date === targetDate);
+            const bSameDate = (b.date === targetDate);
+            if (aSameDate && !bSameDate) return -1;
+            if (!aSameDate && bSameDate) return 1;
+            return String(a.doc_no || '').localeCompare(String(b.doc_no || ''));
+        });
+
+        let html = '';
+        sorted.forEach(o => {
+            const isTargetDate = (o.date === targetDate);
+            const isCurrentItem = (o === targetItem || o.doc_no === targetItem.doc_no);
+            const sub = getRecycleSubmissionInfo(o);
+            const isSubmitted = !!sub;
+            const checked = !isSubmitted && (isTargetDate || isCurrentItem);
+
+            html += `
+                <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 10px; margin-bottom:6px; background:${isSubmitted ? '#fffbeb' : (isTargetDate ? '#f0f9ff' : '#ffffff')}; border:1px solid ${isSubmitted ? '#fde68a' : (isTargetDate ? '#bae6fd' : '#e2e8f0')}; border-radius:6px;">
+                    <label style="display:flex; align-items:center; gap:10px; cursor:pointer; flex:1; margin:0; font-weight:normal;">
+                        <input type="checkbox" class="truck-merge-chk" data-doc="${escapeAttr(o.doc_no || '')}" data-qty="${escapeAttr(o.quantity || '')}" data-date="${escapeAttr(o.date || '')}" ${checked ? 'checked' : ''} onchange="updateTruckMergeSelectedCount()" style="width:18px; height:18px; flex-shrink:0;">
+                        <div style="flex:1;">
+                            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                <span style="font-size:11px; font-weight:bold; padding:1px 6px; border-radius:4px; ${isTargetDate ? 'background:#0284c7; color:white;' : 'background:#94a3b8; color:white;'}">${o.date || '無日期'}</span>
+                                <b style="font-size:13px; font-family:monospace; color:#0f172a;">${o.doc_no || ''}</b>
+                                ${isCurrentItem ? '<span style="font-size:11px; background:#fef3c7; color:#92400e; padding:1px 5px; border-radius:4px; font-weight:bold;">您點選的</span>' : ''}
+                                ${isSubmitted ? '<span style="font-size:11px; background:#fee2e2; color:#b91c1c; padding:1px 6px; border-radius:4px; font-weight:bold;">✅ 已建檔</span>' : ''}
+                            </div>
+                            <div style="font-size:12px; color:#64748b; margin-top:3px; display:flex; gap:10px; flex-wrap:wrap;">
+                                <span>品名: <b>${o.productName || '-'}</b></span>
+                                <span>槽號: <b>${o.tankNo || '-'}</b></span>
+                                <span>數量: <b>${o.quantity || '-'}</b></span>
+                            </div>
+                        </div>
+                    </label>
+                </div>
+            `;
+        });
+
+        listContainer.innerHTML = html;
+        updateTruckMergeSelectedCount();
+        modal.style.display = 'flex';
+    }
+
+    function updateTruckMergeSelectedCount() {
+        const chks = document.querySelectorAll('.truck-merge-chk:checked');
+        const label = document.getElementById('truckMergeSelectedCount');
+        if (label) label.innerText = `已勾選 ${chks.length} 筆單號`;
+    }
+
+    function selectTruckMergeOnlyTargetDate() {
+        if (!activeTruckMergeContext) return;
+        const targetDate = activeTruckMergeContext.targetItem.date || '';
+        document.querySelectorAll('.truck-merge-chk').forEach(chk => {
+            chk.checked = (chk.getAttribute('data-date') === targetDate);
+        });
+        updateTruckMergeSelectedCount();
+    }
+
+    function selectTruckMergeAll(state) {
+        document.querySelectorAll('.truck-merge-chk').forEach(chk => {
+            chk.checked = !!state;
+        });
+        updateTruckMergeSelectedCount();
+    }
+
+    function closeTruckMergeModal(confirmed = false) {
+        const modal = document.getElementById('truckMergeModal');
+        if (modal) modal.style.display = 'none';
+        if (!confirmed && activeTruckMergeContext && activeTruckMergeContext.targetItem) {
+            const item = activeTruckMergeContext.targetItem;
+            document.getElementById('sampleBarcode').value = String(item.doc_no || '').trim();
+            document.getElementById('sampleFlowType').value = '進料';
+            const reqEl = document.getElementById('sampleRequester');
+            if (reqEl) reqEl.focus();
+        }
+        activeTruckMergeContext = null;
+    }
+
+    function confirmTruckMerge() {
+        if (!activeTruckMergeContext) return;
+        const item = activeTruckMergeContext.targetItem;
+        const checked = Array.from(document.querySelectorAll('.truck-merge-chk:checked'));
+        if (checked.length === 0) {
+            alert('⚠️ 請至少勾選 1 筆單號！若不需合併，可點擊「僅保留原單號」。');
+            return;
+        }
+        const docs = checked.map(c => c.getAttribute('data-doc')).filter(Boolean);
+        document.getElementById('sampleBarcode').value = docs.join(', ');
+        document.getElementById('sampleFlowType').value = '進料';
+
+        let totalQty = 0;
+        let hasNumeric = false;
+        let unit = '';
+        checked.forEach(c => {
+            const qStr = (c.getAttribute('data-qty') || '').trim();
+            const m = qStr.match(/^([\d\.]+)\s*([a-zA-Z\u4e00-\u9fa5]*)$/);
+            if (m) {
+                totalQty += parseFloat(m[1]);
+                if (!unit && m[2]) unit = m[2];
+                hasNumeric = true;
+            }
+        });
+        document.getElementById('sampleQuantity').value = (hasNumeric && totalQty > 0)
+            ? `${totalQty} ${unit}`.trim()
+            : (item.quantity || '');
+
+        closeTruckMergeModal(true);
+        const reqEl = document.getElementById('sampleRequester');
+        if (reqEl) reqEl.focus();
+    }
+
+    function onSampleBarcodeInput(val, fallbackFlow) {
+        const selFlow = document.getElementById('sampleFlowType');
+        if (selFlow) selFlow.value = '進料';
+    }
+
+    function resetQuickSampleForm() {
+        const form = document.getElementById('quickSampleForm');
+        if (form) form.reset();
+        document.getElementById('dateInput').value = getLocalTodayStr();
+        document.getElementById('sampleGrade').value = '回收液';
+        document.getElementById('sampleFlowType').value = '進料';
+        document.getElementById('sampleDept').value = '資材課';
+        const sel = document.getElementById('t100Select');
+        if (sel) sel.value = '';
+        const alertBox = document.getElementById('t100AlreadySubmittedAlert');
+        if (alertBox) alertBox.style.display = 'none';
+        const msg = document.getElementById('empLookupMsg');
+        if (msg) msg.innerText = '';
+    }
+
+    async function loadRecycleT100Orders(isManual = false) {
+        loadQcSamplesCache().then(() => {
+            updateT100ButtonCounts();
+            renderT100Dropdown();
+        });
+        // 先讀取本機快取以達 0ms 秒繪
+        try {
+            const cachedRaw = localStorage.getItem(RECYCLE_T100_CACHE_KEY);
+            if (cachedRaw) {
+                const parsed = JSON.parse(cachedRaw);
+                if (Array.isArray(parsed.orders)) {
+                    t100Orders = parsed.orders.filter(isRecycleOrder);
+                    t100ExcludedCount = parsed.excludedCount || 0;
+                    updateT100ButtonCounts();
+                    renderT100Dropdown();
+                }
+            }
+        } catch (e) {}
+
+        if (!navigator.onLine) {
+            if (isManual) alert('目前離線模式，已顯示本機快取的回收液排程。');
+            return;
+        }
+
+        const statsBadge = document.getElementById('t100StatsBadge');
+        if (isManual && statsBadge) statsBadge.innerText = '⏳ 正在向 QC 雲端同步回收液排程...';
+
+        try {
+            const res = await fetch(`${QC_API_URL}?action=getOrders&_t=${Date.now()}`, { cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            const rawOrders = Array.isArray(data.orders) ? data.orders : [];
+            const filtered = rawOrders.filter(isRecycleOrder);
+            t100Orders = filtered;
+            t100ExcludedCount = rawOrders.length - filtered.length;
+            try {
+                localStorage.setItem(RECYCLE_T100_CACHE_KEY, JSON.stringify({
+                    orders: filtered,
+                    excludedCount: t100ExcludedCount,
+                    updatedAt: Date.now()
+                }));
+            } catch (e) {}
+            updateT100ButtonCounts();
+            renderT100Dropdown();
+        } catch (err) {
+            console.warn('讀取 T100 回收液排程失敗:', err);
+            if (statsBadge && t100Orders.length === 0) {
+                statsBadge.innerText = '⚠️ 排程載入失敗（可手動填寫下方表單）';
+            }
+        }
+    }
+
+    async function loadEmployeesFromQcCloud() {
+        if (!navigator.onLine) return;
+        try {
+            const res = await fetch(`${QC_API_URL}?action=getEmployees&_t=${Date.now()}`, { cache: 'no-store' });
+            if (!res.ok) return;
+            const json = await res.json();
+            if (json && json.success && json.data) {
+                const dict = {};
+                if (Array.isArray(json.data)) {
+                    json.data.forEach(r => { if (r.emp_id) dict[String(r.emp_id).trim().toUpperCase()] = r.name; });
+                } else {
+                    Object.entries(json.data).forEach(([k, v]) => { dict[String(k).trim().toUpperCase()] = v; });
+                }
+                localStorage.setItem(RECYCLE_QC_EMP_CACHE_KEY, JSON.stringify(dict));
+            }
+        } catch (e) {}
+    }
+
+    function lookupSampleEmployeeId(empId) {
+        const id = String(empId || '').trim().toUpperCase();
+        const msg = document.getElementById('empLookupMsg');
+        const nameInput = document.getElementById('sampleRequester');
+        if (!id) { if (msg) msg.innerText = ''; return; }
+        let map = {};
+        try { map = JSON.parse(localStorage.getItem(RECYCLE_QC_EMP_CACHE_KEY) || '{}'); } catch (e) {}
+        if (map[id]) {
+            if (nameInput) nameInput.value = map[id];
+            if (msg) { msg.innerText = `✅ ${id} → ${map[id]}`; msg.style.color = '#059669'; }
+        } else {
+            if (msg) { msg.innerText = `⚠️ 未找到工號 ${id}，請直接在姓名欄輸入`; msg.style.color = '#d97706'; }
+        }
     }
 
     async function loadActiveBoard() {
@@ -1062,11 +1933,19 @@
             }
 
             const date = document.getElementById('dateInput').value;
+            const docNo = (document.getElementById('sampleBarcode')?.value || '').trim();
+            const flowType = (document.getElementById('sampleFlowType')?.value || '進料').trim();
+            const grade = (document.getElementById('sampleGrade')?.value || '回收液').trim();
+            const productName = (document.getElementById('sampleProductName')?.value || '').trim();
+            const tankNo = (document.getElementById('sampleTankNo')?.value || '').trim();
             const plate = document.getElementById('licensePlate').value.trim();
+            const quantity = (document.getElementById('sampleQuantity')?.value || '').trim();
+            const dept = (document.getElementById('sampleDept')?.value || '').trim();
+            const requester = (document.getElementById('sampleRequester')?.value || '').trim();
             const sampleNote = (document.getElementById('beforeNoteInput')?.value || '').trim();
 
-            if (!plate) {
-                alert('⚠️ 請輸入車號\\儲槽號！');
+            if (!productName || !tankNo || !plate || !requester) {
+                alert('⚠️ 請完整填寫必填欄位：品名、進出貨槽號、車牌/櫃號、送樣人員！');
                 return;
             }
 
@@ -1075,7 +1954,15 @@
             const record = {
                 id: newId,
                 date: date,
+                doc_no: docNo,
+                flow_type: flowType,
+                grade: grade,
+                product_name: productName,
+                tank_no: tankNo,
                 license_plate: plate,
+                quantity: quantity,
+                dept: dept,
+                requester: requester,
                 client_sample_time: nowStr,
                 sample_time: nowStr,
                 sample_note: sampleNote,
@@ -1102,7 +1989,15 @@
                             action: 'sample_record',
                             id: newId,
                             date: date,
+                            doc_no: docNo,
+                            flow_type: flowType,
+                            grade: grade,
+                            product_name: productName,
+                            tank_no: tankNo,
                             license_plate: plate,
+                            quantity: quantity,
+                            dept: dept,
+                            requester: requester,
                             client_sample_time: nowStr,
                             s_url: '',
                             sample_note: sampleNote
@@ -1118,8 +2013,7 @@
                 }
             }
 
-            document.getElementById('quickSampleForm').reset();
-            document.getElementById('dateInput').value = getLocalTodayStr();
+            resetQuickSampleForm();
             // 自動跳轉至「📋 待洩車輛」
             switchTab('active');
             autoSync();
@@ -1775,7 +2669,15 @@
                                 action: "sample_record",
                                 id: r.id,
                                 date: r.date,
+                                doc_no: r.doc_no || '',
+                                flow_type: r.flow_type || '進料',
+                                grade: r.grade || '回收液',
+                                product_name: r.product_name || '',
+                                tank_no: r.tank_no || '',
                                 license_plate: r.license_plate,
+                                quantity: r.quantity || '',
+                                dept: r.dept || '',
+                                requester: r.requester || '',
                                 client_sample_time: r.client_sample_time || r.sample_time,
                                 s_url: s_url,
                                 sample_note: r.sample_note || ''
@@ -2174,5 +3076,8 @@
         headerEl.addEventListener('mouseleave', cancelPress);
     })();
 </script>
+<div style="text-align:right; font-size:11px; color:#64748b; padding:10px 16px 14px;">
+    Cloudflare D1 雲端正式版 ｜ v25.0-D1 ｜ 製作人 shihwei0809
+</div>
 </body>
 </html>
