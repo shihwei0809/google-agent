@@ -690,8 +690,9 @@ async def build_explainer_video(frames_info: list[tuple[Path, str, str]], voice_
             "-i", str(frame_path), "-i", str(mp3_path),
             "-t", f"{dur:.3f}",
             "-vf", "format=yuv420p",
+            "-af", f"adelay=150|150,apad=whole_dur={dur:.3f}",
             "-c:v", "libx264", "-preset", "medium", "-crf", "20",
-            "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
+            "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2",
             "-movflags", "+faststart", str(clip_path)
         ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         clips.append(clip_path)

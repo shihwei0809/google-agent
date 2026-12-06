@@ -554,7 +554,7 @@ def fill_prompt(page, prompt_text: str):
     print("[5/6] 填入 FPV 運鏡 Prompt ...")
     box = page.get_by_role("textbox", name=re.compile(r"你想製作什麼內容|What do you want|prompt", re.I)).first
     if not box.is_visible(timeout=2000):
-        box = page.locator("textarea, [contenteditable='true']").last
+        box = page.locator("textarea:not(.g-recaptcha-response):visible, [contenteditable='true']:visible").last
     box.click(force=True)
     page.keyboard.press("Control+A")
     page.keyboard.press("Backspace")

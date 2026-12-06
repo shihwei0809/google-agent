@@ -1,5 +1,23 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-06 回收液入料記錄 v26 F25 BreezyVoice 台灣國語重配、音畫同步修復、路線 B 微電影混剪版與共用工具修復)
+* **專案位置**：`回收液入料記錄\docs\`、`blender_3d_demo\recycle_v26_cinema\`、`.agents\skills\sop-cinema-video\scripts\`、`blender_3d_demo\auto_upload_flow.py`
+* **已完成開發與驗證**：
+  1. **回收液入料記錄 v26 F25 BreezyVoice 台灣國語重配與音畫同步修復**：
+     - 建立 `回收液入料記錄\docs\v26_visual_assets\v26_voice_jobs.json`（台灣讀音正規化，4 seeds 挑音），以免費 Colab T4 跑完聯發科 **BreezyVoice** 產出 `voice_01`～`voice_08.mp3`（存於 `voice_f25_breezy\`）。
+     - 修復 `build_v26_visual_guide_and_video.py` 音訊比視訊短 0.65s 導致 `concat` 累積提早 4.5s 之問題：加上 `-af f"adelay=150|150,apad=whole_dur={dur:.3f}"` 與 `-ac 2`，使 `回收液入料記錄_v26_操作講解影片.mp4`（98.45s）音畫誤差降至 `0.036s`。
+  2. **路線 B 微電影過場 3 鏡生成與混剪成片**：
+     - 產出 `回收液入料記錄_v26_Flow_Agent_電影混剪指令包.md` 與 `blender_3d_demo\recycle_v26_cinema\storyboard.json`（Flow 專案 `ea0c7c7a-2419-406d-a789-5bc0e973b086`），生成 `s01`～`s03`（360p 省點模式，含完整化學 PPE 防護衣／防毒面具、軟管接妥入料泵浦、1/2" 朝下細小排氣閥氣液霧氣複查）。
+     - 建立 `build_v26_route_b_cinema.py` 混剪輸出 `回收液入料記錄_v26_路線B微電影混剪版.mp4`（`1280×720`、122.58s、音畫誤差 `0.036s`）。
+  3. **共用工具修復**：
+     - 修復 `.agents\skills\sop-cinema-video\scripts\colab_t4_voice.py`（`bv_dir` 筆誤改為 `bv_code`、補齊 `--no-deps` 遺漏之 `urllib3`/`llvmlite`/`cloudpickle` 等相依套件、擷取並印出 `worker.py` stderr）。
+     - 修復 `blender_3d_demo\auto_upload_flow.py` 第 557 行 `fill_prompt` 誤選隱藏 `g-recaptcha-response` 文字框問題，改為過濾 `:visible`。
+* **避坑指南**：
+  - `ffmpeg -f concat -c copy` 串接靜態圖＋語音片段時，務必使用 `apad=whole_dur` 讓每段音訊與視訊完全等長，否則每段結尾靜音會被跳過導致音訊累積提早。
+  - 若後續取得現場實際「軟管接泵浦＋1/2" 排氣閥」與儲槽液位計照片，可將實景圖加入 `recycle_v26_cinema\storyboard.json` 重新洗 `v01`～`v03` 後重跑 `build_v26_route_b_cinema.py`。
+
+---
+
 ## 今日進度與交接事項 (2026-12-04～2026-12-05 鴻勝數位三核心 MV 台灣口音/對嘴實測與還原、Colab/Kaggle 一體化模板建置、Antigravity CLI 安裝)
 * **專案位置**：`blender_3d_demo\three_systems_mv\`、`.agents\skills\sop-cinema-video\`
 * **已完成開發與驗證**：

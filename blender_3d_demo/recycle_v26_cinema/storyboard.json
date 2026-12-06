@@ -1,0 +1,49 @@
+{
+  "title": "回收液入料記錄 v26｜路線 B 微電影過場（放櫃尾車重空複查）",
+  "duration_sec": 24.0,
+  "actors": [
+    "f25",
+    "m25"
+  ],
+  "scenes": [
+    {
+      "id": "s01",
+      "section": "放櫃尾車難辨重空（開場痛點）",
+      "start": 0.0,
+      "end": 8.0,
+      "chars": [
+        "m25"
+      ],
+      "actor_label": "M25 許承恩｜現場操作員（全套化學PPE）",
+      "flow_clip": "flow_clips/s01_flow.mp4",
+      "flow_prompt_en": "35mm cinematic wide-to-medium shot at an early morning Taiwanese petrochemical plant unloading bay, strict 180-degree axis lock: a detached stainless-steel chemical tank trailer with NO tractor cab (resting on landing legs) is ALWAYS on frame-right, and tall silver vertical storage tanks with blue pipe racks are ALWAYS on frame-left, NO left-right mirror flip. The exact 28-year-old Taiwanese male operator (M25) wearing full chemical PPE: white industrial hard hat, clear splash-proof safety goggles, half-face dual-cartridge organic-vapor respirator gas mask, bright yellow hooded chemical-resistant protective coverall suit, dark-green chemical-resistant rubber gloves, and black safety boots. Standing center-left, he looks up at the silent cabless tank trailer on frame-right, steps closer to lightly tap the stainless-steel tank wall with his gloved hand and listens, unable to tell whether the trailer is still full or empty. Confused, he pulls a smartphone from his suit pocket to check the system record. Cool dawn blue ambient light mixed with warm sodium plant lights, photorealistic 24fps, smooth slow dolly-in, no on-screen text or subtitles."
+    },
+    {
+      "id": "s02",
+      "section": "手機紅底置頂一眼辨識重櫃（轉折解方）",
+      "start": 8.0,
+      "end": 16.0,
+      "chars": [
+        "f25",
+        "m25"
+      ],
+      "actor_label": "F25 林若晴 & M25 許承恩｜系統查核與入料前拍照",
+      "flow_clip": "flow_clips/s02_flow.mp4",
+      "flow_prompt_en": "35mm cinematic medium close-up at the same dawn petrochemical unloading bay, preserving the exact 180-degree axis (the cabless stainless-steel tank trailer stays softly blurred in the background on frame-right, storage tanks and pipe racks on frame-left, NO mirror flip). The exact 27-year-old Taiwanese female plant coordinator (F25) wearing full PPE: white hard hat, clear safety goggles, dual-cartridge respirator gas mask, light-gray chemical-resistant protective suit, and dark-blue chemical gloves stands on frame-left beside M25 (in bright yellow chemical suit, goggles, and respirator). Both look at a glowing smartphone screen held between them showing a high-contrast red alert banner and checklist layout (abstract UI only, no readable small text). F25 taps a blue button with her gloved finger, they nod in confirmation, and M25 raises his smartphone toward the tank trailer on frame-right and storage tank level gauge on frame-left to take pre-unloading verification photos. Smooth push-in, crisp morning rim light on helmets and PPE, photorealistic 24fps, no on-screen text or subtitles."
+    },
+    {
+      "id": "s03",
+      "section": "軟管接妥入料泵浦＋1/2吋朝下排氣閥確認卸空（結尾）",
+      "start": 16.0,
+      "end": 24.0,
+      "chars": [
+        "m25",
+        "f25"
+      ],
+      "actor_label": "M25 許承恩 & F25 林若晴｜軟管接泵浦與1/2吋排氣口複查",
+      "flow_clip": "flow_clips/s03_flow.mp4",
+      "flow_prompt_en": "35mm cinematic medium shot in bright morning sunlight at the same Taiwanese petrochemical unloading bay, preserving the exact 180-degree axis (stainless-steel cabless tank trailer ALWAYS on frame-right, industrial unloading feed pump, storage tanks and blue pipe rack ALWAYS on frame-left, NO mirror flip). BOTH M25 and F25 wear 100% full chemical PPE with zero street clothes visible: white hard hat, sealed clear splash goggles, dual-cartridge organic-vapor respirator gas mask firmly strapped over nose and mouth, full-body hooded chemical protective suit zipped to the neck (bright yellow for M25, light-gray for F25), thick chemical rubber gloves, and black safety boots. A heavy flexible chemical transfer hose is already firmly coupled with camlock fittings between the tank trailer on frame-right and the stainless-steel unloading feed pump on frame-left. Beside the pump discharge manifold sits a tiny, finger-thin 1/2-inch (13mm) stainless-steel vent ball valve (NOT a large pipe) whose small outlet nozzle points STRAIGHT DOWNWARD toward the drip pan. M25 crouches beside the pump, carefully turns the small 1/2-inch vent valve handle with gloved fingers: a brief, very thin downward wisp of gas-liquid mist sprays straight down from the tiny 1/2-inch outlet, then stops completely with zero liquid dripping, proving the line and trailer are empty. M25 closes the small valve, stands up, and gives a clear single-hand thumbs-up gesture without removing gloves or respirator. On frame-left beside a standard analog tank level gauge (NO giant green checkmark sign or floating UI), F25 photographs the gauge with her smartphone and nods. Slow pull-back, photorealistic 24fps, no on-screen text or subtitles."
+    }
+  ],
+  "flow_project_url": "https://flow.google.com/project/ea0c7c7a-2419-406d-a789-5bc0e973b086"
+}

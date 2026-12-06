@@ -198,8 +198,8 @@ if ENGINE == "breezyvoice":
             "absl-py==2.5.0", "aiohttp", "antlr4-python3-runtime==4.9.3", "conformer==0.3.2",
             "diffusers==0.32.0", "einops==0.8.2", "fsspec==2024.12.0", "g2pw==0.1.1", "gdown==5.1.0",
             "huggingface-hub==0.36.2", "hydra-core==1.3.2", "hyperpyyaml==1.2.2", "inflect==7.3.1",
-            "librosa==0.10.2", "lazy_loader", "pooch", "decorator", "audioread", "joblib", "msgpack", "soxr", "lightning==2.2.4", "lightning-utilities", "torchmetrics", "matplotlib==3.7.5", "pyparsing", "cycler", "kiwisolver", "python-dateutil", "contourpy", "fonttools", "networkx==3.1", "requests", "regex", "numba", "tiktoken", "more-itertools", "pygments", "rich", "beautifulsoup4", "threadpoolctl", "importlib-metadata", "python-dotenv", "markdown-it-py", "pytz", "cffi", "coloredlogs", "flatbuffers", "annotated-types", "async-timeout", "attrs", "frozenlist", "multidict", "propcache", "yarl", "pyarrow",
-            "numpy==1.26.4", "omegaconf==2.3.0", "onnxruntime-gpu", "openai-whisper==20231117",
+            "librosa==0.10.2", "lazy_loader", "pooch", "decorator", "audioread", "joblib", "msgpack", "soxr", "lightning==2.2.4", "lightning-utilities", "torchmetrics", "matplotlib==3.7.5", "pyparsing", "cycler", "kiwisolver", "python-dateutil", "contourpy", "fonttools", "networkx==3.1", "requests", "urllib3", "charset-normalizer", "idna", "certifi", "regex", "numba", "tiktoken", "more-itertools", "pygments", "rich", "beautifulsoup4", "threadpoolctl", "importlib-metadata", "python-dotenv", "markdown-it-py", "pytz", "cffi", "coloredlogs", "flatbuffers", "annotated-types", "async-timeout", "attrs", "frozenlist", "multidict", "propcache", "yarl", "pyarrow",
+            "numpy==1.26.4", "llvmlite", "cloudpickle", "omegaconf==2.3.0", "onnxruntime-gpu", "openai-whisper==20231117",
             "opencc-python-reimplemented==0.1.7", "packaging==24.2", "pandas", "pillow",
             "protobuf==4.25.0", "pydantic==2.7.0", "pydantic-core==2.18.1", "pydantic-settings==2.7.0",
             "pyyaml", "rich==13.7.1", "ruamel-yaml==0.17.40", "ruamel-yaml-clib==0.2.15",
@@ -210,7 +210,7 @@ if ENGINE == "breezyvoice":
     if not (bv_model / "llm.pt").exists():
         from huggingface_hub import snapshot_download
         snapshot_download("MediaTek-Research/BreezyVoice-300M", revision="e33b502e0ac21c16b0ee0d00df66ac3fa737393d", local_dir=str(bv_model))
-    g2pw_dir = bv_dir / "code" / "G2PWModel"
+    g2pw_dir = bv_code / "G2PWModel"
     if not (g2pw_dir / "version").exists():
         from huggingface_hub import snapshot_download
         snapshot_download("alextomcat/G2PWModel", local_dir=str(g2pw_dir))
@@ -388,7 +388,11 @@ for j in spec['jobs']:
         torchaudio.save(str(dst), out['tts_speech'], 22050)
         print('OK', dst.name, flush=True)
 ''', encoding='utf-8')
-    subprocess.run(['/content/BreezyVoice/venv/bin/python', str(WORKER), str(SEEDS)], check=True)
+    subprocess.run(['uv', 'pip', 'install', '-q', '--python', '/content/BreezyVoice/venv/bin/python', 'urllib3', 'charset-normalizer', 'idna', 'certifi', 'llvmlite', 'cloudpickle', 'humanfriendly', 'sympy', 'mpmath', 'filelock', 'jinja2', 'markupsafe', 'typing-extensions', 'six', 'zipp', 'platformdirs', 'psutil', 'numpy==1.26.4'], check=False)
+    _r = subprocess.run(['/content/BreezyVoice/venv/bin/python', str(WORKER), str(SEEDS)], capture_output=True, text=True)
+    if _r.stdout: print(_r.stdout, flush=True)
+    if _r.stderr: print(_r.stderr, flush=True)
+    if _r.returncode != 0: raise subprocess.CalledProcessError(_r.returncode, _r.args)
 else:
     WORKER.write_text('''import json, re, sys
 from pathlib import Path
