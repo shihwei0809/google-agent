@@ -1,5 +1,41 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-04～2026-12-05 鴻勝數位三核心 MV 台灣口音/對嘴實測與還原、Colab/Kaggle 一體化模板建置、Antigravity CLI 安裝)
+* **專案位置**：`blender_3d_demo\three_systems_mv\`、`.agents\skills\sop-cinema-video\`
+* **已完成開發與驗證**：
+  1. **Colab / Kaggle 免費 T4 台灣口音配音＋LatentSync AI 對嘴一體化模板**：
+     - 新增 `.agents\skills\sop-cinema-video\templates\colab_t4_voice_lipsync.ipynb` 與 `kaggle_t4_voice_lipsync.ipynb`（並同步至 `three_systems_mv\` 與 `SKILL.md`），支援「先傳檔後全自動跑到底」、雙人同框左右分軌獨立對嘴縫合、`/tmp` 空間隔離與 `MPLBACKEND=Agg` 子程序相容。
+     - 新增 `three_systems_mv\一鍵打包對嘴素材_開啟Colab.bat`（純 ASCII + CRLF）。
+     - 更新 `build_three_systems_mv.py` 支援自動偵測 `lipsynced_clips/` 與 `final_audio/` 備援路徑。
+  2. **Kaggle CLI 全自動跑通與成片還原**：
+     - 完成 Kaggle API Token (`%USERPROFILE%\.kaggle\access_token`) 設定與手機驗證，成功透過 `kaggle kernels push` 雙 T4 跑完 `three-systems-mv-voice-lipsync` 并拉回成品合成。
+     - 因 VoxCPM2 捏聲接力 BreezyVoice 二次克隆＋LatentSync 裁切接縫聽感／銜接不如 Flow 原生自然，依使用者指示將 Kaggle 產出移入 `three_systems_mv\_archive_kaggle_lipsync\` 歸檔，重新執行 `build_three_systems_mv.py` **完整恢復原版 `鴻勝數位三核心_介紹MV_1080p.mp4`（74.16s）**。
+     - 產出 `r01`～`r03` Google `gTTS` 台灣國語試聽檔至 `three_systems_mv\_voice_preview\`（不動原版 MV）。
+  3. **本機安裝 Antigravity CLI (`agy`)**：
+     - 透過官方腳本安裝 `agy 1.5.25` 至 `C:\Users\C606\AppData\Local\agy\bin\agy.exe`。
+* **避坑指南**：
+  - `edge-tts` 在公司網路環境會觸發 `ConnectionClosedBeforeAudio (1006)`；若需更擬真台灣口音旁白（建議僅加在 `r01`～`r03` 實機操作段，不動 `s01`～`s05` Flow 原生人物段），可改用 `GEMINI_API_KEY` 呼叫 Gemini TTS 或乾淨真人單層克隆。
+  - `.bat` 檔必須以純 ASCII 或正確編碼搭配 Windows `CRLF` (`\r\n`) 寫入，且 `echo` 內不可出現未跳脫的 `>`。
+
+---
+
+## 今日進度與交接事項 (2026-12-04 全專案 Cloudflare D1 / R2 盤點、說明書與大廳 D1 資訊整合＋永久登記規範上線)
+* **專案位置**：根目錄 `D1_資料庫與資料表全域對照總表.md`、`說明書\`、`.agents\AGENTS.md`、中央大腦 `my-ai-brain\INSTRUCTIONS.md`
+* **已完成更新與驗證**：
+  1. **全專案 19 個 `wrangler.toml` / `wrangler.jsonc` 盤點與總表更新**：
+     - 更新 `D1_資料庫與資料表全域對照總表.md` 至最新現役 **6 / 10 座 D1**（`hs-material-report-db`、`egups-db`、`weather-monitor-db`、`qc-db`、`storage-rack-db`、`event-checkin-db`），補齊每座資料庫的 UUID、Pages 正式網址、R2 Bucket、資料表前綴、非 D1 專案及 11/26 已刪除歷史庫紀錄。
+     - 同步建立說明書中心版本 `說明書\第三類_AI代理與指南企劃\Cloudflare_D1_資料庫與專案對照總表_說明書.md`。
+  2. **既有 D1 專案說明書與專案大廳同步標註**：
+     - 於 6 份既有 D1 專案說明書補齊 `## ☁️ Cloudflare 雲端架構與 D1 資料庫資訊` 區塊（回收液入料記錄、三合一單 COA 核對、QC 看板、IPA 排程、溫度通報、保養品 AI 網站）。
+     - 於 `說明書\index.html` 對應專案卡片補上 `🗄️ D1: <資料庫名>` 標籤，並新增「📊 Cloudflare D1 資料庫與專案全域對照總表」專屬卡片。
+     - 執行 `portal_tools\compile_manuals.py` 重新編譯 `說明書\manuals_db.js`（42 份說明書經 Node.js 驗證載入正常，7 份含完整 D1 資訊可供即時全文檢索）。
+  3. **寫入永久 AI 規範（Rule 9）**：
+     - 於 `.agents\AGENTS.md`、`C:\Users\C606-PC\.ai\INSTRUCTIONS.md` 與 `my-ai-brain\INSTRUCTIONS.md` 新增「說明書與大廳強制登記 Cloudflare D1 / R2 資料庫資訊規範」，往後建立或修改 D1/R2 專案與說明書時將自動同步更新。
+* **待辦延續**：
+  - `回收液入料記錄 v24.2-D1` 仍待 Cloudflare OAuth 網路恢復後執行部署（`回收液入料記錄\3_Cloudflare_D1版\一鍵部署至Cloudflare.bat`）。
+
+---
+
 ## 今日進度與交接事項 (2026-12-03 下午：回收液入料記錄 v24.2-D1 零閃爍快取＋30秒自動更新、勝一化工里程碑優化 PPTX 產出、地端伺服器遷移架構評估)
 * **專案位置**：`回收液入料記錄\`（`3_Cloudflare_D1版\` 與 `勝一化工_里程碑_優化簡報.pptx`）
 * **已完成開發與產出**：

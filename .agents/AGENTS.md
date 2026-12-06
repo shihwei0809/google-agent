@@ -140,3 +140,12 @@ set PKG[3]=openpyxl|openpyxl
 set PKG_COUNT=4
 ```
 **不得要求使用者自行修改 bat 檔內容。**
+## 9. 說明書與大廳強制登記 Cloudflare D1 / R2 資料庫資訊規範
+為方便後續維運與跨專案反查「哪個系統使用哪座 Cloudflare D1 資料庫」，凡建立、修改 Cloudflare D1 / R2 專案或更新任何說明書時，AI 助理**必須自動同步執行**：
+1. **專案說明書與 `README.md` 必備區塊**：在該專案的 `README.md` 與 `說明書/` 對應說明書中，必須加入 `## ☁️ Cloudflare 雲端架構與 D1 資料庫資訊` 區塊，明確列出：
+   - **Pages 正式網址與專案名**（如 `https://recycle-portal.pages.dev`）
+   - **D1 資料庫名稱、Database UUID 與 Binding**（如 `egups-db` / `b87a145c-...` / `DB`）
+   - **R2 Bucket / KV / Workers AI**（若有使用）
+   - **主要資料表與專屬前綴**（如 `wi_*`、`race_*`、`sk_*`）
+2. **雙處全域總表同步更新**：同步更新根目錄 `D1_資料庫與資料表全域對照總表.md` 及 `說明書/第三類_AI代理與指南企劃/Cloudflare_D1_資料庫與專案對照總表_說明書.md`。
+3. **專案大廳同步標註與編譯**：在 `說明書/index.html` 的 `projectsData` 對應專案卡片 `tags` 中標註 `🗄️ D1: <資料庫名稱>`，並執行 `python portal_tools/compile_manuals.py` 重新編譯 `manuals_db.js`。

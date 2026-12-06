@@ -3,6 +3,15 @@
 > 🔗 **GitHub 專案庫**：[shihwei0809/google-agent/tree/main/三合一單-to-PHP-Migration](https://github.com/shihwei0809/google-agent/tree/main/三合一單-to-PHP-Migration)
 
 
+
+## ☁️ Cloudflare 雲端架構與 D1 資料庫資訊
+- **Pages 正式網址**：`https://coa-check-pwa.pages.dev`（專案名：`coa-check-pwa`）
+- **D1 資料庫**：`egups-db`（UUID：`b87a145c-937d-430b-94f0-1962255abd04`，Binding：`DB`）
+- **R2 物件儲存**：`coa-check-photos`（Binding：`PHOTOS`）
+- **主要資料表**：`coa_verification_logs`, `DataStore`, `ArchiveStore`
+
+---
+
 ## 專案簡介
 本指南與代碼用於將舊有的「三合一出貨確認單」系統（基於 Excel 巨集與 GAS），遷移至以 PHP + SQL 為架構的本地化工廠中央系統中。
 

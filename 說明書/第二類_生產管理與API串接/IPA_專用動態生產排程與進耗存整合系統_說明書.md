@@ -5,6 +5,14 @@
 
 ---
 
+
+## ☁️ Cloudflare 雲端架構與 D1 資料庫資訊
+- **Pages 正式網址**：`https://ipa-pwa-app.pages.dev`（專案名：`ipa-pwa-app`）
+- **D1 資料庫**：`qc-db`（UUID：`a4cbfe74-f067-462b-b70a-be242f9fafb9`，Binding：`DB`）
+- **主要資料表**：`ipa_data`, `ipa_archives`, `T100_Orders`, `recycle_records`
+
+---
+
 ## 專案簡介
 本專案為彰濱廠與崙尾廠 IPA 電子級化學品生產排程、槽位進耗存平衡、日報重量自動換算與產銷模擬之旗艦級整合系統。採用 **Cloudflare Pages Advanced Mode (`_worker.js`) + Cloudflare D1 Database** 雲端架構，徹底解決跨電腦資料同步問題，支援即時試算、產銷排產、赤字累積計算與多分頁 Excel 日報一鍵匯入。
 
