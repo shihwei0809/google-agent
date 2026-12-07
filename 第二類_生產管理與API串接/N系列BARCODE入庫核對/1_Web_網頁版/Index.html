@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+      /* --- 乾淨版樣式 (v52.0 動態廠區與綠底入庫識別版) --- */
+      body { font-family: 'Noto Sans TC', sans-serif; background-color: #f0f2f5; padding: 10px; margin: 0; color: #444; }
+      .container { max-width: 600px; margin: 0 auto; padding-bottom: 120px; }
+      h3 { text-align: center; color: #1a73e8; margin-bottom: 5px; font-weight: 700; font-size: 20px; }
+      
+      .link-bar { text-align: right; margin-bottom: 15px; }
+      .link-btn { 
+        background: #e8f0fe; color: #1a73e8; padding: 8px 15px; border-radius: 20px; 
+        font-weight: bold; font-size: 14px; border: 1px solid #d2e3fc; cursor: pointer; display: inline-block;
+      }
+      .link-btn:hover { background-color: #d2e3fc; }
+
+      .top-control-bar { margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .mode-switch { display: flex; gap: 5px; width: 100%; justify-content: space-between; }
+      
+      .mode-option {
+        background: white; padding: 10px 2px; border: 1px solid #dadce0; border-radius: 8px; cursor: pointer;
+        font-size: 13px; font-weight: bold; color: #5f6368; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        flex: 1; text-align: center; height: 50px;
+      }
+      .mode-option.active { border: 2px solid #1a73e8; background: #e8f0fe; color: #1a73e8; }
+      input[type="radio"] { display: none; }
+      
+      .select-wrapper { display: flex; align-items: center; background: #fff; border: 1px solid #dadce0; border-radius: 8px; padding: 0 10px; height: 50px; flex: 1; }
+      .select-label { font-size: 20px; font-weight: bold; color: #1a73e8; margin-right: 8px; white-space: nowrap; }
+      .custom-select { border: none; background: transparent; font-size: 18px; font-weight: bold; color: #333; outline: none; width: 100%; cursor: pointer; }
+
+      .qty-wrapper { display: none; margin-top: 5px; background: #fff8e1; border: 2px solid #fbbc04; }
+      .card { background: white; border-radius: 12px; padding: 15px; margin-bottom: 15px; border-left: 5px solid #ccc; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+      .c-blue { border-left-color: #4285f4; } .c-green { border-left-color: #34a853; }
+      .input-group { margin-bottom: 12px; width: 100%; }
+      .input-group label { font-size: 13px; color: #5f6368; display: block; margin-bottom: 4px; }
+      .input-wrapper { position: relative; display: flex; align-items: center; }
+      .input-wrapper input { width: 100%; padding: 12px 75px 12px 12px; border: 1px solid #dadce0; border-radius: 8px; font-size: 16px; height: 48px; background: #fff; }
+      .input-wrapper input:focus { border-color: #4285f4; border-width: 2px; outline: none; background-color: #e8f0fe; }
+      .dest-group { margin-top: 5px; margin-bottom: 12px; border: 2px dashed #fbbc04; padding: 5px; border-radius: 8px; background-color: #fffdf5; display: none; }
+      .dest-group label { color: #d93025; font-weight: bold; }
+      .action-icons { position: absolute; right: 6px; display: flex; gap: 6px; }
+      .icon-btn { cursor: pointer; border-radius: 6px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+      .scan-btn { background-color: #e8f0fe; color: #1a73e8; }
+      .clear-btn { background-color: #fce8e6; color: #d93025; }
+      .hidden-force { display: none !important; }
+      #reader-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 9999; display: none; flex-direction: column; align-items: center; justify-content: center; }
+      #reader { width: 90%; max-width: 500px; background: #000; }
+      .btn-check { width: 100%; padding: 15px; background: #1a73e8; color: white; font-size: 18px; font-weight: bold; border: none; border-radius: 8px; margin-top: 10px; }
+      #result { position: fixed; bottom: 20px; left: 5%; right: 5%; width: 90%; padding: 15px; border-radius: 12px; display: none; z-index: 999; text-align: center; }
+      .success { background-color: #e6f4ea; color: #137333; border: 1px solid #ceead6; } 
+      .error { background-color: #fce8e6; color: #c5221f; border: 1px solid #fad2cf; text-align: left !important; }
+    </style>
+  </head>
+  <body onload="initPage()">
+    <div id="reader-modal"><div id="reader"></div><button onclick="stopScanner()" style="margin-top:20px;padding:10px 30px;">關閉</button></div>
+
+    <div class="container">
+      <h3 style="background:#137333; color:#fff; padding:10px 12px; border-radius:10px; margin-top:0;">
+        📥 N系列BARCODE現場作業檢點【入庫】
+      </h3>
+      
+      <div class="link-bar">
+        <button onclick="toQueryPage()" class="link-btn">📊 查詢現場作業紀錄</button>
+      </div>
+
+      <div class="top-control-bar">
+        <div class="mode-switch">
+          <label class="mode-option active" id="opt-full"><input type="radio" name="checkMode" value="field_full" checked><span>整板</span></label>
+          <label class="mode-option" id="opt-az"><input type="radio" name="checkMode" value="field_az"><span>AZ</span></label>
+          <label class="mode-option" id="opt-loose"><input type="radio" name="checkMode" value="field_loose"><span>散桶</span></label>
+        </div>
+        
+        <div class="select-wrapper">
+          <span class="select-label">場所:</span>
+          <select id="workLocation" class="custom-select" onchange="saveLocation()">
+            <option value="彰濱一廠">彰濱一廠</option>
+            <option value="彰濱二廠">彰濱二廠</option>
+          </select>
+        </div>
+
+        <div class="qty-wrapper select-wrapper" id="qty-wrapper">
+          <span class="select-label">數量:</span>
+          <select id="barrelCount" class="custom-select" onchange="updateLayout()">
+            <option value="1">1 桶</option><option value="2">2 桶</option><option value="3">3 桶</option>
+          </select>
+        </div>
+      </div>
+
+      <script>
+        // 【重要修正】安全的跳轉方式
+        function toQueryPage() {
+          // 呼叫後端 getScriptUrl()，成功後拿到 url 再跳轉
+          google.script.run.withSuccessHandler(function(url) {
+             window.top.location.href = url + "?page=query";
+          }).getScriptUrl();
+        }
+
+        function createInput(label, id, placeholder) {
+          return `<div class="input-group"><label>${label}</label><div class="input-wrapper"><input type="text" id="${id}" placeholder="${placeholder}" autocomplete="off"><div class="action-icons"><div class="icon-btn scan-btn" onclick="startScanner('${id}')">📷</div><div class="icon-btn clear-btn" onclick="clearOne('${id}')">✕</div></div></div></div>`;
+        }
+        function createDestInput(id) {
+          return `<div class="input-group dest-group" id="wrap-${id}"><label>📍 出貨地 (限AZ)</label><div class="input-wrapper"><input type="text" id="${id}" placeholder="掃描出貨地 310651601" autocomplete="off"><div class="action-icons"><div class="icon-btn scan-btn" onclick="startScanner('${id}')">📷</div><div class="icon-btn clear-btn" onclick="clearOne('${id}')">✕</div></div></div></div>`;
+        }
+      </script>
+
+      <div class="card" style="border-left: 5px solid #fbbc04;">
+        <div class="card-title">📦 1. 料號與保存期限條碼</div>
+        <script>document.write(createInput('料號與保存期限條碼','f_box','掃描長條碼'));</script>
+      </div>
+
+      <div class="card c-blue">
+        <div class="card-title">🛢️ 2. 現場作業桶槽</div>
+        
+        <div class="input-row">
+          <script>document.write(createInput('桶1 批號','f0','掃描QR'));</script>
+          <script>document.write(createDestInput('d0'));</script>
+          <script>document.write(createInput('桶1 料號','f1','掃描貼紙'));</script>
+        </div>
+
+        <div id="row-tank-2">
+           <hr style="margin:10px 0; border:0; border-top:1px dashed #ccc;">
+           <script>document.write(createInput('桶2 批號','f2','掃描QR'));</script>
+           <script>document.write(createDestInput('d1'));</script>
+           <script>document.write(createInput('桶2 料號','f3','掃描貼紙'));</script>
+        </div>
+
+        <div id="row-tank-3">
+           <hr style="margin:10px 0; border:0; border-top:1px dashed #ccc;">
+           <script>document.write(createInput('桶3 批號','f4','掃描QR'));</script>
+           <script>document.write(createDestInput('d2'));</script>
+           <script>document.write(createInput('桶3 料號','f5','掃描貼紙'));</script>
+        </div>
+
+        <div id="row-tank-4">
+           <hr style="margin:10px 0; border:0; border-top:1px dashed #ccc;">
+           <script>document.write(createInput('桶4 批號','f6','掃描QR'));</script>
+           <script>document.write(createDestInput('d3'));</script>
+           <script>document.write(createInput('桶4 料號','f7','掃描貼紙'));</script>
+        </div>
+      </div>
+
+      <div class="card c-green" id="card-master">
+        <div class="card-title">🧩 3. 四合一標籤</div>
+        <script>document.write(createInput('四合一 料號','f8','掃描'));</script>
+        <div class="input-row" style="margin-top:10px;"><script>document.write(createInput('4in1 批號1','f9','掃描'));</script><script>document.write(createInput('4in1 批號2','f10','掃描', 'wrap-batch-2'));</script></div>
+        <div class="input-row"><script>document.write(createInput('4in1 批號3','f11','掃描', 'wrap-batch-3'));</script><script>document.write(createInput('4in1 批號4','f12','掃描', 'wrap-batch-4'));</script></div>
+      </div>
+
+      <button class="btn-check" onclick="handleSubmit()">🚀 巡檢核對並存檔</button>
+      <button class="btn-clear" onclick="manualClear()">清空重掃</button>
+    </div>
+    
+    <div id="result"></div>
+
+    <script>
+      var currentMode = 'field_full';
+      var html5QrCode;
+      var currentInputId = '';
+      var inputTimer = null;
+
+      function initPage() { 
+        setupAutoHide();
+        $('input[name="checkMode"]').change(function() { setMode(this.value); });
+        
+        // 載入儲存的場所
+        var savedLoc = localStorage.getItem('savedLocation');
+        if (savedLoc) { document.getElementById('workLocation').value = savedLoc; }
+
+        // 從試算表「條碼規則設定」動態載入廠區清單
+        google.script.run.withSuccessHandler(renderWorkLocations).getWorkLocations();
+
+        var defaultMode = 'field_full';
+        $('input[value="' + defaultMode + '"]').prop('checked', true);
+        setMode(defaultMode);
+        setupSmartJump();
+        setTimeout(function() { var fb = document.getElementById('f_box'); if(fb) fb.focus(); }, 300);
+      }
+
+      function renderWorkLocations(locations) {
+        if (!Array.isArray(locations) || locations.length === 0) return;
+        var sel = document.getElementById('workLocation');
+        if (!sel) return;
+        var savedLoc = localStorage.getItem('savedLocation') || sel.value;
+        sel.innerHTML = '';
+        locations.forEach(function(loc) {
+          var opt = document.createElement('option');
+          opt.value = loc;
+          opt.textContent = loc;
+          sel.appendChild(opt);
+        });
+        if (savedLoc && locations.indexOf(savedLoc) !== -1) {
+          sel.value = savedLoc;
+        }
+      }
+
+      function saveLocation() { localStorage.setItem('savedLocation', document.getElementById('workLocation').value); }
+
+      function setupSmartJump() {
+        document.addEventListener('input', function(e) {
+          if (e.target.tagName === 'INPUT' && e.target.type === 'text') {
+            if (inputTimer) clearTimeout(inputTimer);
+            inputTimer = setTimeout(function() { if (e.target.value.trim() !== "") handleInputComplete(e.target.id, e.target.value.trim()); }, 100); 
+          }
+        });
+        document.addEventListener('keydown', function(e) {
+          if (e.target.tagName === 'INPUT' && e.target.type === 'text' && e.key === 'Enter') {
+             e.preventDefault();
+             if (inputTimer) clearTimeout(inputTimer);
+             handleInputComplete(e.target.id, e.target.value.trim());
+          }
+        });
+      }
+
+      function handleInputComplete(inputId, value) { document.getElementById(inputId).value = value; jumpToNext(inputId); }
+
+      function jumpToNext(currentId) {
+        var inputs = Array.from(document.querySelectorAll('input[type=text]'));
+        var visibleInputs = inputs.filter(input => input.offsetParent !== null && input.offsetWidth > 0 && input.offsetHeight > 0);
+        var currentIndex = visibleInputs.findIndex(input => input.id === currentId);
+        if (currentIndex !== -1 && currentIndex < visibleInputs.length - 1) { visibleInputs[currentIndex + 1].focus(); }
+      }
+
+      function setupAutoHide() {
+         $(document).ready(function() {
+             $(document).on('click touchstart', function(e) { if (!$(e.target).closest('#result, .btn-check').length) if ($('#result').is(':visible')) $('#result').fadeOut(300); });
+             $('input, select').on('focus click', function() { if ($('#result').hasClass('error')) $('#result').fadeOut(300); });
+         });
+      }
+
+      function setMode(mode) {
+        currentMode = mode;
+        $('.mode-option').removeClass('active');
+        if (mode === 'field_full') $('#opt-full').addClass('active');
+        else if (mode === 'field_az') $('#opt-az').addClass('active');
+        else $('#opt-loose').addClass('active');
+        
+        if (mode === 'field_az') { $('.dest-group').show(); } else { $('.dest-group').hide(); }
+        updateLayout();
+      }
+
+      function updateLayout() {
+        var qtyWrapper = document.getElementById('qty-wrapper');
+        var qtySelect = document.getElementById('barrelCount');
+        var masterCard = document.getElementById('card-master');
+        var barrelCount = 4;
+
+        if (currentMode === 'field_full') {
+          qtyWrapper.style.display = 'none'; masterCard.style.display = 'block'; barrelCount = 4;
+        } else if (currentMode === 'field_az') {
+          qtyWrapper.style.display = 'none'; masterCard.style.display = 'none'; barrelCount = 4;
+        } else {
+          qtyWrapper.style.display = 'flex'; masterCard.style.display = 'none'; barrelCount = parseInt(qtySelect.value);
+        }
+
+        toggleVisibility('row-tank-2', barrelCount >= 2); 
+        toggleVisibility('row-tank-3', barrelCount >= 3); 
+        toggleVisibility('row-tank-4', barrelCount >= 4);
+        toggleVisibility('wrap-batch-2', barrelCount >= 2);
+        toggleVisibility('wrap-batch-3', barrelCount >= 3);
+        toggleVisibility('wrap-batch-4', barrelCount >= 4);
+      }
+      function toggleVisibility(id, show) { var el = document.getElementById(id); if (el) { if (show) el.classList.remove('hidden-force'); else el.classList.add('hidden-force'); } }
+
+      function startScanner(inputId) {
+        currentInputId = inputId;
+        document.getElementById('reader-modal').style.display = 'flex';
+        html5QrCode = new Html5Qrcode("reader");
+        html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 250 } },
+          (decodedText) => { document.getElementById(currentInputId).value = decodedText; stopScanner(); handleInputComplete(currentInputId, decodedText); },
+          () => {}).catch(err => { alert("無法啟動相機"); document.getElementById('reader-modal').style.display = 'none'; });
+      }
+      function stopScanner() { if(html5QrCode) html5QrCode.stop().then(() => { html5QrCode.clear(); document.getElementById('reader-modal').style.display = 'none'; }); else document.getElementById('reader-modal').style.display = 'none'; }
+      function clearOne(id) { var el = document.getElementById(id); if (el) { el.value = ""; el.focus(); } }
+
+      function handleSubmit() {
+        var inputs = document.querySelectorAll('input[type=text]');
+        inputs.forEach(function(input) { if (input.offsetParent === null) input.value = ""; });
+        
+        var locVal = document.getElementById('workLocation').value;
+        var fields = [];
+        
+        fields.push(document.getElementById('f_box').value);
+        for(var i=0; i<4; i++) {
+           fields.push(document.getElementById('f'+(i*2)).value);   
+           fields.push(document.getElementById('d'+i).value);       
+           fields.push(document.getElementById('f'+(i*2+1)).value); 
+        }
+        for(var i=8; i<=12; i++) { fields.push(document.getElementById('f'+i).value); }
+        
+        if(!fields[1] && !fields[4] && !fields[7] && !fields[10]){ alert("請至少掃描一桶!"); return; }
+        $('#result').hide();
+        
+        google.script.run.withSuccessHandler(onSuccess).withFailureHandler(onFailure).processAndSave({ 
+            fields: fields, 
+            mode: currentMode,
+            location: locVal 
+        });
+      }
+
+      function onSuccess(response) {
+        var resDiv = document.getElementById('result');
+        $(resDiv).removeClass('success error').show();
+        if (response.status === 'success') {
+          resDiv.className = 'success';
+          if (response.multiLengthNotice) {
+            resDiv.innerHTML = '✅ ' + response.message +
+              '<div style="margin-top:10px;"><button type="button" onclick="$(\'#result\').fadeOut(200)" style="padding:8px 18px;background:#e37400;color:#fff;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">確認已知悉</button></div>';
+            clearInputsOnly();
+            setTimeout(function(){ document.getElementById('f_box').focus(); }, 100);
+          } else {
+            resDiv.innerHTML = '✅ ' + response.message + '<br>(自動清空)';
+            clearInputsOnly();
+            setTimeout(function(){ document.getElementById('f_box').focus(); }, 100);
+            setTimeout(function(){ if ($(resDiv).hasClass('success')) $(resDiv).fadeOut(500); }, 3000);
+          }
+        } else {
+          resDiv.className = 'error'; resDiv.innerHTML = response.message.replace(/\n/g, '<br>');
+        }
+      }
+      function onFailure(error) { alert("錯誤: "+error); }
+      function clearInputsOnly() { $('input[type=text]').val(''); }
+      function manualClear() { clearInputsOnly(); $('#result').hide(); document.getElementById('f_box').focus(); }
+    </script>
+  </body>
+</html>

@@ -1,5 +1,15 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-07 季年報線上 AI 金鑰健檢確認、Flow Music PLUS 配樂方案規劃)
+* **專案位置**：`季年報資料\3_Cloudflare_D1版\`
+* **已完成確認與規劃**：
+  1. **季年報系統線上 `GEMINI_API_KEY` 檢查**：
+     - 實測 `https://hs-material-quarterly-report.pages.dev/api/health` 回傳 `{"ok":true,"mode":"CLOUDFLARE_D1","hasDb":true,"hasGeminiKey":true}`，確認雲端正式版已於 Cloudflare Pages 後端安全掛載 `GEMINI_API_KEY`（`functions/api/ocr.js` 代理呼叫），前端不暴露金鑰。
+  2. **Flow Music (`flowmusic.app`) 配樂方案**：
+     - 確認帳號具 PLUS 免費無限下載權限，後續可用於產出 SOP 教學片純音樂 BGM（搭配 `ffmpeg` 旁白自動閃避混音）及專案成果發表主題曲。
+
+---
+
 ## 今日進度與交接事項 (2026-12-06 回收液入料記錄 v26 F25 BreezyVoice 台灣國語重配、音畫同步修復、路線 B 微電影混剪版與共用工具修復)
 * **專案位置**：`回收液入料記錄\docs\`、`blender_3d_demo\recycle_v26_cinema\`、`.agents\skills\sop-cinema-video\scripts\`、`blender_3d_demo\auto_upload_flow.py`
 * **已完成開發與驗證**：

@@ -108,6 +108,105 @@
     ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #475569; }
     .print-only-header { display: none; }
+    /* ==================== 多套介面風格主題 ==================== */
+    body[data-theme="emerald"] {
+      background: linear-gradient(135deg, #041b15 0%, #06281f 50%, #0b1f1a 100%);
+      color: #e2f5ee;
+    }
+    body[data-theme="emerald"] .glass {
+      background: rgba(6, 44, 34, 0.78);
+      border-color: rgba(52, 211, 153, 0.22);
+    }
+    body[data-theme="emerald"] .tab-btn.active {
+      background: linear-gradient(135deg, #059669, #0d9488);
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+    }
+    body[data-theme="light"] {
+      background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 55%, #e2e8f0 100%);
+      color: #0f172a;
+    }
+    body[data-theme="amber"] {
+      background: linear-gradient(135deg, #fdfaf3 0%, #f7f0e1 55%, #efe5cf 100%);
+      color: #1c1917;
+    }
+    body[data-theme="light"] .glass {
+      background: rgba(255, 255, 255, 0.9);
+      border-color: #cbd5e1;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+    body[data-theme="amber"] .glass {
+      background: rgba(255, 253, 248, 0.92);
+      border-color: #d6c7a9;
+      box-shadow: 0 8px 24px rgba(120, 90, 40, 0.08);
+    }
+    body[data-theme="light"] .text-white:not(.tab-btn.active):not(.bg-sky-600):not(.bg-emerald-600):not(.bg-rose-500):not(.bg-indigo-600),
+    body[data-theme="light"] .text-slate-100,
+    body[data-theme="light"] .text-slate-200,
+    body[data-theme="amber"] .text-white:not(.tab-btn.active):not(.bg-sky-600):not(.bg-emerald-600):not(.bg-rose-500):not(.bg-indigo-600),
+    body[data-theme="amber"] .text-slate-100,
+    body[data-theme="amber"] .text-slate-200 {
+      color: #0f172a;
+    }
+    body[data-theme="light"] #pwa-install-banner .text-white,
+    body[data-theme="light"] #updateBanner .text-white,
+    body[data-theme="light"] .dark-slide .text-white,
+    body[data-theme="light"] .dark-slide .text-slate-100,
+    body[data-theme="light"] .dark-slide .text-slate-200,
+    body[data-theme="amber"] #pwa-install-banner .text-white,
+    body[data-theme="amber"] #updateBanner .text-white,
+    body[data-theme="amber"] .dark-slide .text-white,
+    body[data-theme="amber"] .dark-slide .text-slate-100,
+    body[data-theme="amber"] .dark-slide .text-slate-200 {
+      color: #ffffff;
+    }
+    body[data-theme="light"] .text-slate-300,
+    body[data-theme="light"] .text-slate-400,
+    body[data-theme="amber"] .text-slate-300,
+    body[data-theme="amber"] .text-slate-400 {
+      color: #475569;
+    }
+    body[data-theme="light"] .bg-slate-900,
+    body[data-theme="light"] .bg-slate-950,
+    body[data-theme="light"] .bg-slate-800,
+    body[data-theme="light"] .bg-slate-800\/70,
+    body[data-theme="light"] .bg-slate-800\/80,
+    body[data-theme="light"] .bg-slate-900\/50,
+    body[data-theme="light"] .bg-slate-900\/70,
+    body[data-theme="light"] select,
+    body[data-theme="light"] input,
+    body[data-theme="light"] textarea {
+      background-color: #ffffff;
+      color: #0f172a;
+      border-color: #cbd5e1;
+    }
+    body[data-theme="amber"] .bg-slate-900,
+    body[data-theme="amber"] .bg-slate-950,
+    body[data-theme="amber"] .bg-slate-800,
+    body[data-theme="amber"] .bg-slate-800\/70,
+    body[data-theme="amber"] .bg-slate-800\/80,
+    body[data-theme="amber"] .bg-slate-900\/50,
+    body[data-theme="amber"] .bg-slate-900\/70,
+    body[data-theme="amber"] select,
+    body[data-theme="amber"] input,
+    body[data-theme="amber"] textarea {
+      background-color: #fffcf5;
+      color: #1c1917;
+      border-color: #d6c7a9;
+    }
+    body[data-theme="light"] .tab-btn:not(.active),
+    body[data-theme="amber"] .tab-btn:not(.active) {
+      background: rgba(226, 232, 240, 0.75);
+      color: #334155;
+    }
+    body[data-theme="light"] .tab-btn:not(.active):hover,
+    body[data-theme="amber"] .tab-btn:not(.active):hover {
+      background: rgba(203, 213, 225, 0.9);
+      color: #0f172a;
+    }
+    body[data-theme="light"] ::-webkit-scrollbar-track { background: #e2e8f0; }
+    body[data-theme="light"] ::-webkit-scrollbar-thumb { background: #94a3b8; }
+    body[data-theme="amber"] ::-webkit-scrollbar-track { background: #efe5cf; }
+    body[data-theme="amber"] ::-webkit-scrollbar-thumb { background: #c2b08d; }
     @media print {
       @page { size: A4 landscape; margin: 10mm; }
       * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
@@ -146,14 +245,14 @@
 
   <!-- PWA 智慧安裝橫幅 -->
   <div id="pwa-install-banner"
-       class="hidden bg-gradient-to-r from-sky-700 to-indigo-700 text-white px-4 py-2.5 flex items-center justify-between gap-3 text-sm shadow">
+       class="hidden bg-gradient-to-r from-sky-700 to-indigo-700 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-sm shadow">
     <div class="flex items-center gap-2">
       <span class="text-lg">📱</span>
       <span>將「鴻勝資材部季年報分析系統」安裝為桌面 App，支援離線查詢與秒開！</span>
     </div>
     <div class="flex items-center gap-2 shrink-0">
       <button id="btnPwaInstall" class="bg-white text-sky-800 font-bold px-3.5 py-1 rounded-lg hover:bg-sky-50 transition">立即安裝</button>
-      <button onclick="document.getElementById('pwa-install-banner').classList.add('hidden')" class="text-white/80 hover:text-white px-2">✕</button>
+      <button id="btnPwaLater" onclick="dismissPwaInstallBanner()" class="bg-white/15 hover:bg-white/25 text-white font-semibold px-3 py-1 rounded-lg transition">稍後</button>
     </div>
   </div>
 
@@ -173,6 +272,13 @@
 
       <div class="flex items-center gap-2.5 flex-wrap">
         <span id="syncBadge" class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">🟢 狀態檢查中</span>
+        <select id="selTheme" onchange="applyTheme(this.value)" title="切換介面風格"
+                class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition cursor-pointer">
+          <option value="dark">🌌 深海戰情</option>
+          <option value="light">☀️ 商務明亮</option>
+          <option value="emerald">🌿 護眼森綠</option>
+          <option value="amber">🌅 暖灰護眼</option>
+        </select>
         <button onclick="openSettingsModal()" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition flex items-center gap-1.5">
           ⚙️ 設定 / AI OCR
         </button>
@@ -412,7 +518,7 @@
           <div>
             <h2 class="text-lg font-extrabold text-white">📤 拖曳上傳 BI PDF 或 Excel 自動解析</h2>
             <p class="text-xs text-slate-400 mt-1">
-              支援：<code class="text-sky-300">04.日報表-進貨一覽表</code>、<code class="text-sky-300">08.進貨(無小計)</code>、<code class="text-sky-300">07.月報表-月出貨明細日報表-ALL</code>、舊版 <code>.xls</code>、倉庫棧板表、以及 <strong>BI 匯出 PDF / 掃描 PDF (AI Vision OCR)</strong>
+              支援：<code class="text-sky-300">04.日報表-進貨一覽表</code>、<code class="text-sky-300">08.進貨(無小計)</code>、<code class="text-sky-300">07.月報表-月出貨明細日報表-ALL</code>、舊版 <code>.xls</code>、倉庫棧板表、<strong>多區塊/含空白欄通用季報表（自動拆解出貨/進貨/調撥）</strong>、以及 <strong>BI 匯出 PDF / 掃描 PDF (AI Vision OCR)</strong>
             </p>
           </div>
           <div class="flex items-center gap-3">
@@ -986,19 +1092,63 @@
     </div>
   </div>
 
-  <!-- 設定視窗 (Gemini API Key / 資料庫重置) -->
-  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass rounded-2xl max-w-lg w-full p-6 space-y-4 border border-slate-600">
+  <!-- 設定視窗 (Gemini API Key / 棧板換算 / 資料庫重置) -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="glass rounded-2xl max-w-3xl w-full p-6 space-y-4 border border-slate-600 my-auto">
       <div class="flex items-center justify-between">
-        <h3 class="text-lg font-extrabold text-white">⚙️ 系統設定與 AI Vision OCR</h3>
+        <h3 class="text-lg font-extrabold text-white">⚙️ 系統設定、棧板換算與 AI OCR</h3>
         <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
       </div>
-      <div class="space-y-3 text-sm">
+      <div class="space-y-4 text-sm">
         <div>
           <label class="block text-xs text-slate-300 font-semibold mb-1">Gemini API Key（僅於純前端模式掃描 PDF OCR 使用；雲端 D1 / 本機伺服器版會自動使用後端環境變數）</label>
           <input id="inpGeminiKey" type="password" placeholder="AIzaSy...（存於本機瀏覽器，絕不上傳 Git）"
                  class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
           <p class="text-[11px] text-slate-400 mt-1">模型降級鏈：<code>gemini-3.8-flash → 3.7 → 3.6 → 2.5 → 1.5</code></p>
+        </div>
+        <div class="pt-3 border-t border-slate-700 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="flex items-center gap-2 text-xs text-sky-300 font-bold cursor-pointer">
+              <input id="chkAutoPallet" type="checkbox" checked class="accent-sky-500" />
+              <span>🏭 明細上傳時自動推算「倉庫棧板數」</span>
+            </label>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="selPalletRounding" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white">
+                <option value="group_ceil">同單號+規格合併進位 (推薦)</option>
+                <option value="row_ceil">逐列無條件進位</option>
+                <option value="round">彙總四捨五入</option>
+              </select>
+              <button type="button" onclick="addPalletRuleRow()" class="text-[11px] px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">
+                ➕ 新增規格
+              </button>
+              <button type="button" onclick="resetPalletConfig()" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600">
+                ↺ 恢復預設換算表
+              </button>
+            </div>
+          </div>
+          <div class="max-h-64 overflow-y-auto rounded-xl border border-slate-700 bg-slate-950/70">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-slate-900 text-slate-300 sticky top-0">
+                <tr>
+                  <th class="py-2 px-2.5">規格關鍵字（逗號分隔）</th>
+                  <th class="py-2 px-2 w-20 text-center">實桶/板</th>
+                  <th class="py-2 px-2 w-20 text-center">空桶/板</th>
+                  <th class="py-2 px-2 w-24 text-center">單桶重(KG)</th>
+                  <th class="py-2 px-2 w-36">說明</th>
+                  <th class="py-2 px-2 w-10 text-center">刪</th>
+                </tr>
+              </thead>
+              <tbody id="palletRulesTbody" class="divide-y divide-slate-800"></tbody>
+            </table>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+            <span>💡 「實桶/板」填 <code>0</code> 代表不上棧板（如散裝、SAMPLE）。</span>
+            <label class="flex items-center gap-1.5 text-slate-300">
+              <span>無規格原料預設每板重 (KG)：</span>
+              <input id="inpRawKgPerPallet" type="number" step="10" min="0" value="840"
+                     class="w-20 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white text-right" />
+            </label>
+          </div>
         </div>
         <div class="pt-3 border-t border-slate-700 flex items-center justify-between">
           <button onclick="resetToSeedData()" class="text-xs px-3 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 border border-rose-500/40">
@@ -1018,5 +1168,8 @@
   <script src="seed_data.js"></script>
   <script src="pwa_offline_sync.js"></script>
   <script src="app.js"></script>
+  <footer class="max-w-7xl mx-auto px-4 pb-6 pt-2 text-right text-[11px] text-slate-400 no-print">
+    v1.10.2 ｜ 製作人 shihwei0809
+  </footer>
 </body>
 </html>

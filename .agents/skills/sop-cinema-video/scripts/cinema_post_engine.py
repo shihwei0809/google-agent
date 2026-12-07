@@ -23,7 +23,7 @@ import urllib.request
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 VIDEO_W, VIDEO_H = 1920, 1080
 FPS = 24
@@ -557,6 +557,549 @@ def render_cinema_flow_clip(
     finally:
         hud_png.unlink(missing_ok=True)
     return out_mp4
+
+
+def _render_sharp_figure(img_path: Path, box_w: int, box_h: int) -> Image.Image:
+    """Load and resize an image with Lanczos + UnsharpMask for crisp UI/form text."""
+    with Image.open(img_path) as im:
+        src = im.convert("RGBA")
+    sw, sh = src.size
+    scale = min(box_w / max(1, sw), box_h / max(1, sh))
+    nw = max(1, int(round(sw * scale)))
+    nh = max(1, int(round(sh * scale)))
+    resized = src.resize((nw, nh), Image.Resampling.LANCZOS)
+    return resized.filter(ImageFilter.UnsharpMask(radius=1.2, percent=120, threshold=2))
+
+
+def _draw_cinema_chrome(
+    overlay: Image.Image,
+    subtitle: str,
+    chapter_badge: str = "",
+    step_idx: int = 0,
+    total_steps: int = 0,
+) -> None:
+    """Draw 6px top progress bar, top-right chapter capsule, and bottom glass subtitle."""
+    od = ImageDraw.Draw(overlay)
+
+    if total_steps > 0 and step_idx > 0:
+        ratio = max(0.0, min(1.0, step_idx / total_steps))
+        od.rectangle([0, 0, VIDEO_W, 6], fill=(15, 23, 42, 160))
+        od.rectangle([0, 0, int(round(VIDEO_W * ratio)), 6], fill=(245, 158, 11, 235))
+
+    if chapter_badge:
+        b_font = _get_font(22, bold=True)
+        bw = int(od.textlength(chapter_badge, font=b_font)) + 44
+        bx1 = VIDEO_W - bw - 36
+        od.rounded_rectangle(
+            [bx1, 24, VIDEO_W - 36, 70],
+            radius=22,
+            fill=(15, 23, 42, 185),
+            outline=(245, 158, 11, 210),
+            width=2,
+        )
+        od.text((bx1 + 22, 34), chapter_badge, fill=(248, 250, 252, 245), font=b_font)
+
+    if subtitle.strip():
+        sub_font = _get_font(34, bold=True)
+        lines = _wrap_text(od, subtitle.strip(), sub_font, VIDEO_W - 280)[:2]
+        card_h = 68 if len(lines) == 1 else 112
+        card_y2 = VIDEO_H - 28
+        card_y1 = card_y2 - card_h
+        max_lw = max(od.textlength(ln, font=sub_font) for ln in lines)
+        card_w = min(VIDEO_W - 120, max(760, int(max_lw) + 96))
+        cx1 = (VIDEO_W - card_w) // 2
+        od.rounded_rectangle(
+            [cx1, card_y1, cx1 + card_w, card_y2],
+            radius=18,
+            fill=(10, 16, 28, 200),
+            outline=(148, 163, 184, 100),
+            width=1,
+        )
+        sy = card_y1 + (16 if len(lines) == 2 else 14)
+        for ln in lines:
+            lw = od.textlength(ln, font=sub_font)
+            od.text(((VIDEO_W - lw) / 2, sy), ln, fill=(248, 250, 252, 255), font=sub_font)
+            sy += 44
+
+
+def _draw_key_point_pills(
+    draw: ImageDraw.ImageDraw,
+    key_points: List[str],
+    start_x: int,
+    y: int,
+    max_x: int,
+) -> None:
+    """Draw up to 3 compact key-point pills in amber, cyan, and emerald."""
+    palette = [
+        ((38, 28, 12, 215), (245, 158, 11, 225), (253, 230, 138, 255)),
+        ((12, 34, 52, 215), (56, 189, 248, 225), (186, 230, 253, 255)),
+        ((10, 42, 34, 215), (16, 185, 129, 225), (167, 243, 208, 255)),
+    ]
+    p_font = _get_font(22, bold=True)
+    cx = start_x
+    for idx, kp in enumerate(key_points[:3]):
+        text = kp.strip()
+        if not text:
+            continue
+        tw = int(draw.textlength(text, font=p_font))
+        pw = tw + 34
+        if cx + pw > max_x:
+            break
+        fill_c, out_c, txt_c = palette[idx % len(palette)]
+        draw.rounded_rectangle([cx, y, cx + pw, y + 40], radius=20, fill=fill_c, outline=out_c, width=2)
+        draw.text((cx + 17, y + 8), text, fill=txt_c, font=p_font)
+        cx += pw + 12
+
+
+def _build_hud_card_png(
+    out_png: Path,
+    fig_path: Optional[Path],
+    key_points: List[str],
+    caption: str,
+    fallback_title: str = "",
+) -> Path:
+    """Render a 1196x816 dark-glass HUD card with double cyan/amber border and sharp figure."""
+    card_w, card_h = 1196, 816
+    card = Image.new("RGBA", (card_w, card_h), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(card)
+
+    cd.rounded_rectangle(
+        [0, 0, card_w - 1, card_h - 1],
+        radius=22,
+        fill=(10, 18, 34, 228),
+        outline=(56, 189, 248, 170),
+        width=3,
+    )
+    cd.rounded_rectangle(
+        [4, 4, card_w - 5, card_h - 5],
+        radius=19,
+        outline=(245, 158, 11, 210),
+        width=2,
+    )
+
+    if key_points:
+        _draw_key_point_pills(cd, key_points, start_x=24, y=20, max_x=card_w - 24)
+
+    top_y = 74 if key_points else 24
+    bot_h = 56 if caption else 22
+    box_w = card_w - 48
+    box_h = card_h - top_y - bot_h
+
+    if fig_path and fig_path.exists():
+        sharp = _render_sharp_figure(fig_path, box_w, box_h)
+        fx = (card_w - sharp.width) // 2
+        fy = top_y + (box_h - sharp.height) // 2
+        card.paste(sharp, (fx, fy), sharp)
+        cd.rectangle(
+            [fx - 2, fy - 2, fx + sharp.width + 1, fy + sharp.height + 1],
+            outline=(245, 158, 11, 180),
+            width=2,
+        )
+    else:
+        t_font = _get_font(40, bold=True)
+        lines = _wrap_text(cd, fallback_title or "BPM 實務檢核重點", t_font, box_w - 80)[:4]
+        ly = top_y + max(40, (box_h - len(lines) * 58) // 2)
+        for ln in lines:
+            lw = cd.textlength(ln, font=t_font)
+            cd.text(((card_w - lw) / 2, ly), ln, fill=(248, 250, 252, 245), font=t_font)
+            ly += 58
+
+    if caption:
+        c_font = _get_font(22, bold=False)
+        cd.rounded_rectangle(
+            [24, card_h - 48, card_w - 24, card_h - 14],
+            radius=10,
+            fill=(15, 23, 42, 210),
+        )
+        cd.text((40, card_h - 42), caption, fill=(186, 230, 253, 245), font=c_font)
+
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    card.save(out_png)
+    return out_png
+
+
+def render_hud_composite_clip(
+    ffmpeg_exe: str,
+    flow_mp4: Optional[Path],
+    figure_paths: List[Path],
+    audio_path: Optional[Path],
+    out_mp4: Path,
+    duration: Optional[float] = None,
+    subtitle: str = "",
+    chapter_badge: str = "",
+    key_points: Optional[List[str]] = None,
+    captions: Optional[List[str]] = None,
+    step_idx: int = 0,
+    total_steps: int = 0,
+    placeholder_label: str = "",
+    fps: int = FPS,
+) -> Path:
+    """Composite left-1/3 Flow presenter with right-2/3 ease-out sliding HUD form cards."""
+    has_flow = flow_mp4 is not None and flow_mp4.exists()
+    if duration is None:
+        if audio_path and audio_path.exists():
+            duration = probe_duration(ffmpeg_exe, audio_path) + 0.45
+        elif has_flow and flow_mp4 is not None:
+            duration = probe_duration(ffmpeg_exe, flow_mp4)
+        else:
+            duration = 8.0
+
+    kps = key_points or []
+    caps = captions or []
+    valid_figs = [Path(p) for p in figure_paths if Path(p).exists()]
+
+    out_mp4.parent.mkdir(parents=True, exist_ok=True)
+    stem = out_mp4.stem
+    tmp_files: List[Path] = []
+
+    try:
+        chrome = Image.new("RGBA", (VIDEO_W, VIDEO_H), (0, 0, 0, 0))
+        if has_flow:
+            # Gentle dark tint on right 2/3 so HUD card pops while keeping left presenter bright
+            tint = Image.new("RGBA", (VIDEO_W, VIDEO_H), (0, 0, 0, 0))
+            td = ImageDraw.Draw(tint)
+            for x in range(620, VIDEO_W):
+                t = min(1.0, (x - 620) / 140.0)
+                td.line([(x, 0), (x, VIDEO_H)], fill=(8, 13, 24, int(115 * t)))
+            chrome = Image.alpha_composite(chrome, tint)
+
+        _draw_cinema_chrome(chrome, subtitle=subtitle, chapter_badge=chapter_badge, step_idx=step_idx, total_steps=total_steps)
+        chrome_png = out_mp4.with_name(f"{stem}.hud_chrome.png")
+        chrome.save(chrome_png)
+        tmp_files.append(chrome_png)
+
+        card_pngs: List[Path] = []
+        if valid_figs:
+            for idx, fig in enumerate(valid_figs):
+                cap = caps[idx] if idx < len(caps) else ""
+                c_png = out_mp4.with_name(f"{stem}.hud_card_{idx}.png")
+                _build_hud_card_png(c_png, fig, kps, cap)
+                card_pngs.append(c_png)
+                tmp_files.append(c_png)
+        else:
+            c_png = out_mp4.with_name(f"{stem}.hud_card_0.png")
+            _build_hud_card_png(c_png, None, kps, caps[0] if caps else "", fallback_title=subtitle)
+            card_pngs.append(c_png)
+            tmp_files.append(c_png)
+
+        inputs: List[str] = []
+        if has_flow and flow_mp4 is not None:
+            inputs.extend(["-stream_loop", "-1", "-i", str(flow_mp4)])
+            bg_filter = f"[0:v]scale={VIDEO_W}:{VIDEO_H}:force_original_aspect_ratio=increase,crop={VIDEO_W}:{VIDEO_H},fps={fps},format=yuv420p[v0]"
+        else:
+            bg_img = Image.new("RGB", (VIDEO_W, VIDEO_H), (9, 14, 26))
+            bd = ImageDraw.Draw(bg_img)
+            for y in range(VIDEO_H):
+                t = y / max(1, VIDEO_H - 1)
+                bd.line([(0, y), (VIDEO_W, y)], fill=(int(9 + 10 * t), int(14 + 16 * t), int(26 + 24 * t)))
+            bd.rounded_rectangle([44, 140, 620, 880], radius=24, fill=(16, 26, 46), outline=(56, 189, 248), width=2)
+            p_font = _get_font(28, bold=True)
+            s_font = _get_font(22, bold=False)
+            bd.text((88, 450), "Flow AI 真人槽位", fill=(245, 158, 11), font=p_font)
+            if placeholder_label:
+                bd.text((88, 500), placeholder_label, fill=(186, 230, 253), font=s_font)
+            bg_png = out_mp4.with_name(f"{stem}.hud_bg.png")
+            bg_img.save(bg_png)
+            tmp_files.append(bg_png)
+            inputs.extend(["-loop", "1", "-i", str(bg_png)])
+            bg_filter = f"[0:v]fps={fps},format=yuv420p[v0]"
+
+        chrome_idx = 1
+        inputs.extend(["-i", str(chrome_png)])
+
+        card_start_idx = 2
+        for c_png in card_pngs:
+            inputs.extend(["-loop", "1", "-i", str(c_png)])
+
+        use_external_audio = audio_path is not None and audio_path.exists()
+        audio_idx = card_start_idx + len(card_pngs)
+        if use_external_audio:
+            inputs.extend(["-i", str(audio_path)])
+            audio_map = [
+                "-map",
+                f"{audio_idx}:a",
+                "-af",
+                f"aformat=sample_rates=44100:channel_layouts=stereo,adelay=150|150,apad=whole_dur={duration:.3f}",
+            ]
+        elif has_flow and flow_mp4 is not None and probe_has_audio(ffmpeg_exe, flow_mp4):
+            audio_map = [
+                "-map",
+                "0:a",
+                "-af",
+                f"aformat=sample_rates=44100:channel_layouts=stereo,apad=whole_dur={duration:.3f}",
+            ]
+        else:
+            inputs.extend(["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"])
+            audio_map = ["-map", f"{audio_idx}:a"]
+
+        filter_parts = [bg_filter]
+        cur_v = "[v0]"
+        n_cards = len(card_pngs)
+        seg_dur = duration / max(1, n_cards)
+
+        for idx in range(n_cards):
+            c_in = card_start_idx + idx
+            seg_start = idx * seg_dur
+            seg_end = (idx + 1) * seg_dur + 0.05
+            nxt_v = f"[vc{idx}]"
+            x_expr = (
+                f"if(lt(t-{seg_start:.3f},0.50),"
+                f"1920-(1920-680)*(1-pow(1-(t-{seg_start:.3f})/0.50,3)),680)"
+            )
+            filter_parts.append(
+                f"{cur_v}[{c_in}:v]overlay=x='{x_expr}':y=92:enable='between(t,{seg_start:.3f},{seg_end:.3f})'{nxt_v}"
+            )
+            cur_v = nxt_v
+
+        filter_parts.append(f"{cur_v}[{chrome_idx}:v]overlay=0:0[vout]")
+
+        cmd = [
+            ffmpeg_exe,
+            "-y",
+            *inputs,
+            "-filter_complex",
+            ";".join(filter_parts),
+            "-map",
+            "[vout]",
+            *audio_map,
+            "-t",
+            f"{duration:.3f}",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "fast",
+            "-crf",
+            "17",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-ar",
+            "44100",
+            "-ac",
+            "2",
+            "-b:a",
+            "192k",
+            str(out_mp4),
+        ]
+        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        return out_mp4
+    finally:
+        for p in tmp_files:
+            p.unlink(missing_ok=True)
+
+
+def render_pip_speaker_clip(
+    ffmpeg_exe: str,
+    flow_mp4: Optional[Path],
+    figure_paths: List[Path],
+    audio_path: Optional[Path],
+    out_mp4: Path,
+    duration: Optional[float] = None,
+    subtitle: str = "",
+    chapter_badge: str = "",
+    key_points: Optional[List[str]] = None,
+    captions: Optional[List[str]] = None,
+    step_idx: int = 0,
+    total_steps: int = 0,
+    crop_left_third: bool = True,
+    placeholder_label: str = "",
+    fps: int = FPS,
+) -> Path:
+    """Render full-screen crisp UI/form screenshot with rounded bottom-right Flow presenter PiP."""
+    has_flow = flow_mp4 is not None and flow_mp4.exists()
+    if duration is None:
+        if audio_path and audio_path.exists():
+            duration = probe_duration(ffmpeg_exe, audio_path) + 0.45
+        elif has_flow and flow_mp4 is not None:
+            duration = probe_duration(ffmpeg_exe, flow_mp4)
+        else:
+            duration = 8.0
+
+    pip_w, pip_h = 384, 240
+    pip_x, pip_y = 1492, 668
+    kps = key_points or []
+    caps = captions or []
+    valid_figs = [Path(p) for p in figure_paths if Path(p).exists()]
+
+    out_mp4.parent.mkdir(parents=True, exist_ok=True)
+    stem = out_mp4.stem
+    tmp_files: List[Path] = []
+
+    try:
+        canvas_pngs: List[Path] = []
+        loop_items: List[Optional[Path]] = list(valid_figs) if valid_figs else [None]
+
+        for idx, fig in enumerate(loop_items):
+            canvas = Image.new("RGBA", (VIDEO_W, VIDEO_H), (9, 14, 26, 255))
+            cd = ImageDraw.Draw(canvas)
+            for y in range(VIDEO_H):
+                t = y / max(1, VIDEO_H - 1)
+                cd.line([(0, y), (VIDEO_W, y)], fill=(int(9 + 10 * t), int(14 + 16 * t), int(26 + 24 * t), 255))
+
+            if kps:
+                _draw_key_point_pills(cd, kps, start_x=44, y=26, max_x=VIDEO_W - 420)
+
+            box_x1, box_y1, box_x2, box_y2 = 44, 92, 1876, 906
+            cd.rounded_rectangle(
+                [box_x1, box_y1, box_x2, box_y2],
+                radius=18,
+                fill=(13, 21, 38, 255),
+                outline=(56, 189, 248, 180),
+                width=2,
+            )
+            if fig is not None:
+                sharp = _render_sharp_figure(fig, box_x2 - box_x1 - 36, box_y2 - box_y1 - 36)
+                fx = box_x1 + (box_x2 - box_x1 - sharp.width) // 2
+                fy = box_y1 + (box_y2 - box_y1 - sharp.height) // 2
+                canvas.paste(sharp, (fx, fy), sharp)
+                cd.rectangle(
+                    [fx - 2, fy - 2, fx + sharp.width + 1, fy + sharp.height + 1],
+                    outline=(245, 158, 11, 185),
+                    width=2,
+                )
+
+            cap = caps[idx] if idx < len(caps) else ""
+            if cap:
+                c_font = _get_font(22, bold=False)
+                cw = int(cd.textlength(cap, font=c_font)) + 36
+                cd.rounded_rectangle([60, box_y2 - 48, 60 + cw, box_y2 - 12], radius=10, fill=(10, 16, 28, 220))
+                cd.text((78, box_y2 - 42), cap, fill=(186, 230, 253, 255), font=c_font)
+
+            if not has_flow:
+                cd.rounded_rectangle(
+                    [pip_x, pip_y, pip_x + pip_w, pip_y + pip_h],
+                    radius=22,
+                    fill=(15, 23, 42, 235),
+                    outline=(245, 158, 11, 220),
+                    width=3,
+                )
+                p_font = _get_font(24, bold=True)
+                s_font = _get_font(20, bold=False)
+                cd.text((pip_x + 32, pip_y + 84), "Flow AI 真人講師窗", fill=(245, 158, 11, 255), font=p_font)
+                if placeholder_label:
+                    cd.text((pip_x + 32, pip_y + 128), placeholder_label, fill=(186, 230, 253, 240), font=s_font)
+
+            _draw_cinema_chrome(canvas, subtitle=subtitle, chapter_badge=chapter_badge, step_idx=step_idx, total_steps=total_steps)
+            c_png = out_mp4.with_name(f"{stem}.pip_canvas_{idx}.png")
+            canvas.save(c_png)
+            canvas_pngs.append(c_png)
+            tmp_files.append(c_png)
+
+        inputs: List[str] = []
+        filter_parts: List[str] = []
+
+        n_canvases = len(canvas_pngs)
+        for c_png in canvas_pngs:
+            inputs.extend(["-loop", "1", "-i", str(c_png)])
+
+        filter_parts.append(f"[0:v]fps={fps},format=yuv420p[base0]")
+        cur_v = "[base0]"
+        if n_canvases > 1:
+            seg_dur = duration / n_canvases
+            for idx in range(1, n_canvases):
+                seg_start = idx * seg_dur
+                seg_end = (idx + 1) * seg_dur + 0.05
+                nxt_v = f"[base{idx}]"
+                filter_parts.append(
+                    f"{cur_v}[{idx}:v]overlay=0:0:enable='between(t,{seg_start:.3f},{seg_end:.3f})'{nxt_v}"
+                )
+                cur_v = nxt_v
+
+        next_idx = n_canvases
+        flow_idx: Optional[int] = None
+        if has_flow and flow_mp4 is not None:
+            flow_idx = next_idx
+            inputs.extend(["-stream_loop", "-1", "-i", str(flow_mp4)])
+            next_idx += 1
+
+            mask_img = Image.new("L", (pip_w, pip_h), 0)
+            ImageDraw.Draw(mask_img).rounded_rectangle([0, 0, pip_w - 1, pip_h - 1], radius=22, fill=255)
+            mask_png = out_mp4.with_name(f"{stem}.pip_mask.png")
+            mask_img.save(mask_png)
+            tmp_files.append(mask_png)
+
+            border_img = Image.new("RGBA", (pip_w, pip_h), (0, 0, 0, 0))
+            bd = ImageDraw.Draw(border_img)
+            bd.rounded_rectangle([0, 0, pip_w - 1, pip_h - 1], radius=22, outline=(56, 189, 248, 190), width=4)
+            bd.rounded_rectangle([3, 3, pip_w - 4, pip_h - 4], radius=20, outline=(245, 158, 11, 225), width=2)
+            border_png = out_mp4.with_name(f"{stem}.pip_border.png")
+            border_img.save(border_png)
+            tmp_files.append(border_png)
+
+            mask_idx = next_idx
+            inputs.extend(["-loop", "1", "-i", str(mask_png)])
+            border_idx = next_idx + 1
+            inputs.extend(["-i", str(border_png)])
+            next_idx += 2
+
+            crop_expr = "crop=iw*0.58:ih:0:0," if crop_left_third else ""
+            filter_parts.append(
+                f"[{flow_idx}:v]{crop_expr}scale={pip_w}:{pip_h}:force_original_aspect_ratio=increase,"
+                f"crop={pip_w}:{pip_h},fps={fps},format=rgba[pip_raw]"
+            )
+            filter_parts.append(f"[{mask_idx}:v]format=gray[pip_mask]")
+            filter_parts.append("[pip_raw][pip_mask]alphamerge[pip_round]")
+            filter_parts.append(f"{cur_v}[pip_round]overlay={pip_x}:{pip_y}[vpip]")
+            filter_parts.append(f"[vpip][{border_idx}:v]overlay={pip_x}:{pip_y}[vout]")
+        else:
+            filter_parts.append(f"{cur_v}null[vout]")
+
+        use_external_audio = audio_path is not None and audio_path.exists()
+        audio_idx = next_idx
+        if use_external_audio:
+            inputs.extend(["-i", str(audio_path)])
+            audio_map = [
+                "-map",
+                f"{audio_idx}:a",
+                "-af",
+                f"aformat=sample_rates=44100:channel_layouts=stereo,adelay=150|150,apad=whole_dur={duration:.3f}",
+            ]
+        elif has_flow and flow_mp4 is not None and flow_idx is not None and probe_has_audio(ffmpeg_exe, flow_mp4):
+            audio_map = [
+                "-map",
+                f"{flow_idx}:a",
+                "-af",
+                f"aformat=sample_rates=44100:channel_layouts=stereo,apad=whole_dur={duration:.3f}",
+            ]
+        else:
+            inputs.extend(["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"])
+            audio_map = ["-map", f"{audio_idx}:a"]
+
+        cmd = [
+            ffmpeg_exe,
+            "-y",
+            *inputs,
+            "-filter_complex",
+            ";".join(filter_parts),
+            "-map",
+            "[vout]",
+            *audio_map,
+            "-t",
+            f"{duration:.3f}",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "fast",
+            "-crf",
+            "17",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-ar",
+            "44100",
+            "-ac",
+            "2",
+            "-b:a",
+            "192k",
+            str(out_mp4),
+        ]
+        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        return out_mp4
+    finally:
+        for p in tmp_files:
+            p.unlink(missing_ok=True)
 
 
 def concat_with_xfade(

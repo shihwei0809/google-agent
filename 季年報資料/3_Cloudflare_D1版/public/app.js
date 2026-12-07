@@ -11,7 +11,81 @@
     PROJECTS: 'hs_report_projects_v1',
     GEMINI_KEY: 'hs_report_gemini_key',
     THRESHOLD: 'hs_report_alert_threshold',
+    THEME: 'hs_report_theme_v1',
+    PALLET_CFG: 'hs_report_pallet_cfg_v1',
+    VIEW_STATE: 'hs_report_view_state_v1',
   };
+
+  function loadViewState() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(STORAGE_KEYS.VIEW_STATE);
+        if (raw) return JSON.parse(raw) || {};
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  function saveViewState(extra = {}) {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      const cur = loadViewState();
+      const next = {
+        ...cur,
+        scope: document.getElementById('selScope')?.value || cur.scope || 'merged',
+        periodType: document.getElementById('selPeriodType')?.value || cur.periodType || 'quarter',
+        year: document.getElementById('selYear')?.value || cur.year || '',
+        sub: document.getElementById('selSubPeriod')?.value || cur.sub || '',
+        compareMode: document.getElementById('selCompareMode')?.value || cur.compareMode || 'yoy',
+        ...extra,
+      };
+      localStorage.setItem(STORAGE_KEYS.VIEW_STATE, JSON.stringify(next));
+    } catch (_) {}
+  }
+
+  const DEFAULT_PALLET_CONFIG = {
+    enabled: true,
+    rounding: 'group_ceil',
+    defaultRawKgPerPallet: 840,
+    rules: [
+      { match: 'SAMPLE,散裝,ISO-TANK', perPallet: 0, emptyPerPallet: 0, kgPerUnit: 0, note: '樣品/散裝/槽車不上板' },
+      { match: 'PENE6,PENE1,PENE4,PENE3D,UNK,UNPS200,UNPH200', perPallet: 4, emptyPerPallet: 4, kgPerUnit: 210, note: '200L大桶(4桶/板)' },
+      { match: 'PE20E1,PE20E2,PE20E4,PE20E8,PE20', perPallet: 32, emptyPerPallet: 160, kgPerUnit: 18, note: '20L桶(實32/空160)' },
+      { match: 'PE03-W,PE03-G,PE03', perPallet: 108, emptyPerPallet: 112, kgPerUnit: 3.5, note: '4L小瓶(實108/空112)' },
+    ],
+  };
+
+  function getPalletConfig() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(STORAGE_KEYS.PALLET_CFG);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.rules)) {
+            return { ...DEFAULT_PALLET_CONFIG, ...parsed };
+          }
+        }
+      }
+    } catch (_) {}
+    return JSON.parse(JSON.stringify(DEFAULT_PALLET_CONFIG));
+  }
+
+  function matchPalletRule(specText, prodText, locText, rules) {
+    const loc = String(locText || '').toUpperCase();
+    const spec = String(specText || '').toUpperCase();
+    const prod = String(prodText || '').toUpperCase();
+    const target = `${loc} ${spec} ${prod}`;
+    for (const r of rules) {
+      const kws = String(r.match || '')
+        .split(',')
+        .map((k) => k.trim().toUpperCase())
+        .filter(Boolean);
+      if (kws.some((kw) => target.includes(kw))) {
+        return r;
+      }
+    }
+    return null;
+  }
 
   const GEMINI_MODELS = [
     'gemini-3.8-flash',
@@ -460,9 +534,15 @@
     if (!years.length) years.push('2026', '2025', '2024');
     const sel = document.getElementById('selYear');
     const prev = sel.value;
+    const saved = loadViewState();
     const html = years.map((y) => `<option value="${y}">${y} 年</option>`).join('');
     sel.innerHTML = html;
-    sel.value = prev && years.includes(prev) ? prev : years.includes('2025') ? '2025' : years[0];
+    sel.value =
+      prev && years.includes(prev)
+        ? prev
+        : saved.year && years.includes(saved.year)
+        ? saved.year
+        : years[0];
 
     const whYr = document.getElementById('whQuickYear');
     if (whYr) {
@@ -480,7 +560,8 @@
     const whSub = document.getElementById('whQuickSub');
     if (whType) whType.value = type;
 
-    const prev = sel.value;
+    const saved = loadViewState();
+    const prev = sel.value || saved.sub || '';
     if (type === 'year') {
       wrap.classList.add('opacity-40', 'pointer-events-none');
       sel.innerHTML = `<option value="1">全年度 (1~12月)</option>`;
@@ -494,15 +575,24 @@
     wrap.classList.remove('opacity-40', 'pointer-events-none');
     if (whSub) whSub.disabled = false;
 
+    const yr = document.getElementById('selYear')?.value || '';
+    const yrMonths = state.metrics
+      .filter((m) => m.ym.startsWith(`${yr}-`))
+      .map((m) => Number(m.ym.slice(5)))
+      .sort((a, b) => a - b);
+    const latestMon = yrMonths.length ? yrMonths[yrMonths.length - 1] : 9;
+
     if (type === 'quarter') {
       sel.innerHTML = [1, 2, 3, 4].map((q) => `<option value="${q}">Q${q} (${(q - 1) * 3 + 1}~${q * 3}月)</option>`).join('');
-      sel.value = ['1', '2', '3', '4'].includes(prev) ? prev : '3';
+      const defQ = String(Math.ceil(latestMon / 3));
+      sel.value = ['1', '2', '3', '4'].includes(prev) ? prev : defQ;
     } else if (type === 'half') {
       sel.innerHTML = `<option value="1">H1 上半年 (1~6月)</option><option value="2">H2 下半年 (7~12月)</option>`;
-      sel.value = ['1', '2'].includes(prev) ? prev : '1';
+      const defH = latestMon > 6 ? '2' : '1';
+      sel.value = ['1', '2'].includes(prev) ? prev : defH;
     } else {
       sel.innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1} 月</option>`).join('');
-      sel.value = prev && Number(prev) >= 1 && Number(prev) <= 12 ? prev : '9';
+      sel.value = prev && Number(prev) >= 1 && Number(prev) <= 12 ? prev : String(latestMon);
     }
     if (whSub) {
       whSub.innerHTML = sel.innerHTML;
@@ -516,9 +606,11 @@
       populateSubPeriodSelector();
     } else if (part === 'year') {
       document.getElementById('selYear').value = val;
+      populateSubPeriodSelector();
     } else if (part === 'sub') {
       document.getElementById('selSubPeriod').value = val;
     }
+    saveViewState();
     renderAll();
   };
 
@@ -2573,7 +2665,15 @@
         if (['xlsx', 'xls', 'csv'].includes(ext)) {
           const recs = await parseExcelFile(file);
           allParsed.push(...recs);
-          logs.push(`✅ <strong>${escHtml(file.name)}</strong>：成功解析 ${recs.length} 個月份彙總`);
+          const catCount = { outbound: 0, inbound: 0, transfer: 0, warehouse: 0 };
+          recs.forEach((r) => { catCount[r.category] = (catCount[r.category] || 0) + 1; });
+          const summaryParts = [];
+          if (catCount.outbound) summaryParts.push(`出貨 ${catCount.outbound} 筆`);
+          if (catCount.inbound) summaryParts.push(`進貨 ${catCount.inbound} 筆`);
+          if (catCount.transfer) summaryParts.push(`調撥 ${catCount.transfer} 筆`);
+          if (catCount.warehouse) summaryParts.push(`倉庫 ${catCount.warehouse} 筆`);
+          const detailText = summaryParts.length ? `（${summaryParts.join(' / ')}）` : '';
+          logs.push(`✅ <strong>${escHtml(file.name)}</strong>：成功解析 ${recs.length} 個月份彙總${detailText}`);
         } else if (ext === 'pdf') {
           const recs = await parsePdfFile(file);
           allParsed.push(...recs);
@@ -2606,88 +2706,446 @@
     return Array.from(map.values()).sort((a, b) => a.ym.localeCompare(b.ym));
   }
 
+  function normalizeHeaderCell(val) {
+    return String(val ?? '')
+      .replace(/[\r\n]+/g, '')
+      .replace(/（/g, '(')
+      .replace(/）/g, ')')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function isLikelyDataCell(s) {
+    if (!s) return false;
+    if (/^\d{4,}(\.\d+)?$/.test(s)) return true;
+    if (/^20\d{2}[-/]?\d{2}[-/]?\d{2}$/.test(s)) return true;
+    if (/^ES[A-Z]{2}\d+/i.test(s)) return true;
+    return false;
+  }
+
+  function mergeTwoHeaderRows(r1, r2) {
+    const len = Math.max(r1.length, r2.length);
+    const merged = [];
+    for (let c = 0; c < len; c++) {
+      const a = normalizeHeaderCell(r1[c]);
+      const b = normalizeHeaderCell(r2[c]);
+      if (b && !isLikelyDataCell(b)) {
+        merged.push(b);
+      } else {
+        merged.push(a);
+      }
+    }
+    return merged;
+  }
+
+  function findColIndex(headers, exactList, partialList = [], excludeList = []) {
+    for (const target of exactList) {
+      const idx = headers.findIndex((h) => h === target);
+      if (idx !== -1) return idx;
+    }
+    if (partialList.length) {
+      const idx = headers.findIndex(
+        (h) =>
+          h &&
+          !excludeList.some((ex) => h.includes(ex)) &&
+          partialList.some((p) => h.includes(p))
+      );
+      if (idx !== -1) return idx;
+    }
+    return -1;
+  }
+
+  function resolveHeaderMapping(headers) {
+    const iDate = findColIndex(
+      headers,
+      ['單據日期(C)', '單據日期', '出貨日期', '進貨日期', '調撥日期', '過磅日期', '異動日期', '日期(C)', '日期', '預計出貨日期'],
+      ['單據日期', '出貨日期', '進貨日期', '調撥日期', '過磅日期', '異動日期'],
+      ['時間']
+    );
+    let iDateAlt = -1;
+    if (iDate !== -1) {
+      const altIdx = findColIndex(
+        headers,
+        ['預計出貨日期', '調撥日期', '單據日期', '日期'],
+        [],
+        ['時間']
+      );
+      if (altIdx !== -1 && altIdx !== iDate) iDateAlt = altIdx;
+    }
+
+    const iNet = findColIndex(
+      headers,
+      [
+        '淨重', '鴻勝淨重', '實際淨重',
+        '撥出數量(KG)', '撥出數量', '調撥數量',
+        '出廠重量', '重量(KG)', '重量', '參考數量', '數量(KG)',
+      ],
+      ['淨重', '撥出數量', '調撥數量', '重量(KG)', '重量(MT)']
+    );
+    const netHeader = iNet >= 0 ? headers[iNet] : '';
+    const isMtUnit = /\(MT\)|\(噸\)|公噸/i.test(netHeader);
+
+    const iWeigh = findColIndex(
+      headers,
+      ['地磅/雜收發單號', '地磅單', '進貨地磅單號', '出貨地磅單號', '地磅單號', '調撥單', '調撥單號', '雜收發單號', '單號'],
+      ['地磅', '調撥單']
+    );
+    const iPlate = findColIndex(headers, ['車牌號碼', '車牌', '車號']);
+    const iProd = findColIndex(headers, ['品名', '料品名稱', '產品名稱', '物料名稱']);
+    const iMat = findColIndex(headers, ['料號', '料件編號', '品號']);
+    const iPartner = findColIndex(
+      headers,
+      ['交易對象全名', '交易對象簡稱', '供應商', '廠商簡稱', '廠別(廠商)', '廠商', '交易對象', '客戶', '客戶名稱']
+    );
+    const iNote = findColIndex(headers, ['備註', '說明']);
+    const iQty = findColIndex(headers, ['換算數量', '數量', '桶數', '件數']);
+    const iSpec = findColIndex(headers, ['規格', '包裝', '包裝規格', '容器']);
+    const iLoc = findColIndex(headers, ['儲位', '限定儲位']);
+    const iWh = findColIndex(headers, ['庫位']);
+
+    const knownSet = [
+      '單據日期(C)', '單據日期', '出貨日期', '進貨日期', '調撥日期', '預計出貨日期', '過磅日期', '異動日期', '日期(C)', '日期',
+      '淨重', '鴻勝淨重', '實際淨重', '撥出數量(KG)', '撥出數量', '調撥數量', '出廠重量', '重量(KG)', '重量', '參考數量', '數量(KG)',
+      '地磅/雜收發單號', '地磅單', '進貨地磅單號', '出貨地磅單號', '地磅單號', '調撥單', '調撥單號', '雜收發單號', '單號',
+      '車牌號碼', '車牌', '車號', '品名', '料品名稱', '產品名稱', '物料名稱', '料號', '料件編號', '品號',
+      '交易對象全名', '交易對象簡稱', '供應商', '廠商簡稱', '廠別(廠商)', '廠商', '交易對象', '客戶', '客戶名稱',
+      '庫位', '儲位', '限定儲位', '限定批號', '規格', '批號', '進廠時間', '出廠時間', '交貨數', '廠商交貨數量', '磅差', '採購單號', '備註',
+    ];
+    let hitCount = 0;
+    const seenCols = new Set();
+    for (const h of headers) {
+      if (!h || seenCols.has(h)) continue;
+      if (knownSet.includes(h) || /淨重|地磅|調撥單|撥出數量|日期/.test(h)) {
+        hitCount++;
+        seenCols.add(h);
+      }
+    }
+
+    const valid = iNet >= 0 && (iDate >= 0 || iWeigh >= 0) && hitCount >= 3;
+    return { valid, headers, iDate, iDateAlt, iNet, isMtUnit, iWeigh, iPlate, iProd, iMat, iPartner, iNote, iQty, iSpec, iLoc, iWh, hitCount };
+  }
+
+  function matchHeaderRow(rows, idx) {
+    const r1 = (rows[idx] || []).map(normalizeHeaderCell);
+    const single = resolveHeaderMapping(r1);
+
+    if (idx + 1 < rows.length) {
+      const r2 = (rows[idx + 1] || []).map(normalizeHeaderCell);
+      const r2SubKeywords = ['淨重', '換算數量', '雜收發', '調撥', '實際淨重', '出廠重量'];
+      const r2HasSub = r2.some((c) => r2SubKeywords.includes(c));
+      if (r2HasSub && !r2.some((c) => /^ES[A-Z]{2}\d+/i.test(c))) {
+        const merged = mergeTwoHeaderRows(r1, r2);
+        const dual = resolveHeaderMapping(merged);
+        if (dual.valid && (!single.valid || dual.hitCount >= single.hitCount)) {
+          return { ...dual, headerSpan: 2 };
+        }
+      }
+    }
+    if (single.valid) return { ...single, headerSpan: 1 };
+    return null;
+  }
+
+  function extractDateStr(val) {
+    if (val === null || val === undefined || val === '') return '';
+    if (typeof val === 'number' && val > 25000 && val < 65000 && window.XLSX && XLSX.SSF && XLSX.SSF.parse_date_code) {
+      const d = XLSX.SSF.parse_date_code(val);
+      if (d && d.y >= 1990 && d.y <= 2099) {
+        return `${d.y}${String(d.m).padStart(2, '0')}${String(d.d).padStart(2, '0')}`;
+      }
+    }
+    const s = String(val).trim();
+    if (!s) return '';
+    const m = s.match(/(20\d{2})[-/.年]?(0[1-9]|1[0-2])[-/.月]?(0[1-9]|[12]\d|3[01])/);
+    if (m) return `${m[1]}${m[2]}${m[3]}`;
+    const roc = s.match(/^(1\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+    if (roc) {
+      const y = Number(roc[1]) + 1911;
+      return `${y}${String(roc[2]).padStart(2, '0')}${String(roc[3]).padStart(2, '0')}`;
+    }
+    return '';
+  }
+
+  function extractDateFromDocNo(docNo) {
+    if (!docNo) return '';
+    const m = String(docNo).match(/(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/);
+    return m ? `${m[1]}${m[2]}${m[3]}` : '';
+  }
+
+  function detectSectionCategory(titleText, headers, sampleDocNos, sheetName, fname) {
+    const title = String(titleText || '');
+    const sName = String(sheetName || '');
+    const hasTransferDoc = sampleDocNos.some((d) => /^ESIN/i.test(d));
+    const hasOutboundDoc = sampleDocNos.some((d) => /^ESXM20[1589]/i.test(d));
+    const hasInboundDoc = sampleDocNos.some((d) => /^ESXM2[56]1|^ESPM/i.test(d));
+
+    // 1. 調撥
+    if (
+      title.includes('調撥') ||
+      headers.some((h) => h === '調撥單' || h === '調撥單號' || h === '調撥日期' || h.startsWith('撥出數量')) ||
+      hasTransferDoc
+    ) {
+      return 'transfer';
+    }
+    // 2. 出貨
+    if (
+      title.includes('出貨') ||
+      sName.includes('出貨') ||
+      sName.includes('22Y') ||
+      headers.some((h) => h === '出貨日期' || h === '地磅/雜收發單號' || h === '出貨地磅單號') ||
+      hasOutboundDoc
+    ) {
+      return 'outbound';
+    }
+    // 3. 進貨
+    if (
+      title.includes('進貨') ||
+      sName.includes('進貨') ||
+      headers.some((h) => ['出廠重量', '磅差', '交貨數', '廠商交貨數量', '進貨地磅單號'].includes(h)) ||
+      hasInboundDoc
+    ) {
+      return 'inbound';
+    }
+    // 4. Fallback to filename
+    return fname.includes('出貨') ? 'outbound' : 'inbound';
+  }
+
+  function extractFallbackYmFromText(text) {
+    const m = String(text || '').match(/(20\d{2})[-/.年]?(0[1-9]|1[0-2])/);
+    return m ? `${m[1]}${m[2]}01` : '';
+  }
+
   async function parseExcelFile(file) {
     const buf = await file.arrayBuffer();
     const wb = XLSX.read(buf, { type: 'array' });
     const tripRule = document.getElementById('selTripRule').value;
     const fname = file.name;
 
-    // Pick best sheet
-    let sheetName = wb.SheetNames[0];
-    if (wb.SheetNames.includes('日期排序-含22Y')) sheetName = '日期排序-含22Y';
-    else if (wb.SheetNames.includes('進貨明細日報表')) sheetName = '進貨明細日報表';
-    else if (wb.SheetNames.includes('進貨一覽表')) sheetName = '進貨一覽表';
+    // Pick sheets to scan: avoid duplicating PDF print-mirror sheets or monthly tabs when unified sheet exists
+    let sheetsToScan = [];
+    if (wb.SheetNames.includes('日期排序-含22Y')) {
+      sheetsToScan = ['日期排序-含22Y'];
+    } else {
+      sheetsToScan = wb.SheetNames.filter((name) => {
+        if (name.endsWith('_PDF')) {
+          const base = name.slice(0, -4);
+          if (wb.SheetNames.includes(base)) return false;
+        }
+        return true;
+      });
+    }
 
-    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, raw: true, defval: '' });
+    const fileBuckets = {}; // key: `${ym}|${category}`
+    const palletCfg = getPalletConfig();
+    const whBuckets = {}; // key: ym -> { rows, groups: Map, items: {} }
+    let hasSpecOrQtyCol = false;
+    let hasPkgMatCode = false;
 
-    // Find header row in first 12 rows
-    let headerIdx = -1;
-    let headers = [];
-    for (let i = 0; i < Math.min(12, rows.length); i++) {
-      const r = rows[i].map((c) => String(c || '').trim());
-      if (
-        r.some((c) => ['單據日期(C)', '單據日期', '出貨日期', '日期(C)', '日期'].includes(c)) &&
-        r.some((c) => ['淨重', '鴻勝淨重', '出廠重量', '參考數量'].includes(c))
-      ) {
-        headerIdx = i;
-        headers = r;
-        break;
+    for (const sheetName of sheetsToScan) {
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, raw: true, defval: '' });
+      if (!rows.length) continue;
+
+      let idx = 0;
+      const recentTexts = [];
+
+      while (idx < rows.length) {
+        const hdr = matchHeaderRow(rows, idx);
+        if (!hdr) {
+          const lineText = (rows[idx] || [])
+            .map((c) => String(c ?? '').trim())
+            .filter(Boolean)
+            .join(' ');
+          if (lineText) {
+            recentTexts.push(lineText);
+            if (recentTexts.length > 5) recentTexts.shift();
+          }
+          idx++;
+          continue;
+        }
+
+        // Found a new section starting at idx
+        const titleContext = recentTexts.join(' ');
+        recentTexts.length = 0;
+        const dataStart = idx + hdr.headerSpan;
+
+        // Scan forward until next header row or end of sheet to collect sample doc numbers & find section end
+        let secEnd = rows.length;
+        const sampleDocs = [];
+        for (let j = dataStart; j < rows.length; j++) {
+          if (matchHeaderRow(rows, j)) {
+            secEnd = j;
+            break;
+          }
+          if (hdr.iWeigh >= 0 && sampleDocs.length < 15) {
+            const docVal = String(rows[j][hdr.iWeigh] ?? '').trim();
+            if (docVal) sampleDocs.push(docVal);
+          }
+        }
+
+        const category = detectSectionCategory(titleContext, hdr.headers, sampleDocs, sheetName, fname);
+        if (hdr.iSpec >= 0 || hdr.iQty >= 0) hasSpecOrQtyCol = true;
+        const unitDivisor = hdr.isMtUnit ? 1 : 1000;
+        const fallbackDt = extractFallbackYmFromText(titleContext) || extractFallbackYmFromText(fname);
+
+        let lastMat = '';
+        let lastPartner = '';
+        let lastProd = '';
+        let lastDate = '';
+
+        for (let r = dataStart; r < secEnd; r++) {
+          const row = rows[r] || [];
+          const hasAnyCell = row.some((c) => String(c ?? '').trim() !== '');
+          if (!hasAnyCell) continue;
+
+          // Skip subtotal / total rows
+          const isTotalRow = row.some((c) => /^(小計|合計|總計|總和|總合|subtotal|total)\s*[:：]?$/i.test(String(c ?? '').trim()));
+          if (isTotalRow) continue;
+
+          const rawNet = row[hdr.iNet];
+          if (rawNet === '' || rawNet === null || rawNet === undefined) continue;
+          const netVal = Number(String(rawNet).replace(/,/g, ''));
+          if (Number.isNaN(netVal)) continue;
+
+          const wbNo = hdr.iWeigh >= 0 ? String(row[hdr.iWeigh] ?? '').trim() : '';
+          const plate = hdr.iPlate >= 0 ? String(row[hdr.iPlate] ?? '').trim() : '';
+          const prod = hdr.iProd >= 0 ? String(row[hdr.iProd] ?? '').trim() : '';
+          let mat = hdr.iMat >= 0 ? String(row[hdr.iMat] ?? '').trim() : '';
+          let partner = hdr.iPartner >= 0 ? String(row[hdr.iPartner] ?? '').trim() : '';
+
+          // Smart forward-fill for grouped rows where material code / partner is omitted on continuation lines
+          const sameGroup =
+            (prod && prod === lastProd) ||
+            (!mat && !partner && (wbNo || prod));
+          if (mat) {
+            lastMat = mat;
+          } else if (sameGroup && lastMat) {
+            mat = lastMat;
+          }
+          if (partner) {
+            lastPartner = partner;
+          } else if (sameGroup && lastPartner) {
+            partner = lastPartner;
+          } else if (prod && prod !== lastProd && !partner) {
+            lastPartner = '';
+          }
+          if (prod) lastProd = prod;
+
+          // Resolve date: primary col -> alt col -> docNo -> previous row -> title/filename fallback
+          let dt = hdr.iDate >= 0 ? extractDateStr(row[hdr.iDate]) : '';
+          if (!dt && hdr.iDateAlt >= 0) dt = extractDateStr(row[hdr.iDateAlt]);
+          if (!dt && wbNo) dt = extractDateFromDocNo(wbNo);
+          if (!dt && lastDate && (wbNo || prod || mat)) dt = lastDate;
+          if (!dt && fallbackDt && (wbNo || prod || mat)) dt = fallbackDt;
+          if (!dt) continue;
+          lastDate = dt;
+
+          const ym = `${dt.slice(0, 4)}-${dt.slice(4, 6)}`;
+          const bKey = `${ym}|${category}`;
+          if (!fileBuckets[bKey]) {
+            fileBuckets[bKey] = {
+              ym,
+              category,
+              mt: 0,
+              weigh: new Set(),
+              plateDay: new Set(),
+              rows: 0,
+              products: {},
+              partners: {},
+              prefixes: {},
+            };
+          }
+          const b = fileBuckets[bKey];
+          const mtAdd = netVal / unitDivisor;
+          b.mt += mtAdd;
+          b.rows++;
+
+          if (wbNo) {
+            b.weigh.add(wbNo);
+            const pfx = wbNo.split('-')[0];
+            if (!b.prefixes[pfx]) b.prefixes[pfx] = { mt: 0, weigh: new Set() };
+            b.prefixes[pfx].mt += mtAdd;
+            b.prefixes[pfx].weigh.add(wbNo);
+          }
+          if (plate) b.plateDay.add(`${dt}|${plate}`);
+          if (prod) b.products[prod] = (b.products[prod] || 0) + mtAdd;
+          if (partner) b.partners[partner] = (b.partners[partner] || 0) + mtAdd;
+
+          // Auto pallet estimation accumulation
+          if (palletCfg.enabled) {
+            const spec = hdr.iSpec >= 0 ? String(row[hdr.iSpec] ?? '').trim() : '';
+            const loc = hdr.iLoc >= 0 ? String(row[hdr.iLoc] ?? '').trim() : '';
+            const qtyVal = hdr.iQty >= 0 ? Number(String(row[hdr.iQty] ?? '').replace(/,/g, '')) : NaN;
+            if (/^50/.test(mat)) hasPkgMatCode = true;
+
+            let whItem = '';
+            let units = 0;
+            let perPallet = 0;
+            const rule = matchPalletRule(spec, prod, loc, palletCfg.rules);
+
+            if (category === 'outbound') {
+              whItem = '出貨';
+              if (rule && rule.perPallet > 0) {
+                perPallet = rule.perPallet;
+                units = !Number.isNaN(qtyVal) && qtyVal > 0 ? qtyVal : (rule.kgPerUnit > 0 ? netVal / rule.kgPerUnit : 0);
+              }
+            } else if (category === 'transfer') {
+              whItem = '調撥';
+              if (rule && rule.perPallet > 0 && rule.kgPerUnit > 0) {
+                perPallet = rule.perPallet;
+                units = netVal / rule.kgPerUnit;
+              }
+            } else if (category === 'inbound') {
+              if (/^501/.test(mat)) {
+                whItem = '自用包材進貨';
+                if (rule && (rule.emptyPerPallet || rule.perPallet) > 0) {
+                  perPallet = rule.emptyPerPallet || rule.perPallet;
+                  units = netVal;
+                }
+              } else if (/^50[9A]/i.test(mat)) {
+                whItem = '客供包材進貨';
+                if (rule && rule.perPallet > 0) {
+                  perPallet = rule.perPallet;
+                  units = netVal;
+                }
+              } else {
+                whItem = '原料進貨';
+                if (rule && rule.perPallet > 0 && rule.kgPerUnit > 0) {
+                  perPallet = rule.perPallet;
+                  units = netVal / rule.kgPerUnit;
+                } else if (!rule && netVal > 0 && palletCfg.defaultRawKgPerPallet > 0) {
+                  perPallet = 1;
+                  units = netVal / palletCfg.defaultRawKgPerPallet;
+                }
+              }
+            }
+
+            if (whItem && perPallet > 0 && units > 0) {
+              if (!whBuckets[ym]) whBuckets[ym] = { rows: 0, groups: new Map() };
+              const wbBucket = whBuckets[ym];
+              wbBucket.rows++;
+              const specKey = rule ? rule.match : (spec || prod || 'RAW');
+              const gKey =
+                palletCfg.rounding === 'row_ceil'
+                  ? `${whItem}|${r}`
+                  : palletCfg.rounding === 'round'
+                  ? `${whItem}|${specKey}`
+                  : `${whItem}|${wbNo || r}|${specKey}`;
+              if (!wbBucket.groups.has(gKey)) {
+                wbBucket.groups.set(gKey, { whItem, units: 0, perPallet });
+              }
+              wbBucket.groups.get(gKey).units += units;
+            }
+          }
+        }
+
+        idx = secEnd;
       }
     }
 
-    if (headerIdx !== -1) {
-      // Raw detail Excel!
-      const col = (names) => headers.findIndex((h) => names.includes(h));
-      const iDate = col(['單據日期(C)', '單據日期', '出貨日期', '日期(C)', '日期']);
-      const iNet = col(['淨重', '鴻勝淨重', '參考數量']);
-      const iWeigh = col(['地磅單', '進貨地磅單號', '地磅單號']);
-      const iPlate = col(['車牌號碼', '車號']);
-      const iProd = col(['品名']);
-      const iPartner = col(['交易對象全名', '交易對象簡稱', '供應商', '廠商簡稱', '客戶']);
-
-      const isOutbound =
-        fname.includes('出貨') || headers.includes('出貨日期') || sheetName.includes('22Y');
-      const category = isOutbound ? 'outbound' : 'inbound';
-
-      const buckets = {};
-      for (let i = headerIdx + 1; i < rows.length; i++) {
-        const row = rows[i];
-        let dt = String(row[iDate] || '').replace(/[-/.\s]/g, '');
-        if (dt.length < 6 || !/^\d{6,8}$/.test(dt)) continue;
-        const ym = `${dt.slice(0, 4)}-${dt.slice(4, 6)}`;
-        const netKg = Number(row[iNet] || 0);
-        if (Number.isNaN(netKg)) continue;
-
-        if (!buckets[ym]) {
-          buckets[ym] = {
-            mt: 0, weigh: new Set(), plateDay: new Set(), rows: 0,
-            products: {}, partners: {}, prefixes: {},
-          };
-        }
-        const b = buckets[ym];
-        b.mt += netKg / 1000;
-        b.rows++;
-        const wbNo = iWeigh >= 0 ? String(row[iWeigh] || '').trim() : '';
-        if (wbNo) {
-          b.weigh.add(wbNo);
-          const pfx = wbNo.split('-')[0];
-          if (!b.prefixes[pfx]) b.prefixes[pfx] = { mt: 0, weigh: new Set() };
-          b.prefixes[pfx].mt += netKg / 1000;
-          b.prefixes[pfx].weigh.add(wbNo);
-        }
-        const plate = iPlate >= 0 ? String(row[iPlate] || '').trim() : '';
-        if (plate) b.plateDay.add(`${dt}|${plate}`);
-
-        const prod = iProd >= 0 ? String(row[iProd] || '').trim() : '';
-        if (prod) b.products[prod] = (b.products[prod] || 0) + netKg / 1000;
-
-        const partner = iPartner >= 0 ? String(row[iPartner] || '').trim() : '';
-        if (partner) b.partners[partner] = (b.partners[partner] || 0) + netKg / 1000;
-      }
-
-      return Object.entries(buckets).map(([ym, b]) => ({
-        ym,
-        category,
+    const detailResults = Object.values(fileBuckets)
+      .sort((a, b) => a.ym.localeCompare(b.ym) || a.category.localeCompare(b.category))
+      .map((b) => ({
+        ym: b.ym,
+        category: b.category,
         mt: Math.round(b.mt * 100) / 100,
         trips: tripRule === 'plate_day' ? b.plateDay.size : b.weigh.size || b.rows,
         pallets: null,
@@ -2699,13 +3157,45 @@
           prefixes: Object.fromEntries(Object.entries(b.prefixes).map(([k, v]) => [k, { mt: Math.round(v.mt * 100) / 100, trips: v.weigh.size }])),
         },
       }));
+
+    if (palletCfg.enabled && (hasSpecOrQtyCol || hasPkgMatCode)) {
+      for (const ym of Object.keys(whBuckets).sort()) {
+        const wbBucket = whBuckets[ym];
+        const bd = {};
+        let totalPallets = 0;
+        for (const g of wbBucket.groups.values()) {
+          const pCount =
+            palletCfg.rounding === 'round'
+              ? Math.round(g.units / g.perPallet)
+              : Math.ceil(g.units / g.perPallet);
+          bd[g.whItem] = (bd[g.whItem] || 0) + pCount;
+          totalPallets += pCount;
+        }
+        if (totalPallets > 0) {
+          detailResults.push({
+            ym,
+            category: 'warehouse',
+            mt: null,
+            trips: null,
+            pallets: totalPallets,
+            rows: wbBucket.rows,
+            filename: fname,
+            breakdown: { ...bd, _autoEstimated: true },
+          });
+        }
+      }
     }
 
-    // Fallback: Check if it's a horizontal monthly summary / warehouse pallet table (1月, 2月, ...)
-    const parsedSummary = parseHorizontalSummarySheet(rows, fname);
-    if (parsedSummary.length) return parsedSummary;
+    if (detailResults.length) return detailResults;
 
-    throw new Error('找不到標準表頭（單據日期/出貨日期 + 淨重）或月度統計表格式');
+    // Fallback: Check all sheets for horizontal monthly summary / warehouse pallet table (1月, 2月, ...)
+    for (const sheetName of wb.SheetNames) {
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, raw: true, defval: '' });
+      const parsedSummary = parseHorizontalSummarySheet(rows, fname);
+      if (parsedSummary.length) return parsedSummary;
+    }
+
+    throw new Error('找不到可辨識的進出貨/調撥表頭（需含重量/數量與日期或單號）或月度統計表格式');
   }
 
   function parseHorizontalSummarySheet(rows, fname) {
@@ -2955,7 +3445,7 @@
 
     const targetSource = document.getElementById('selTargetSource')?.value || 'BI_EXCEL';
     const policy = document.getElementById('selMetricDupPolicy')?.value || 'skip_same';
-    const catName = { inbound: '📦 進貨', outbound: '🚚 出貨', warehouse: '🏭 倉庫棧板' };
+    const catName = { inbound: '📦 進貨', outbound: '🚚 出貨', transfer: '🔄 調撥', warehouse: '🏭 倉庫棧板' };
 
     let newCnt = 0;
     let changedCnt = 0;
@@ -3089,9 +3579,20 @@
 
     upsertLocalMetrics(toSave);
     await pushMetricsBatch(toSave, toSave[0]?.filename || 'UPLOAD');
+    const latestYm = toSave.map((r) => r.ym).filter(Boolean).sort().pop();
     state.parsedPreview = [];
     renderPreviewTable();
     populateYearSelector();
+    if (latestYm) {
+      const yr = latestYm.slice(0, 4);
+      const mon = Number(latestYm.slice(5));
+      const pType = document.getElementById('selPeriodType').value;
+      document.getElementById('selYear').value = yr;
+      if (pType === 'quarter') document.getElementById('selSubPeriod').value = String(Math.ceil(mon / 3));
+      else if (pType === 'half') document.getElementById('selSubPeriod').value = mon > 6 ? '2' : '1';
+      else if (pType === 'month') document.getElementById('selSubPeriod').value = String(mon);
+      saveViewState();
+    }
     renderAll();
     showToast(`寫入完成：新增 ${newWriteCnt} 筆、覆蓋 ${overwriteCnt} 筆（略過重複 ${skippedCnt} 筆）`, 'success');
   };
@@ -4445,13 +4946,64 @@
       const el = document.getElementById(`tab-${t}`);
       if (el) el.classList.toggle('hidden', t !== tabName);
     });
+    saveViewState({ tab: tabName });
     if (tabName === 'dashboard' || tabName === 'warehouse') {
       renderAll();
     }
   }
 
+  function buildPalletRuleRowHtml(r = {}) {
+    return `<tr data-pallet-row class="hover:bg-slate-900/50">
+      <td class="p-1.5"><input type="text" value="${escHtml(r.match || '')}" placeholder="例：PE20E1,PE20" class="pr-match w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white" /></td>
+      <td class="p-1.5"><input type="number" step="1" min="0" value="${Number(r.perPallet ?? 0)}" class="pr-per w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white text-right" /></td>
+      <td class="p-1.5"><input type="number" step="1" min="0" value="${Number(r.emptyPerPallet ?? r.perPallet ?? 0)}" class="pr-empty w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white text-right" /></td>
+      <td class="p-1.5"><input type="number" step="0.1" min="0" value="${Number(r.kgPerUnit ?? 0)}" class="pr-kg w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white text-right" /></td>
+      <td class="p-1.5"><input type="text" value="${escHtml(r.note || '')}" placeholder="備註說明" class="pr-note w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-300" /></td>
+      <td class="p-1.5 text-center"><button type="button" onclick="this.closest('tr').remove()" class="text-slate-400 hover:text-rose-400" title="刪除此列">🗑️</button></td>
+    </tr>`;
+  }
+
+  function renderPalletRulesEditor(rules) {
+    const tbody = document.getElementById('palletRulesTbody');
+    if (!tbody) return;
+    tbody.innerHTML = (rules || []).map((r) => buildPalletRuleRowHtml(r)).join('');
+  }
+
+  window.addPalletRuleRow = function () {
+    const tbody = document.getElementById('palletRulesTbody');
+    if (!tbody) return;
+    tbody.insertAdjacentHTML('beforeend', buildPalletRuleRowHtml({ perPallet: 4, emptyPerPallet: 4, kgPerUnit: 200 }));
+    const inputs = tbody.querySelectorAll('tr:last-child .pr-match');
+    if (inputs.length) inputs[0].focus();
+  };
+
+  function collectPalletRulesFromUI() {
+    const rows = document.querySelectorAll('#palletRulesTbody tr[data-pallet-row]');
+    const rules = [];
+    rows.forEach((tr) => {
+      const match = tr.querySelector('.pr-match')?.value.trim() || '';
+      if (!match) return;
+      rules.push({
+        match,
+        perPallet: Number(tr.querySelector('.pr-per')?.value || 0),
+        emptyPerPallet: Number(tr.querySelector('.pr-empty')?.value || 0),
+        kgPerUnit: Number(tr.querySelector('.pr-kg')?.value || 0),
+        note: tr.querySelector('.pr-note')?.value.trim() || '',
+      });
+    });
+    return rules;
+  }
+
   window.openSettingsModal = function () {
     document.getElementById('inpGeminiKey').value = localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || '';
+    const cfg = getPalletConfig();
+    const chk = document.getElementById('chkAutoPallet');
+    const sel = document.getElementById('selPalletRounding');
+    const inpRaw = document.getElementById('inpRawKgPerPallet');
+    if (chk) chk.checked = cfg.enabled !== false;
+    if (sel) sel.value = cfg.rounding || 'group_ceil';
+    if (inpRaw) inpRaw.value = Number(cfg.defaultRawKgPerPallet ?? 840);
+    renderPalletRulesEditor(cfg.rules);
     document.getElementById('settingsModal').classList.remove('hidden');
   };
   window.closeSettingsModal = function () {
@@ -4459,8 +5011,33 @@
   };
   window.saveSettings = function () {
     localStorage.setItem(STORAGE_KEYS.GEMINI_KEY, document.getElementById('inpGeminiKey').value.trim());
+    const chk = document.getElementById('chkAutoPallet');
+    const sel = document.getElementById('selPalletRounding');
+    const inpRaw = document.getElementById('inpRawKgPerPallet');
+    if (chk && sel) {
+      const cfg = {
+        ...DEFAULT_PALLET_CONFIG,
+        enabled: chk.checked,
+        rounding: sel.value,
+        defaultRawKgPerPallet: Number(inpRaw?.value || 840),
+        rules: collectPalletRulesFromUI(),
+      };
+      localStorage.setItem(STORAGE_KEYS.PALLET_CFG, JSON.stringify(cfg));
+    }
     closeSettingsModal();
-    showToast('設定已儲存！', 'success');
+    showToast('設定與棧板換算規則已儲存！', 'success');
+  };
+  window.resetPalletConfig = function () {
+    localStorage.removeItem(STORAGE_KEYS.PALLET_CFG);
+    const cfg = getPalletConfig();
+    const chk = document.getElementById('chkAutoPallet');
+    const sel = document.getElementById('selPalletRounding');
+    const inpRaw = document.getElementById('inpRawKgPerPallet');
+    if (chk) chk.checked = cfg.enabled;
+    if (sel) sel.value = cfg.rounding;
+    if (inpRaw) inpRaw.value = Number(cfg.defaultRawKgPerPallet ?? 840);
+    renderPalletRulesEditor(cfg.rules);
+    showToast('已還原預設棧板換算表', 'info');
   };
   window.resetToSeedData = function () {
     if (!confirm('確定要重置為初始預載數據（2022–2026）嗎？')) return;
@@ -4476,11 +5053,52 @@
   window.refreshFromServer = detectApiAndSync;
   window.renderAll = renderAll;
 
+  // ==================== 介面風格切換 ====================
+  function applyTheme(theme, rerender = true) {
+    const validThemes = ['dark', 'light', 'emerald', 'amber'];
+    const t = validThemes.includes(theme) ? theme : 'dark';
+    const isLight = t === 'light' || t === 'amber';
+
+    document.body.dataset.theme = t;
+    document.documentElement.style.colorScheme = isLight ? 'light' : 'dark';
+
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      const colors = { dark: '#0f172a', light: '#f1f5f9', emerald: '#06281f', amber: '#f7f0e1' };
+      metaTheme.setAttribute('content', colors[t]);
+    }
+
+    localStorage.setItem(STORAGE_KEYS.THEME, t);
+    const sel = document.getElementById('selTheme');
+    if (sel) sel.value = t;
+
+    if (window.Chart) {
+      Chart.defaults.color = isLight ? '#334155' : '#cbd5e1';
+      Chart.defaults.borderColor = isLight ? 'rgba(148,163,184,0.35)' : 'rgba(148,163,184,0.18)';
+    }
+
+    if (rerender && typeof renderAll === 'function') {
+      renderAll();
+    }
+  }
+  window.applyTheme = applyTheme;
+
+  function dismissPwaInstallBanner() {
+    document.getElementById('pwa-install-banner')?.classList.add('hidden');
+    try {
+      sessionStorage.setItem('hs_pwa_install_dismissed', '1');
+    } catch (_) {}
+  }
+  window.dismissPwaInstallBanner = dismissPwaInstallBanner;
+
   // ==================== PWA Service Worker & 離線同步 ====================
   function initPwa() {
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       state.deferredPrompt = e;
+      try {
+        if (sessionStorage.getItem('hs_pwa_install_dismissed') === '1') return;
+      } catch (_) {}
       document.getElementById('pwa-install-banner')?.classList.remove('hidden');
     });
 
@@ -4491,6 +5109,8 @@
       state.deferredPrompt = null;
       document.getElementById('pwa-install-banner')?.classList.add('hidden');
     });
+
+    document.getElementById('btnPwaLater')?.addEventListener('click', dismissPwaInstallBanner);
 
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker
@@ -4521,6 +5141,10 @@
   // ==================== 啟動 ====================
   document.addEventListener('DOMContentLoaded', async () => {
     loadLocalState();
+    const savedView = loadViewState();
+    if (savedView.scope) document.getElementById('selScope').value = savedView.scope;
+    if (savedView.periodType) document.getElementById('selPeriodType').value = savedView.periodType;
+    if (savedView.compareMode) document.getElementById('selCompareMode').value = savedView.compareMode;
     populateYearSelector();
 
     document.getElementById('mgmtDate').value = new Date().toISOString().slice(0, 10);
@@ -4532,10 +5156,15 @@
       btn.addEventListener('click', () => switchTab(btn.dataset.tab))
     );
     ['selScope', 'selYear', 'selSubPeriod', 'selCompareMode'].forEach((id) =>
-      document.getElementById(id).addEventListener('change', renderAll)
+      document.getElementById(id).addEventListener('change', () => {
+        if (id === 'selYear') populateSubPeriodSelector();
+        saveViewState();
+        renderAll();
+      })
     );
     document.getElementById('selPeriodType').addEventListener('change', () => {
       populateSubPeriodSelector();
+      saveViewState();
       renderAll();
     });
     document.getElementById('rngThreshold').addEventListener('input', (e) => {
@@ -4568,6 +5197,8 @@
     bindUpload('projDropZone', 'projFileInput', (files) => handleStructuredFiles(files, 'proj'));
 
     initPwa();
+    applyTheme(localStorage.getItem(STORAGE_KEYS.THEME) || 'dark', false);
+    if (savedView.tab) switchTab(savedView.tab);
     renderAll();
     await detectApiAndSync(false);
   });

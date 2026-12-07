@@ -45,7 +45,7 @@ function doGet(e) {
 function doPost(e) {
   try {
     // 1. 取得 POST 請求的 Body 內容
-    var rawData = e.postData.contents;
+    var rawData = (e && e.postData && e.postData.contents) ? e.postData.contents : "";
     if (!rawData) {
       return ContentService.createTextOutput(JSON.stringify({ 
         status: "error", 
@@ -54,8 +54,28 @@ function doPost(e) {
     }
     
     // 2. 解析 JSON (相容舊版 APK 包裝 { barcode: "..." } 與新版 PWA/Cloud 直傳 { fields, mode, location })
-    var json = JSON.parse(rawData);
-    var recordData = (json && typeof json.barcode === 'string') ? JSON.parse(json.barcode) : json;
+    var recordData;
+    try {
+      var json = JSON.parse(rawData);
+      recordData = (json && typeof json.barcode === 'string') ? JSON.parse(json.barcode) : json;
+    } catch (parseErr) {
+      Logger.log("忽略非 JSON POST 請求: " + String(rawData).substring(0, 300));
+      return ContentService.createTextOutput(JSON.stringify({
+        status: "error",
+        code: "INVALID_JSON",
+        message: "❌ 資料格式錯誤：非合法 JSON"
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // 2.5 過濾缺少 fields 陣列的無效/探測請求，僅記 Log 不發 Teams 假警報
+    if (!recordData || !Array.isArray(recordData.fields)) {
+      Logger.log("忽略無效 POST 請求 (缺少 fields 陣列): " + String(rawData).substring(0, 300));
+      return ContentService.createTextOutput(JSON.stringify({
+        status: "error",
+        code: "INVALID_PAYLOAD",
+        message: "❌ 資料格式錯誤：缺少 fields 陣列"
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
     
     // 3. 呼叫現有的核心存檔法官邏輯 processAndSave(data)
     var result = processAndSave(recordData);
@@ -828,7 +848,33 @@ function processAndSave(data) {
     }
     if (dailyCount === 0) dailyCount = 1;
 
-    return { status: 'success', message: '✅ 紀錄成功！<br>已寫入: [' + targetSheetName + ']<br>(本日第 ' + dailyCount + ' 筆)', count: dailyCount };
+    // 檢查本次是否有命中「多長度規格」規則（例如 24,29 碼），對刷合格後給予特別提醒
+    var multiLengthNotices = [];
+    var seenMultiKeys = {};
+    var codesToCheck = (mode === 'ship_az')
+      ? [f[0], f[2], f[4], f[6]]
+      : [f[8], f[0], f[2], f[4], f[6]];
+    for (var mcIdx = 0; mcIdx < codesToCheck.length; mcIdx++) {
+      var rawCode = String(codesToCheck[mcIdx] || "").trim();
+      if (!rawCode) continue;
+      var realCode = extractRealBatch(rawCode);
+      if (realCode.indexOf('+') !== -1) realCode = realCode.split('+')[0];
+      var mRule = resolveRuleForCode(realCode, allFieldsUpper, rules);
+      if (mRule && mRule.lengths && mRule.lengths.length > 1) {
+        var mKey = mRule.name + "_" + realCode.length;
+        if (!seenMultiKeys[mKey]) {
+          seenMultiKeys[mKey] = true;
+          multiLengthNotices.push("⚠️【多長度規格提醒】本次命中「" + mRule.name + "」（允許 " + mRule.lengths.join(" / ") + " 碼），實際刷入為 " + realCode.length + " 碼，請二次確認產品標籤與四合一條碼規格無誤！");
+        }
+      }
+    }
+    var multiLengthNotice = multiLengthNotices.join("\n");
+    var successMsg = '✅ 紀錄成功！<br>已寫入: [' + targetSheetName + ']<br>(本日第 ' + dailyCount + ' 筆)';
+    if (multiLengthNotice) {
+      successMsg += '<div style="margin-top:10px;padding:10px;border-radius:8px;background:#fff8e1;border:2px solid #fbbc04;color:#9a5200;font-weight:bold;text-align:left;">' + multiLengthNotice.replace(/\n/g, '<br>') + '</div>';
+    }
+
+    return { status: 'success', message: successMsg, count: dailyCount, multiLengthNotice: multiLengthNotice };
 
   } catch (e) {
     var writeErrorMsg = '寫入錯誤: ' + e.toString();

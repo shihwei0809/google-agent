@@ -19,7 +19,7 @@ if (-not $py) {
 $pkgs = @("fastapi", "uvicorn", "openpyxl", "python-docx", "pillow")
 foreach ($p in $pkgs) {
     Write-Host "  - 確認套件: $p"
-    python -m pip install $p -q
+    python -m pip install $p -q --disable-pip-version-check
 }
 
 # 2. Sync frontend across 3 tracks
@@ -32,22 +32,40 @@ Write-Host "  - 三軌前端檔案同步完成！" -ForegroundColor Green
 if ($DeployCloudflare) {
     Write-Host "`n[3/3] 啟動 Cloudflare Pages + D1 自動部署..." -ForegroundColor Yellow
     $cfDir = Join-Path $RootDir "3_Cloudflare_D1版"
-    Push-Location $cfDir
-    try {
-        $toml = Get-Content "wrangler.toml" -Raw
-        if ($toml -match "REPLACE_WITH_YOUR_D1_DATABASE_ID") {
+    $toml = Get-Content (Join-Path $cfDir "wrangler.toml") -Raw
+    if ($toml -match "REPLACE_WITH_YOUR_D1_DATABASE_ID") {
+        Push-Location $cfDir
+        try {
             Write-Host "  [提示] 尚未設定 D1 database_id，嘗試自動建立 D1 資料庫 hs-material-report-db..." -ForegroundColor Cyan
             npx wrangler d1 create hs-material-report-db
             Write-Host "  [請注意] 請將上方產生的 database_id 貼入 3_Cloudflare_D1版\wrangler.toml 後，再次執行本腳本！" -ForegroundColor Yellow
             exit 0
+        } finally {
+            Pop-Location
         }
+    }
+
+    # Wrangler 4.x 在含中文字元的路徑編譯 Pages Functions 會閃退，改複製至純英文暫存目錄部署
+    $deployStage = Join-Path $env:TEMP "hs-material-cf-deploy"
+    if (Test-Path $deployStage) { Remove-Item $deployStage -Recurse -Force }
+    New-Item -ItemType Directory -Path $deployStage -Force | Out-Null
+    Copy-Item (Join-Path $cfDir "public") (Join-Path $deployStage "public") -Recurse -Force
+    Copy-Item (Join-Path $cfDir "functions") (Join-Path $deployStage "functions") -Recurse -Force
+    Copy-Item (Join-Path $cfDir "wrangler.toml") (Join-Path $deployStage "wrangler.toml") -Force
+    Copy-Item (Join-Path $cfDir "schema.sql") (Join-Path $deployStage "schema.sql") -Force
+
+    Push-Location $deployStage
+    try {
         Write-Host "  - 套用 D1 資料表結構 (schema.sql)..."
         npx wrangler d1 execute hs-material-report-db --remote --file=./schema.sql
+        if ($LASTEXITCODE -ne 0) { throw "D1 schema.sql 執行失敗 (exit $LASTEXITCODE)" }
         Write-Host "  - 部署至 Cloudflare Pages..."
-        npx wrangler pages deploy public --project-name=hs-material-quarterly-report
+        npx wrangler pages deploy public --project-name=hs-material-quarterly-report --commit-dirty=true
+        if ($LASTEXITCODE -ne 0) { throw "Cloudflare Pages 部署失敗 (exit $LASTEXITCODE)" }
         Write-Host "`n[完成] Cloudflare Pages + D1 部署成功！" -ForegroundColor Green
     } finally {
         Pop-Location
+        if (Test-Path $deployStage) { Remove-Item $deployStage -Recurse -Force -ErrorAction SilentlyContinue }
     }
 } else {
     Write-Host "`n[3/3] 環境初始化完成！" -ForegroundColor Green
