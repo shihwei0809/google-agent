@@ -7,7 +7,34 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <style>
-    :root {
+    :root, [data-theme="light"] {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+    }
+    [data-theme="industrial"] {
+      --background: #e2e8f0;
+      --card: #f8fafc;
+      --border: #94a3b8;
+      --foreground: #0f172a;
+      --muted-foreground: #334155;
+      --primary: #1d4ed8;
+      --primary-foreground: #ffffff;
+    }
+    [data-theme="warm"] {
+      --background: #faf6ee;
+      --card: #fffdf9;
+      --border: #d6cbb8;
+      --foreground: #292524;
+      --muted-foreground: #57534e;
+      --primary: #b45309;
+      --primary-foreground: #ffffff;
+    }
+    [data-theme="dark"] {
       --background: #0f172a;
       --card: #1e293b;
       --border: #334155;
@@ -16,6 +43,12 @@
       --primary: #3b82f6;
       --primary-foreground: #ffffff;
     }
+    /* 淺色主題高對比文字補強（確保橘／綠／紅／紫標籤在白底清晰易讀） */
+    :root:not([data-theme="dark"]) .text-amber-300,
+    :root:not([data-theme="dark"]) .text-amber-400 { color: #b45309 !important; }
+    :root:not([data-theme="dark"]) .text-emerald-400 { color: #047857 !important; }
+    :root:not([data-theme="dark"]) .text-red-400 { color: #b91c1c !important; }
+    :root:not([data-theme="dark"]) .text-purple-300 { color: #6d28d9 !important; }
     .sig-canvas { touch-action: none; cursor: crosshair; }
     .a4-paper {
       background: #ffffff; color: #000000;
@@ -59,8 +92,14 @@
           <p class="text-xs text-[var(--muted-foreground)]">C50110-INV-02-01（6.1～6.5 全 5 表）｜手寫簽名・主管常用簽名檔・一鍵改版鎖版</p>
         </div>
       </div>
-      <div class="flex items-center gap-2 text-xs">
-        <span id="role-badge" class="hidden px-2.5 py-1 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/40 font-semibold"></span>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <select id="theme-switcher" onchange="applyTheme(this.value)" title="切換介面風格" class="px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs font-semibold cursor-pointer">
+          <option value="light">☀️ 明亮白底</option>
+          <option value="industrial">🏭 工業淺灰</option>
+          <option value="warm">📄 護眼米白</option>
+          <option value="dark">🌙 深色夜間</option>
+        </select>
+        <span id="role-badge" class="hidden px-2.5 py-1 rounded-md bg-purple-500/20 text-purple-600 dark:text-purple-300 border border-purple-500/40 font-semibold"></span>
         <button id="btn-logout-role" onclick="logoutRole()" class="hidden px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] text-[11px] hover:opacity-80">🔒 鎖定登出</button>
         <button onclick="toggleNetwork()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)]">
           <span id="net-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -172,6 +211,34 @@
 
     <!-- TAB 3: TEMPLATE EDITOR -->
     <section id="tab-template" class="tab-panel hidden space-y-4">
+      <!-- 獨立設定區：常用設備與料品比重主檔（儲槽 / 泵浦 / 料品自動帶比重） -->
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border)]">
+          <div>
+            <h2 class="text-sm font-bold">🗂️ 常用設備與料品比重設定（下拉快選＋料品自動帶入比重）</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">設定完成後，現場表單預設空白，點擊或輸入關鍵字即會快速顯示符合項目；選取料品後自動帶出對應比重</p>
+          </div>
+          <button type="button" onclick="saveMasterOptions()" class="px-3.5 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold hover:opacity-90">💾 儲存常用清單設定</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <label class="space-y-1">
+            <span class="font-semibold text-[var(--muted-foreground)] block">常用儲槽編號（逗號或換行分隔）</span>
+            <textarea id="opt-tanks" rows="2" placeholder="例：T-101, T-102, T-201" class="w-full px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] font-mono"></textarea>
+          </label>
+          <label class="space-y-1">
+            <span class="font-semibold text-[var(--muted-foreground)] block">常用卸貨泵浦編號（逗號或換行分隔）</span>
+            <textarea id="opt-pumps" rows="2" placeholder="例：P-101A, P-101B, P-102A" class="w-full px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] font-mono"></textarea>
+          </label>
+        </div>
+        <div class="space-y-2 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-[var(--muted-foreground)]">🧪 常用料品名稱與對應比重（SG）</span>
+            <button type="button" onclick="addMasterMaterialRow()" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-semibold hover:opacity-80">+ 新增料品</button>
+          </div>
+          <div id="opt-materials-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[220px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
       <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
           <div>
@@ -238,6 +305,22 @@
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeDeleteDraftModal()" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-semibold">取消保留</button>
         <button onclick="confirmDeleteDraft()" class="px-4 py-1.5 rounded-md bg-red-600 text-white text-xs font-bold hover:opacity-90">🗑️ 確認刪除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Lightbox Modal (放大檢視現場佐證照片) -->
+  <div id="photo-lightbox" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closePhotoLightbox()">
+    <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 max-w-2xl w-full space-y-2.5 shadow-2xl">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h3 id="lightbox-title" class="text-sm font-bold truncate"></h3>
+          <div id="lightbox-time" class="text-[11px] font-mono text-[var(--muted-foreground)]"></div>
+        </div>
+        <button type="button" onclick="closePhotoLightbox()" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] text-xs font-bold">✕ 關閉</button>
+      </div>
+      <div class="bg-black rounded-lg overflow-hidden flex items-center justify-center max-h-[72vh]">
+        <img id="lightbox-img" src="" alt="現場照片" class="max-h-[72vh] max-w-full object-contain" />
       </div>
     </div>
   </div>

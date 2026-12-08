@@ -12,7 +12,23 @@ const LS_KEYS = {
   records: 'wi_sys_records_v1',
   drafts: 'wi_sys_drafts_v1',
   sigs: 'wi_sys_saved_sigs_v1',
-  queue: 'wi_sys_offline_queue_v1'
+  queue: 'wi_sys_offline_queue_v1',
+  options: 'wi_sys_options_v1',
+  theme: 'wi_sys_theme_v1'
+};
+
+const DEFAULT_MASTER_OPTIONS = {
+  tanks: ['T-101', 'T-102', 'T-103', 'T-201', 'T-202'],
+  pumps: ['P-101A', 'P-101B', 'P-102A', 'P-102B'],
+  materials: [
+    { name: '異丙醇 (IPA)', sg: '0.79' },
+    { name: '醋酸 (GAA)', sg: '1.05' },
+    { name: '丙酮 (Acetone)', sg: '0.79' },
+    { name: '甲醇 (MeOH)', sg: '0.79' },
+    { name: '甲苯 (Toluene)', sg: '0.87' },
+    { name: '乙酸乙酯 (EAC)', sg: '0.90' },
+    { name: '電子級醋酸', sg: '1.05' }
+  ]
 };
 
 // -------------------- STATE --------------------
@@ -21,8 +37,24 @@ let records = [];
 let drafts = [];
 let savedSigs = {};
 let offlineQueue = [];
+let masterOptions = JSON.parse(JSON.stringify(DEFAULT_MASTER_OPTIONS));
 let isOnline = navigator.onLine !== false;
 let requirePin = false;
+
+function applyTheme(theme) {
+  const valid = ['light', 'industrial', 'warm', 'dark'];
+  const t = valid.includes(theme) ? theme : 'light';
+  document.documentElement.setAttribute('data-theme', t);
+  try { localStorage.setItem(LS_KEYS.theme, t); } catch (e) {}
+  const sel = document.getElementById('theme-switcher');
+  if (sel) sel.value = t;
+}
+
+function initTheme() {
+  let saved = 'light';
+  try { saved = localStorage.getItem(LS_KEYS.theme) || 'light'; } catch (e) {}
+  applyTheme(saved);
+}
 
 let activeGroupKey = '6.1';
 let activeDraftId = null;
@@ -100,6 +132,7 @@ function saveLocal() {
     localStorage.setItem(LS_KEYS.drafts, JSON.stringify(drafts));
     localStorage.setItem(LS_KEYS.sigs, JSON.stringify(savedSigs));
     localStorage.setItem(LS_KEYS.queue, JSON.stringify(offlineQueue));
+    localStorage.setItem(LS_KEYS.options, JSON.stringify(masterOptions));
   } catch (e) {}
 }
 
@@ -117,10 +150,25 @@ async function apiFetch(path, opts = {}) {
   return res.json();
 }
 
+function hydrateDefaultPhotoFlags(tplList) {
+  const defaults = window.WI_DEFAULT_TEMPLATES || [];
+  (tplList || []).forEach(tpl => {
+    const defTpl = defaults.find(d => d.id === tpl.id) || defaults.find(d => d.groupKey === tpl.groupKey);
+    if (!defTpl) return;
+    (tpl.items || []).forEach(it => {
+      if (it.requirePhoto === undefined) {
+        const defIt = (defTpl.items || []).find(d => d.id === it.id);
+        if (defIt && defIt.requirePhoto) it.requirePhoto = true;
+      }
+    });
+  });
+}
+
 async function bootData() {
   // Load defaults or localStorage first
   try {
     templates = JSON.parse(localStorage.getItem(LS_KEYS.templates) || 'null') || JSON.parse(JSON.stringify(window.WI_DEFAULT_TEMPLATES));
+    hydrateDefaultPhotoFlags(templates);
     records = JSON.parse(localStorage.getItem(LS_KEYS.records) || 'null') || [];
     drafts = JSON.parse(localStorage.getItem(LS_KEYS.drafts) || '[]');
     savedSigs = JSON.parse(localStorage.getItem(LS_KEYS.sigs) || 'null') || {
@@ -128,23 +176,42 @@ async function bootData() {
       manager: { roleLabel: '課(副)長 / 主管', name: '林課長', pin: '1234', dataUrl: makeDemoSig('林課長'), updatedAt: nowTaipei() }
     };
     offlineQueue = JSON.parse(localStorage.getItem(LS_KEYS.queue) || '[]');
+    const cachedOpts = JSON.parse(localStorage.getItem(LS_KEYS.options) || 'null');
+    if (cachedOpts && typeof cachedOpts === 'object') {
+      masterOptions = {
+        tanks: Array.isArray(cachedOpts.tanks) ? cachedOpts.tanks : DEFAULT_MASTER_OPTIONS.tanks,
+        pumps: Array.isArray(cachedOpts.pumps) ? cachedOpts.pumps : DEFAULT_MASTER_OPTIONS.pumps,
+        materials: Array.isArray(cachedOpts.materials) ? cachedOpts.materials : DEFAULT_MASTER_OPTIONS.materials
+      };
+    }
   } catch (e) {
     templates = JSON.parse(JSON.stringify(window.WI_DEFAULT_TEMPLATES));
   }
 
-  // Cloud mode: pull latest from D1 (templates, records, signatures, AND shared drafts!)
+  // Cloud mode: pull latest from D1 (templates, records, signatures, shared drafts, AND master options!)
   if (isCloudEnabled() && isOnline) {
     try {
-      const [tRes, rRes, sRes, dRes] = await Promise.all([
+      const [tRes, rRes, sRes, dRes, oRes] = await Promise.all([
         apiFetch('/api/templates'),
         apiFetch('/api/records'),
         apiFetch('/api/signatures'),
-        apiFetch('/api/drafts')
+        apiFetch('/api/drafts'),
+        apiFetch('/api/options').catch(() => null)
       ]);
-      if (tRes && tRes.templates && tRes.templates.length) templates = tRes.templates;
+      if (tRes && tRes.templates && tRes.templates.length) {
+        templates = tRes.templates;
+        hydrateDefaultPhotoFlags(templates);
+      }
       if (rRes && rRes.records) records = rRes.records;
       if (sRes && sRes.signatures && Object.keys(sRes.signatures).length) savedSigs = { ...savedSigs, ...sRes.signatures };
       if (dRes && Array.isArray(dRes.drafts)) drafts = dRes.drafts;
+      if (oRes && oRes.options) {
+        masterOptions = {
+          tanks: Array.isArray(oRes.options.tanks) ? oRes.options.tanks : masterOptions.tanks,
+          pumps: Array.isArray(oRes.options.pumps) ? oRes.options.pumps : masterOptions.pumps,
+          materials: Array.isArray(oRes.options.materials) ? oRes.options.materials : masterOptions.materials
+        };
+      }
       saveLocal();
     } catch (e) {
       console.warn('Cloud sync fallback to local cache:', e);
@@ -486,10 +553,10 @@ function initMetaForTemplate(tpl) {
   currentMeta = {
     plant: (tpl.plants && tpl.plants[0]) || '彰濱1廠(線西)',
     date: todayIso(),
-    tankNo: 'T-102',
-    pumpNo: 'P-102A',
-    material: '醋酸 (GAA)',
-    volA: 100, volB: 45, volC: 55, sg: 1.05, mtAvail: 57.8, trucks: 2.3, mtPlan: 25,
+    tankNo: '',
+    pumpNo: '',
+    material: '',
+    volA: '', volB: '', volC: '', sg: '', mtAvail: '', trucks: '', mtPlan: '',
     carrier: '', plateNo: '', shipNotice: '', isoNo: '',
     opType: (tpl.opTypeOptions && tpl.opTypeOptions[0]) || '',
     remark: ''
@@ -650,20 +717,69 @@ function setPumpNA() {
   showToast('已標記泵浦為「＼ 無此項」，並自動帶入泵浦相關項為「不適用」', '＼');
 }
 
+function findMatchedMaterial(val) {
+  const q = (val || '').trim().toLowerCase();
+  if (!q) return null;
+  const list = masterOptions.materials || [];
+  const exact = list.find(m => (m.name || '').trim().toLowerCase() === q);
+  if (exact) return exact;
+  if (q.length >= 2) {
+    const partials = list.filter(m => (m.name || '').toLowerCase().includes(q));
+    if (partials.length === 1) return partials[0];
+  }
+  return null;
+}
+
+function onMaterialInput(val) {
+  currentMeta.material = val;
+  const match = findMatchedMaterial(val);
+  const sgEl = document.getElementById('m-sg');
+  const hintEl = document.getElementById('sg-auto-hint');
+  if (match && match.sg !== undefined && String(match.sg).trim() !== '') {
+    currentMeta.sg = String(match.sg).trim();
+    if (sgEl) {
+      sgEl.value = currentMeta.sg;
+      recalcVolume();
+    }
+    if (hintEl) {
+      hintEl.textContent = `✨ 已自動帶入「${match.name}」比重：${currentMeta.sg}`;
+      hintEl.classList.remove('hidden');
+    }
+  } else if (hintEl) {
+    hintEl.classList.add('hidden');
+  }
+}
+
 function recalcVolume() {
-  const a = parseFloat(document.getElementById('m-volA')?.value) || 0;
-  const b = parseFloat(document.getElementById('m-volB')?.value) || 0;
-  const sg = parseFloat(document.getElementById('m-sg')?.value) || 1;
-  const plan = parseFloat(document.getElementById('m-mtPlan')?.value) || 0;
-  const c = Math.max(0, +(a - b).toFixed(1));
-  const mt = +(c * sg).toFixed(1);
-  const trucks = +(mt / 25).toFixed(1);
-  Object.assign(currentMeta, { volA: a, volB: b, volC: c, sg, mtAvail: mt, trucks, mtPlan: plan });
+  const rawA = document.getElementById('m-volA')?.value ?? '';
+  const rawB = document.getElementById('m-volB')?.value ?? '';
+  const rawSg = document.getElementById('m-sg')?.value ?? '';
+  const rawPlan = document.getElementById('m-mtPlan')?.value ?? '';
+  const a = parseFloat(rawA);
+  const b = parseFloat(rawB);
+  const sg = parseFloat(rawSg);
+  const plan = parseFloat(rawPlan);
+
+  const hasVol = !isNaN(a) && !isNaN(b);
+  const c = hasVol ? Math.max(0, +(a - b).toFixed(1)) : '';
+  const hasMt = hasVol && !isNaN(sg) && sg > 0;
+  const mt = hasMt ? +(c * sg).toFixed(1) : '';
+  const trucks = hasMt ? +(mt / 25).toFixed(1) : '';
+
+  Object.assign(currentMeta, {
+    volA: rawA === '' ? '' : a,
+    volB: rawB === '' ? '' : b,
+    volC: c,
+    sg: rawSg === '' ? '' : sg,
+    mtAvail: mt,
+    trucks,
+    mtPlan: rawPlan === '' ? '' : plan
+  });
   if (document.getElementById('m-volC')) document.getElementById('m-volC').value = c;
-  if (document.getElementById('m-mtAvail')) document.getElementById('m-mtAvail').value = `${mt} (約${trucks}車)`;
+  if (document.getElementById('m-mtAvail')) document.getElementById('m-mtAvail').value = hasMt ? `${mt} (約${trucks}車)` : '';
   const warn = document.getElementById('vol-warning');
   if (warn) {
-    if (plan > mt) {
+    if (hasMt && !isNaN(plan) && plan > mt) {
       warn.textContent = `⚠️ 警告：預定入槽量 (${plan} M/T) 超過可存數量 (${mt} M/T)，有溢槽風險！`;
       warn.classList.remove('hidden');
     } else warn.classList.add('hidden');
@@ -716,43 +832,54 @@ function renderCheckTab() {
     metaHtml += `<div></div>`;
   }
 
+  const dlTanks = `<datalist id="dl-tanks">${(masterOptions.tanks || []).map(v => `<option value="${v.replace(/"/g, '&quot;')}"></option>`).join('')}</datalist>`;
+  const dlPumps = `<datalist id="dl-pumps">${(masterOptions.pumps || []).map(v => `<option value="${v.replace(/"/g, '&quot;')}"></option>`).join('')}</datalist>`;
+  const dlMaterials = `<datalist id="dl-materials">${(masterOptions.materials || []).map(m => `<option value="${(m.name || '').replace(/"/g, '&quot;')}">${m.sg ? '比重 ' + m.sg : ''}</option>`).join('')}</datalist>`;
+
   if (tpl.layoutType === 'single_stage') {
     metaHtml += `
       <label class="space-y-1">
         <span class="text-[var(--muted-foreground)] block font-semibold">儲槽編號</span>
-        <input value="${currentMeta.tankNo || ''}" oninput="currentMeta.tankNo=this.value" class="w-full px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] font-mono" />
+        <input list="dl-tanks" value="${currentMeta.tankNo || ''}" placeholder="點選或輸入儲槽編號" oninput="currentMeta.tankNo=this.value" class="w-full px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] font-mono" />
       </label>
       <label class="space-y-1">
         <span class="text-[var(--muted-foreground)] block font-semibold">卸貨泵浦編號</span>
         <div class="flex gap-1.5">
-          <input id="m-pump" value="${currentMeta.pumpNo || ''}" oninput="currentMeta.pumpNo=this.value" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] font-mono" />
+          <input id="m-pump" list="dl-pumps" value="${currentMeta.pumpNo || ''}" placeholder="點選或輸入泵浦編號" oninput="currentMeta.pumpNo=this.value" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] font-mono" />
           <button type="button" onclick="setPumpNA()" class="shrink-0 px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] hover:opacity-80 font-semibold text-[11px]">＼ 無此項</button>
         </div>
       </label>
       <label class="space-y-1">
-        <span class="text-[var(--muted-foreground)] block font-semibold">儲存料品名稱</span>
-        <input value="${currentMeta.material || ''}" oninput="currentMeta.material=this.value" class="w-full px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)]" />
+        <span class="text-[var(--muted-foreground)] block font-semibold">儲存料品名稱 <span class="text-[10px] font-normal text-[var(--primary)]">(符合自動帶比重)</span></span>
+        <input list="dl-materials" value="${currentMeta.material || ''}" placeholder="點選或輸入料品名稱" oninput="onMaterialInput(this.value)" onchange="onMaterialInput(this.value)" class="w-full px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)]" />
       </label>
     </div>
+    ${dlTanks}${dlPumps}${dlMaterials}
     <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 space-y-2 text-xs mt-3">
-      <div class="font-bold text-[var(--primary)]">🧮 儲槽容積自動試算（防溢槽防呆）</div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="font-bold text-[var(--primary)]">🧮 儲槽容積自動試算（防溢槽防呆）</div>
+        <div id="sg-auto-hint" class="hidden text-[11px] font-semibold text-emerald-600"></div>
+      </div>
       <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
-        <label class="space-y-1"><span class="text-[11px] text-[var(--muted-foreground)] block">(A) 最大容積 KL</span><input id="m-volA" type="number" step="0.1" value="${currentMeta.volA}" oninput="recalcVolume()" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono" /></label>
-        <label class="space-y-1"><span class="text-[11px] text-[var(--muted-foreground)] block">(B) 目前容積 KL</span><input id="m-volB" type="number" step="0.1" value="${currentMeta.volB}" oninput="recalcVolume()" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono" /></label>
-        <label class="space-y-1"><span class="text-[11px] text-emerald-500 font-bold block">(C) 可存容積 KL</span><input id="m-volC" readonly class="w-full px-2 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 font-mono font-bold text-emerald-500" /></label>
-        <label class="space-y-1"><span class="text-[11px] text-[var(--muted-foreground)] block">比重</span><input id="m-sg" type="number" step="0.01" value="${currentMeta.sg}" oninput="recalcVolume()" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono" /></label>
-        <label class="space-y-1"><span class="text-[11px] text-emerald-500 font-bold block">可存數量 M/T</span><input id="m-mtAvail" readonly class="w-full px-2 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 font-mono font-bold text-emerald-500" /></label>
-        <label class="space-y-1"><span class="text-[11px] text-[var(--muted-foreground)] block">預定入槽 M/T</span><input id="m-mtPlan" type="number" step="0.1" value="${currentMeta.mtPlan}" oninput="recalcVolume()" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono" /></label>
+        <label class="space-y-1"><span class="text-[11px] text-[var(--muted-foreground)] block">(A) 最大容積 KL</span><input id="m-volA" type="number" step="0.1" placeholder="輸入" value="${currentMeta.volA}" oninput="recalcVolume()" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono" /></label>
+        <label class="space-y-1"><span class="text-[11px] text-[var(--muted-foreground)] block">(B) 目前容積 KL</span><input id="m-volB" type="number" step="0.1" placeholder="輸入" value="${currentMeta.volB}" oninput="recalcVolume()" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono" /></label>
+        <label class="space-y-1"><span class="text-[11px] text-emerald-600 font-bold block">(C) 可存容積 KL</span><input id="m-volC" readonly placeholder="自動計算" class="w-full px-2 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 font-mono font-bold text-emerald-600" /></label>
+        <label class="space-y-1"><span class="text-[11px] text-[var(--muted-foreground)] block">比重 (自動帶入)</span><input id="m-sg" type="number" step="0.01" placeholder="選料品自動帶" value="${currentMeta.sg}" oninput="recalcVolume()" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono" /></label>
+        <label class="space-y-1"><span class="text-[11px] text-emerald-600 font-bold block">可存數量 M/T</span><input id="m-mtAvail" readonly placeholder="自動計算" class="w-full px-2 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 font-mono font-bold text-emerald-600" /></label>
+        <label class="space-y-1"><span class="text-[11px] text-[var(--muted-foreground)] block">預定入槽 M/T</span><input id="m-mtPlan" type="number" step="0.1" placeholder="輸入" value="${currentMeta.mtPlan}" oninput="recalcVolume()" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono" /></label>
       </div>
       <div id="vol-warning" class="hidden text-red-500 font-bold text-xs"></div>
     </div>`;
   } else {
-    metaHtml += (tpl.extraHeaderFields || []).map(f => `
+    metaHtml += (tpl.extraHeaderFields || []).map(f => {
+      const listAttr = f.key === 'tankNo' ? 'list="dl-tanks"' : f.key === 'material' ? 'list="dl-materials"' : '';
+      return `
       <label class="space-y-1">
         <span class="text-[var(--muted-foreground)] block font-semibold">${f.label}</span>
-        <input value="${currentMeta[f.key] || ''}" placeholder="${f.placeholder || ''}" oninput="currentMeta['${f.key}']=this.value" class="w-full px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)]" />
+        <input ${listAttr} value="${currentMeta[f.key] || ''}" placeholder="${f.placeholder || ''}" oninput="currentMeta['${f.key}']=this.value" class="w-full px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)]" />
       </label>
-    `).join('') + '</div>';
+    `;
+    }).join('') + `</div>${dlTanks}${dlMaterials}`;
   }
   document.getElementById('dynamic-meta-box').innerHTML = metaHtml;
   if (tpl.layoutType === 'single_stage') recalcVolume();
@@ -831,6 +958,137 @@ function renderCheckTab() {
   validateCheckForm();
 }
 
+// -------------------- PHOTO CAPTURE, COMPRESSION & LIGHTBOX --------------------
+function compressPhotoFile(file, maxDim = 960, quality = 0.72) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('無法讀取照片'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('圖片格式不支援'));
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+          else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+        }
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(c.toDataURL('image/jpeg', quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderPhotoControlInner(it, a) {
+  const hasPhoto = Boolean(a && a.photo);
+  return `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 text-[11px]">
+        <span class="px-1.5 py-0.5 rounded font-bold ${hasPhoto ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-amber-500/20 text-amber-400 border border-amber-500/40'}">
+          ${hasPhoto ? '✅ 已拍照存證' : '📷 必拍佐證（送出前卡控）'}
+        </span>
+        ${hasPhoto && a.photoAt ? `<span class="font-mono text-[var(--muted-foreground)]">🕒 ${a.photoAt}</span>` : ''}
+      </div>
+      <div class="flex items-center gap-1.5">
+        <input id="photo-input-${it.id}" type="file" accept="image/*" capture="environment" class="hidden" onchange="onItemPhotoCapture(event,'${it.id}')" />
+        <label for="photo-input-${it.id}" class="cursor-pointer px-2.5 py-1 rounded border text-[11px] font-bold transition ${hasPhoto ? 'border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:opacity-85' : 'border-amber-500/60 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'}">
+          ${hasPhoto ? '🔄 重新拍照' : '📷 開啟相機拍照'}
+        </label>
+        ${hasPhoto ? `<button type="button" onclick="clearItemPhoto('${it.id}')" class="px-2 py-1 rounded border border-red-500/40 bg-red-500/10 text-red-400 text-[11px] font-bold">🗑️ 清除</button>` : ''}
+      </div>
+    </div>
+    ${hasPhoto ? `
+      <div class="mt-2 flex items-center gap-2.5">
+        <img src="${a.photo}" onclick="openCurrentItemPhoto('${it.id}')" title="點擊放大檢視" class="w-24 h-18 max-h-20 object-cover rounded-md border border-[var(--border)] cursor-zoom-in bg-black" />
+        <div class="text-[11px] text-[var(--muted-foreground)] leading-snug">
+          <div>點擊縮圖可放大確認清晰度</div>
+          <div>原圖不壓死浮水印，拍攝時間另存紀錄</div>
+        </div>
+      </div>
+    ` : ''}
+  `;
+}
+
+function renderPhotoControl(it, a) {
+  if (!it.requirePhoto && !(a && a.photo)) return '';
+  const hasPhoto = Boolean(a && a.photo);
+  return `
+    <div id="photobox-${it.id}" class="mt-2 pt-2 border-t ${hasPhoto ? 'border-emerald-500/30' : 'border-amber-500/30'}">
+      ${renderPhotoControlInner(it, a)}
+    </div>
+  `;
+}
+
+async function onItemPhotoCapture(e, itemId) {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const dataUrl = await compressPhotoFile(file);
+    if (!currentAnswers[itemId]) currentAnswers[itemId] = {};
+    currentAnswers[itemId].photo = dataUrl;
+    currentAnswers[itemId].photoAt = nowTaipei();
+    const tpl = getLatestTemplate(activeGroupKey);
+    const it = tpl.items.find(x => x.id === itemId);
+    const box = document.getElementById('photobox-' + itemId);
+    if (box && it) {
+      box.className = 'mt-2 pt-2 border-t border-emerald-500/30';
+      box.innerHTML = renderPhotoControlInner(it, currentAnswers[itemId]);
+    }
+    validateCheckForm();
+    showToast('已完成現場拍照存證（已自動壓縮）', '📷');
+  } catch (err) {
+    showToast('照片處理失敗：' + (err.message || err), '⚠️');
+  }
+}
+
+function clearItemPhoto(itemId) {
+  if (!currentAnswers[itemId]) return;
+  delete currentAnswers[itemId].photo;
+  delete currentAnswers[itemId].photoAt;
+  const tpl = getLatestTemplate(activeGroupKey);
+  const it = tpl.items.find(x => x.id === itemId);
+  const box = document.getElementById('photobox-' + itemId);
+  if (box && it) {
+    box.className = 'mt-2 pt-2 border-t border-amber-500/30';
+    box.innerHTML = renderPhotoControlInner(it, currentAnswers[itemId]);
+  }
+  validateCheckForm();
+}
+
+function openPhotoLightbox(src, title, timeStr) {
+  if (!src) return;
+  document.getElementById('lightbox-img').src = src;
+  document.getElementById('lightbox-title').textContent = title || '現場佐證照片';
+  document.getElementById('lightbox-time').textContent = timeStr ? `拍攝／紀錄時間：${timeStr}` : '（未顯示時間標籤）';
+  document.getElementById('photo-lightbox').classList.remove('hidden');
+}
+
+function closePhotoLightbox() {
+  document.getElementById('photo-lightbox').classList.add('hidden');
+  document.getElementById('lightbox-img').src = '';
+}
+
+function openCurrentItemPhoto(itemId) {
+  const tpl = getLatestTemplate(activeGroupKey);
+  const it = tpl.items.find(x => x.id === itemId);
+  const a = currentAnswers[itemId];
+  if (a && a.photo) openPhotoLightbox(a.photo, it ? it.name : itemId, a.photoAt || '');
+}
+
+function openRecordItemPhoto(recId, itemId) {
+  const rec = records.find(r => r.id === recId);
+  if (!rec) return;
+  const it = (rec.templateSnapshot.items || []).find(x => x.id === itemId);
+  const a = rec.answers && rec.answers[itemId];
+  if (a && a.photo) openPhotoLightbox(a.photo, it ? it.name : itemId, a.photoAt || '');
+}
+
 function renderSingleRow(tpl, it, idx) {
   if (!currentAnswers[it.id]) currentAnswers[it.id] = { choice: '', num: '', note: '' };
   const a = currentAnswers[it.id];
@@ -868,6 +1126,7 @@ function renderSingleRow(tpl, it, idx) {
       <div id="notebox-${it.id}" class="mt-2 pt-2 border-t border-red-500/30 ${fail ? '' : 'hidden'}">
         <input value="${a.note || ''}" placeholder="⚠️ 請填寫異常原因或立即處置（必填）..." oninput="currentAnswers['${it.id}'].note=this.value; validateCheckForm();" class="w-full px-2.5 py-1 rounded border border-red-500/50 bg-[var(--card)] text-xs" />
       </div>
+      ${renderPhotoControl(it, a)}
     </div>
   `;
 }
@@ -908,6 +1167,7 @@ function renderDualRow(tpl, it) {
       <div id="notebox-${it.id}" class="mt-2 pt-2 border-t border-red-500/30 ${fail ? '' : 'hidden'}">
         <input value="${a.note || ''}" placeholder="⚠️ 異常原因或處置備註（必填）..." oninput="currentAnswers['${it.id}'].note=this.value; validateCheckForm();" class="w-full px-2.5 py-1 rounded border border-red-500/50 bg-[var(--card)] text-xs" />
       </div>
+      ${renderPhotoControl(it, a)}
     </div>
   `;
 }
@@ -937,6 +1197,7 @@ function renderBeforeAfterRow(tpl, it) {
         <div class="sm:col-span-2 flex items-center gap-1"><span class="sm:hidden text-[11px]">後:</span>${mkPhase('after', false)}</div>
         <div class="sm:col-span-3"><input value="${a.note || ''}" placeholder="備註" oninput="currentAnswers['${it.id}'].note=this.value; validateCheckForm();" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-xs" /></div>
       </div>
+      ${renderPhotoControl(it, a)}
     </div>
   `;
 }
@@ -1028,12 +1289,22 @@ function quickFillNormal() {
 
 function validateCheckForm() {
   const tpl = getLatestTemplate(activeGroupKey);
-  let ng = 0, missingNote = 0;
+  let ng = 0, missingNote = 0, reqPhotoTotal = 0, reqPhotoDone = 0;
+  const missingPhotos = [];
   tpl.items.forEach(it => {
     const a = currentAnswers[it.id] || {};
     if (isItemFail(tpl, it, a)) {
       ng++;
       if (!a.note || !a.note.trim()) missingNote++;
+    }
+    if (it.requirePhoto) {
+      const isNA = (tpl.layoutType === 'single_stage' && a.choice === '＼')
+        || (tpl.layoutType === 'dual_compare' && (a.right === '無此項' || a.right === '＼'));
+      if (!isNA) {
+        reqPhotoTotal++;
+        if (a.photo) reqPhotoDone++;
+        else missingPhotos.push(it.name.replace(/^\d+\./, '').slice(0, 12));
+      }
     }
   });
   const stage1Signers = tpl.signers.filter(s => s.role === 'operator' || s.role === 'qc');
@@ -1043,10 +1314,12 @@ function validateCheckForm() {
   const btn = document.getElementById('btn-submit');
   const errs = [];
   if (missingNote > 0) errs.push(`有 ${missingNote} 項異常尚未填寫備註原因`);
+  if (missingPhotos.length > 0) errs.push(`尚缺 ${missingPhotos.length} 項必拍照片（${missingPhotos.join('、')}）`);
   if (missingSigners.length > 0) errs.push(`尚缺 ${missingSigners.map(s => s.label).join('、')} 手寫簽名（可先按「💾 暫存進度」稍後補簽）`);
-  document.getElementById('progress-text').textContent = `表單：${tpl.shortCode}（共 ${tpl.items.length} 項）｜異常項：${ng}`;
+  const photoStat = reqPhotoTotal > 0 ? `｜必拍照片：${reqPhotoDone}/${reqPhotoTotal}` : '';
+  document.getElementById('progress-text').textContent = `表單：${tpl.shortCode}（共 ${tpl.items.length} 項）｜異常項：${ng}${photoStat}`;
   if (errs.length) {
-    guard.textContent = '送出前防呆檢查：' + errs.join('、');
+    guard.textContent = '送出前防呆檢查：' + errs.join('；');
     guard.classList.remove('hidden');
     btn.disabled = true;
   } else {
@@ -1132,6 +1405,48 @@ function renderReviewTab() {
   if (!rec) return;
 
   const signers = rec.templateSnapshot.signers || [];
+  const photoItems = (rec.templateSnapshot.items || []).filter(it => it.requirePhoto || (rec.answers && rec.answers[it.id] && rec.answers[it.id].photo));
+  const photoSectionHtml = photoItems.length ? `
+    <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 space-y-2.5 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
+        <span class="font-bold text-[var(--primary)]">📸 現場佐證照片檢視（可點擊放大／補傳照片／調整顯示時間）</span>
+        <span class="text-[11px] text-[var(--muted-foreground)]">原圖無壓死浮水印，時間標籤留空即不顯示</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        ${photoItems.map(it => {
+          const a = (rec.answers && rec.answers[it.id]) || {};
+          const hasPhoto = Boolean(a.photo);
+          return `
+            <div class="rounded-lg border ${hasPhoto ? 'border-emerald-500/40' : 'border-amber-500/40'} bg-[var(--card)] p-2.5 space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="font-semibold leading-snug">${it.name}</div>
+                <span class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold ${hasPhoto ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}">${hasPhoto ? '已存證' : '缺照片'}</span>
+              </div>
+              ${hasPhoto ? `
+                <img src="${a.photo}" onclick="openRecordItemPhoto('${rec.id}','${it.id}')" title="點擊放大" class="w-full h-32 object-cover rounded border border-[var(--border)] cursor-zoom-in bg-black" />
+              ` : `
+                <div class="w-full h-24 rounded border border-dashed border-[var(--border)] flex items-center justify-center text-[11px] text-[var(--muted-foreground)]">尚未上傳現場照片</div>
+              `}
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] text-[var(--muted-foreground)] shrink-0">🕒 時間:</span>
+                <input value="${(a.photoAt || '').replace(/"/g, '&quot;')}" placeholder="例：2026/12/08 12:30（留空不顯示）"
+                  onchange="updateRecordPhotoTime('${rec.id}','${it.id}',this.value)"
+                  class="flex-1 min-w-0 px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-mono text-[11px]" />
+              </div>
+              <div class="flex items-center justify-between gap-1.5">
+                <label class="cursor-pointer px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:opacity-85 text-[11px] font-semibold">
+                  📎 ${hasPhoto ? '更換照片' : '補傳照片'}
+                  <input type="file" accept="image/*" class="hidden" onchange="uploadRecordPhoto(event,'${rec.id}','${it.id}')" />
+                </label>
+                ${hasPhoto ? `<button type="button" onclick="clearRecordPhoto('${rec.id}','${it.id}')" class="px-2 py-1 rounded border border-red-500/40 bg-red-500/10 text-red-400 text-[11px]">🗑️ 移除</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  ` : '';
+
   pane.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
       <div>
@@ -1142,6 +1457,8 @@ function renderReviewTab() {
         📄 預覽 / 匯出 PDF & .xlsx
       </button>
     </div>
+
+    ${photoSectionHtml}
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
       ${signers.map(s => {
@@ -1174,6 +1491,60 @@ function renderReviewTab() {
     if (!(rec.signatures && rec.signatures[s.key])) initPad('rev_' + s.key, 'sig-rev-' + s.key);
   });
   renderSigVault();
+}
+
+async function syncRecordAnswers(rec) {
+  saveLocal();
+  if (isCloudEnabled() && isOnline) {
+    try {
+      await apiFetch(`/api/records/${encodeURIComponent(rec.id)}/answers`, {
+        method: 'POST',
+        body: JSON.stringify({ answers: rec.answers })
+      });
+    } catch (e) {
+      console.warn('Cloud photo sync failed:', e);
+    }
+  }
+}
+
+async function uploadRecordPhoto(e, recId, itemId) {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const rec = records.find(r => r.id === recId);
+  if (!rec) return;
+  try {
+    const dataUrl = await compressPhotoFile(file);
+    rec.answers = rec.answers || {};
+    rec.answers[itemId] = rec.answers[itemId] || {};
+    rec.answers[itemId].photo = dataUrl;
+    if (!rec.answers[itemId].photoAt) rec.answers[itemId].photoAt = nowTaipei();
+    await syncRecordAnswers(rec);
+    renderReviewTab();
+    showToast('已補傳／更新現場佐證照片', '📸');
+  } catch (err) {
+    showToast('照片處理失敗：' + (err.message || err), '⚠️');
+  }
+}
+
+async function updateRecordPhotoTime(recId, itemId, val) {
+  const rec = records.find(r => r.id === recId);
+  if (!rec) return;
+  rec.answers = rec.answers || {};
+  rec.answers[itemId] = rec.answers[itemId] || {};
+  rec.answers[itemId].photoAt = val.trim();
+  await syncRecordAnswers(rec);
+  showToast(val.trim() ? '已更新照片顯示時間' : '已清除時間標籤（報表將不顯示時間）', '🕒');
+}
+
+async function clearRecordPhoto(recId, itemId) {
+  const rec = records.find(r => r.id === recId);
+  if (!rec || !rec.answers || !rec.answers[itemId]) return;
+  delete rec.answers[itemId].photo;
+  delete rec.answers[itemId].photoAt;
+  await syncRecordAnswers(rec);
+  renderReviewTab();
+  showToast('已移除該項照片', '🗑️');
 }
 
 function renderSigVault() {
@@ -1260,8 +1631,57 @@ function signReviewPad(recId, signerKey, label) {
   commitSignature(recId, signerKey, label, pad.toDataURL());
 }
 
-// -------------------- TAB 3: TEMPLATE EDITOR & REV UPGRADE --------------------
+// -------------------- TAB 3: MASTER OPTIONS + TEMPLATE EDITOR & REV UPGRADE --------------------
+function renderMasterOptionsEditor() {
+  const tEl = document.getElementById('opt-tanks');
+  const pEl = document.getElementById('opt-pumps');
+  const mBox = document.getElementById('opt-materials-list');
+  if (!tEl || !pEl || !mBox) return;
+  tEl.value = (masterOptions.tanks || []).join(', ');
+  pEl.value = (masterOptions.pumps || []).join(', ');
+  mBox.innerHTML = (masterOptions.materials || []).map((m, idx) => `
+    <div class="flex items-center gap-1.5 p-1.5 rounded border border-[var(--border)] bg-[var(--background)]">
+      <input value="${(m.name || '').replace(/"/g, '&quot;')}" placeholder="料品名稱（例：異丙醇 (IPA)）"
+        onchange="masterOptions.materials[${idx}].name=this.value.trim()"
+        class="flex-1 min-w-0 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-xs" />
+      <input type="number" step="0.01" value="${m.sg || ''}" placeholder="比重"
+        onchange="masterOptions.materials[${idx}].sg=this.value.trim()"
+        class="w-20 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-xs" />
+      <button type="button" onclick="removeMasterMaterialRow(${idx})" class="px-1.5 py-1 text-red-500 font-bold">✕</button>
+    </div>
+  `).join('');
+}
+
+function addMasterMaterialRow() {
+  masterOptions.materials = masterOptions.materials || [];
+  masterOptions.materials.push({ name: '', sg: '' });
+  renderMasterOptionsEditor();
+}
+
+function removeMasterMaterialRow(idx) {
+  masterOptions.materials.splice(idx, 1);
+  renderMasterOptionsEditor();
+}
+
+async function saveMasterOptions() {
+  const splitList = s => (s || '').split(/[,，\n\r]+/).map(x => x.trim()).filter(Boolean);
+  masterOptions.tanks = splitList(document.getElementById('opt-tanks')?.value);
+  masterOptions.pumps = splitList(document.getElementById('opt-pumps')?.value);
+  masterOptions.materials = (masterOptions.materials || []).filter(m => m && m.name && m.name.trim());
+  saveLocal();
+  if (isCloudEnabled() && isOnline) {
+    try {
+      await apiFetch('/api/options', { method: 'POST', body: JSON.stringify(masterOptions) });
+    } catch (e) {
+      console.warn('Cloud options sync failed:', e);
+    }
+  }
+  renderMasterOptionsEditor();
+  showToast('已儲存常用儲槽、泵浦與料品比重設定！（全裝置同步）', '💾');
+}
+
 function renderTemplateTab() {
+  renderMasterOptionsEditor();
   const sel = document.getElementById('tpl-select');
   sel.innerHTML = templates.map(t => `<option value="${t.id}" ${t.id === editingTplId ? 'selected' : ''}>${t.shortCode} ${t.formCode} ${t.isLatest ? '(最新)' : '(舊版)'}</option>`).join('');
   const tpl = templates.find(t => t.id === editingTplId) || templates[0];
@@ -1277,11 +1697,15 @@ function renderTemplateTab() {
   document.getElementById('ed-items').innerHTML = tpl.items.map((it, idx) => `
     <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2 rounded border border-[var(--border)] bg-[var(--background)] text-xs">
       <input value="${it.section || it.stateLabel || ''}" onchange="updateTplField(${idx},'${it.section !== undefined ? 'section' : 'stateLabel'}',this.value)" class="sm:col-span-2 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]" placeholder="分類/狀態" />
-      <input value="${it.name}" onchange="updateTplField(${idx},'name',this.value)" class="sm:col-span-6 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]" />
-      <select onchange="updateTplField(${idx},'normalChoice',this.value)" class="sm:col-span-3 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]">
+      <input value="${it.name}" onchange="updateTplField(${idx},'name',this.value)" class="sm:col-span-5 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]" />
+      <select onchange="updateTplField(${idx},'normalChoice',this.value)" class="sm:col-span-2 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]">
         <option value="是" ${(it.normalChoice || '是') === '是' ? 'selected' : ''}>正常=是 / V</option>
-        <option value="否" ${it.normalChoice === '否' ? 'selected' : ''}>正常=否 (反向異常)</option>
+        <option value="否" ${it.normalChoice === '否' ? 'selected' : ''}>正常=否 (反向)</option>
       </select>
+      <label class="sm:col-span-2 flex items-center gap-1 cursor-pointer select-none justify-center px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)]">
+        <input type="checkbox" ${it.requirePhoto ? 'checked' : ''} onchange="updateTplField(${idx},'requirePhoto',this.checked)" />
+        <span>📷 必拍</span>
+      </label>
       <button onclick="removeTplItem(${idx})" class="sm:col-span-1 text-red-500 font-bold">✕</button>
     </div>
   `).join('');
@@ -1469,6 +1893,26 @@ function renderExportPreview() {
     </table>
   `;
 
+  // Photo Evidence Grid (attached below signature table when photos exist)
+  const photoEvidenceList = (tpl.items || []).map(it => {
+    const a = rec.answers && rec.answers[it.id];
+    return a && a.photo ? { name: it.name, photo: a.photo, photoAt: a.photoAt || '' } : null;
+  }).filter(Boolean);
+  const photoGridHtml = photoEvidenceList.length ? `
+    <div style="margin-top:10px;page-break-inside:avoid;">
+      <div style="font-size:12px;font-weight:700;border-bottom:1.5px solid #000;padding-bottom:2px;margin-bottom:6px;">現場安全確認佐證照片（共 ${photoEvidenceList.length} 張）</div>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
+        ${photoEvidenceList.map(p => `
+          <div style="border:1px solid #000;padding:4px;text-align:center;break-inside:avoid;">
+            <img src="${p.photo}" style="width:100%;height:140px;object-fit:contain;background:#f8fafc;display:block;margin:0 auto;" />
+            <div style="font-size:10.5px;font-weight:700;margin-top:3px;line-height:1.3;">${p.name}</div>
+            ${p.photoAt ? `<div style="font-size:9.5px;color:#374151;font-family:monospace;">拍攝時間：${p.photoAt}</div>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  ` : '';
+
   document.getElementById('a4-print-area').innerHTML = `
     <div style="text-align:center;font-size:14px;font-weight:700;letter-spacing:2px;">${tpl.company}</div>
     <div style="text-align:center;font-size:16px;font-weight:800;text-decoration:underline;letter-spacing:3px;margin:2px 0 6px;">${tpl.title}</div>
@@ -1479,6 +1923,7 @@ function renderExportPreview() {
     ${tableHtml}
     ${sigRowHtml}
     <div style="text-align:right;font-size:12px;font-family:monospace;margin-top:4px;font-weight:700;">${tpl.formCode}</div>
+    ${photoGridHtml}
   `;
 }
 
@@ -1492,4 +1937,4 @@ async function handleExportXlsx() {
 // -------------------- BOOT --------------------
 window.addEventListener('online', () => { isOnline = true; syncNetworkBadge(); flushOfflineQueue(); });
 window.addEventListener('offline', () => { isOnline = false; syncNetworkBadge(); });
-window.addEventListener('DOMContentLoaded', bootData);
+window.addEventListener('DOMContentLoaded', () => { initTheme(); bootData(); });

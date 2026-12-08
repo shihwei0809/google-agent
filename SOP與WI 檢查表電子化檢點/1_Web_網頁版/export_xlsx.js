@@ -218,6 +218,46 @@ window.exportRecordToXlsx = async function (rec) {
   ws.getCell(`A${codeRow}`).alignment = { horizontal: 'right' };
   ws.getCell(`A${codeRow}`).font = { name: 'Consolas', size: 10, bold: true };
 
+  // Optional 2nd sheet: Site Photo Evidence (embedded JPEG images)
+  const photoList = (tpl.items || []).map(it => {
+    const a = rec.answers && rec.answers[it.id];
+    return a && a.photo ? { name: it.name, photo: a.photo, photoAt: a.photoAt || '' } : null;
+  }).filter(Boolean);
+  if (photoList.length > 0) {
+    const pws = wb.addWorksheet('現場佐證照片', {
+      pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1 }
+    });
+    pws.columns = [{ width: 38 }, { width: 22 }, { width: 42 }];
+    pws.mergeCells('A1:C1');
+    pws.getCell('A1').value = `${tpl.title} — 現場安全確認佐證照片 (${rec.id})`;
+    pws.getCell('A1').font = { name: '標楷體', size: 13, bold: true };
+    pws.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
+    ['檢點項目', '拍攝／紀錄時間', '現場照片'].forEach((h, i) => {
+      const cell = pws.getRow(2).getCell(i + 1);
+      cell.value = h;
+      cell.font = { bold: true };
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      cell.border = thinBorder;
+    });
+    photoList.forEach((p, idx) => {
+      const r = idx + 3;
+      pws.getRow(r).height = 135;
+      pws.getCell(`A${r}`).value = p.name;
+      pws.getCell(`A${r}`).alignment = { vertical: 'middle', wrapText: true };
+      pws.getCell(`B${r}`).value = p.photoAt || '';
+      pws.getCell(`B${r}`).alignment = { horizontal: 'center', vertical: 'middle' };
+      for (let c = 1; c <= 3; c++) pws.getRow(r).getCell(c).border = thinBorder;
+      if (p.photo.startsWith('data:image/')) {
+        const ext = p.photo.startsWith('data:image/png') ? 'png' : 'jpeg';
+        const imgId = wb.addImage({ base64: p.photo, extension: ext });
+        pws.addImage(imgId, {
+          tl: { col: 2.08, row: r - 1 + 0.06 },
+          ext: { width: 230, height: 165 }
+        });
+      }
+    });
+  }
+
   const buffer = await wb.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const a = document.createElement('a');

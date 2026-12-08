@@ -31,10 +31,28 @@ export async function onRequest(context) {
   const method = request.method;
 
   try {
-    // 1. GET /api/templates
+    // 1. GET /api/templates (排除系統保留設定列 __MASTER_OPTIONS__)
     if (route === 'templates' && method === 'GET') {
-      const { results } = await db.prepare('SELECT payload_json FROM wi_templates ORDER BY updated_at DESC').all();
+      const { results } = await db.prepare("SELECT payload_json FROM wi_templates WHERE id != '__MASTER_OPTIONS__' ORDER BY updated_at DESC").all();
       return json({ templates: results.map(r => JSON.parse(r.payload_json)) });
+    }
+
+    // 1.5 GET / POST /api/options (常用儲槽、泵浦與料品比重主檔，跨裝置雲端同步)
+    if (route === 'options' && method === 'GET') {
+      const row = await db.prepare("SELECT payload_json FROM wi_templates WHERE id = '__MASTER_OPTIONS__'").first();
+      return json({ options: row ? JSON.parse(row.payload_json) : null });
+    }
+    if (route === 'options' && method === 'POST') {
+      const opts = await request.json();
+      const ts = nowTaipei();
+      await db.prepare(`
+        INSERT INTO wi_templates (id, group_key, form_code, wi_version, is_latest, payload_json, updated_at)
+        VALUES ('__MASTER_OPTIONS__', '__SYS__', 'OPTIONS', '1.0', 0, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          payload_json = excluded.payload_json,
+          updated_at = excluded.updated_at
+      `).bind(JSON.stringify(opts || {}), ts).run();
+      return json({ ok: true, updatedAt: ts });
     }
 
     // 2. POST /api/templates (單列原子 UPSERT + 同群組舊版標記)
@@ -87,6 +105,7 @@ export async function onRequest(context) {
         )
         ON CONFLICT(id) DO UPDATE SET
           status = excluded.status,
+          answers_json = excluded.answers_json,
           signatures_json = excluded.signatures_json,
           updated_at = excluded.updated_at
         RETURNING id, seq
@@ -118,6 +137,17 @@ export async function onRequest(context) {
       await db.prepare('UPDATE wi_records SET signatures_json = ?, status = ?, updated_at = ? WHERE id = ?')
         .bind(JSON.stringify(sigs), status || 'pending', ts, recId).run();
       return json({ ok: true, id: recId, signedAt: ts });
+    }
+
+    // 5.5 POST /api/records/:id/answers (主管／管理員補傳現場照片或調整時間標籤，單列原子更新)
+    const ansMatch = route.match(/^records\/([^/]+)\/answers$/);
+    if (ansMatch && method === 'POST') {
+      const recId = decodeURIComponent(ansMatch[1]);
+      const { answers } = await request.json();
+      const ts = nowTaipei();
+      await db.prepare('UPDATE wi_records SET answers_json = ?, updated_at = ? WHERE id = ?')
+        .bind(JSON.stringify(answers || {}), ts, recId).run();
+      return json({ ok: true, id: recId, updatedAt: ts });
     }
 
     // 6. GET / POST /api/signatures (主管常用簽名檔庫)
