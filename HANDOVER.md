@@ -1,5 +1,20 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-09 季年報智慧分析系統：切回分頁自動同步 v1.10.3＋部署上雲)
+* **專案位置**：`季年報資料\`（三軌同步：`1_Web_網頁版\`、`2_PWA_App版\`、`3_Cloudflare_D1版\`）
+* **線上正式網址**：`https://hs-material-quarterly-report.pages.dev`（D1：`hs-material-report-db`）
+* **已完成開發與驗證**：
+  1. **新增「切回分頁自動靜默同步」（`v1.10.3`）**：
+     - 於 `app.js` 加入 `visibilitychange` 監聽（`AUTO_SYNC_COOLDOWN_MS = 30000` 30 秒冷卻防抖 + `isSyncingCloud` 防重入鎖），切回分頁時依序執行 `swRegistration.update()` 檢查新版、優先消化離線補傳佇列（`syncMgr.flushQueue()`），並靜默呼叫 `detectApiAndSync(false)` 拉取雲端最新數據。
+     - `pullAllFromServer()` 三支 `/api/*` 請求（`/api/metrics`、`/api/management`、`/api/projects`）皆加上 `{ cache: 'no-store' }`，避免瀏覽器 HTTP 快取殘留。
+  2. **版號升級與 Cloudflare Pages 部署**：
+     - `index.html` 與 `sw.js`（`hs-material-report-v1.10.3`）同步升級，三軌檔案雜湊一致，透過 `setup_env.ps1 -DeployCloudflare` 成功部署上線（`https://fd9f4bb5.hs-material-quarterly-report.pages.dev`）。
+* **避坑指南**：
+  - 公司網路環境下 `wrangler` 刷新 OAuth Token 可能被阻擋（`Cloudflare auth server could not be reached`），改連個人網路即可正常部署。
+  - `wrangler 4.x` 於含中文字元路徑編譯 Pages Functions 會靜默閃退，必須透過 `setup_env.ps1 -DeployCloudflare` 複製至純英文暫存目錄部署。
+
+---
+
 ## 今日進度與交接事項 (2026-12-08 SOP與WI檢查表電子化檢點系統：全5表強制現場拍照卡控、4種介面風格切換、欄位預設清空與料品自動帶比重＋部署上雲)
 * **專案位置**：`SOP與WI 檢查表電子化檢點\`（三軌同步：`1_Web_網頁版\`、`2_PWA_App版\`、`3_Cloudflare_D1版\`）
 * **線上正式網址**：`https://wi-checklist-system.pages.dev`（共用 D1：`hs-material-report-db`）

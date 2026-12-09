@@ -1,0 +1,163 @@
+{
+  "title": "儲槽進出貨檢點 MV (36鏡實景)",
+  "actors": [
+    "f25",
+    "m25"
+  ],
+  "scenes": [
+    {
+      "id": "m01",
+      "section": "m01 開場進場",
+      "start": 0.0,
+      "end": 8.0,
+      "keyframe": "keyframes/m01_opening_tankfarm.png",
+      "flow_clip": "flow_clips/m01_flow.mp4",
+      "flow_prompt_en": "Smooth slow dolly-in tracking shot as both operators in bright yellow chemical protective suits, helmets, goggles, dual-cartridge respirators and black gloves walk steadily side-by-side toward the tanker loading bay in golden morning light; f25 glances down at her clipboard and nods while m25 looks forward toward the silver tanker truck; subtle sunlight glints on stainless storage tanks, natural steady motion, no text."
+    },
+    {
+      "id": "m02",
+      "section": "m02 PPE 檢查",
+      "start": 8.0,
+      "end": 16.0,
+      "keyframe": "keyframes/m02_ppe_check.png",
+      "flow_clip": "flow_clips/m02_flow.mp4",
+      "flow_prompt_en": "Smooth slight push-in medium shot at the outdoor loading bay entrance; m25 in his yellow chemical protective suit adjusts his black chemical-resistant gloves and checks his respirator strap while f25 in her yellow chemical protective suit reviews her inspection clipboard and gives a calm confirming nod; subtle background breeze, crisp natural daylight, no text."
+    },
+    {
+      "id": "m05",
+      "section": "m05 槽車定位鎖管",
+      "start": 16.0,
+      "end": 24.0,
+      "keyframe": "keyframes/m05_tanker_positioning.png",
+      "flow_clip": "flow_clips/m05_flow.mp4",
+      "flow_prompt_en": "Smooth medium-wide tracking shot at the unloading bay; m25 in his yellow chemical protective suit crouches beside the silver tanker rear tires securing the yellow wheel chocks and checking the grounding clamp, while f25 in her yellow chemical protective suit closes and checks the red wall-mounted key lockbox on the left; steady natural industrial motion, no text."
+    },
+    {
+      "id": "m06",
+      "section": "m06 取樣輪次",
+      "start": 24.0,
+      "end": 32.0,
+      "keyframe": "keyframes/m06_sampling_rounds.png",
+      "flow_clip": "flow_clips/m06_flow.mp4",
+      "flow_prompt_en": "Smooth medium close-up push-in beside the tanker sampling valve; m25 in his yellow chemical protective suit carefully turns the stainless sampling valve handle to draw clear liquid into the glass sample bottle while f25 in her yellow chemical protective suit leans slightly closer holding the stainless bottle rack, inspecting the sample clarity; natural daylight, steady fluid motion, no text."
+    },
+    {
+      "id": "m08",
+      "section": "m08 10Ω 接地實測",
+      "start": 32.0,
+      "end": 40.0,
+      "keyframe": "keyframes/m08_grounding_10ohm.png",
+      "flow_clip": "flow_clips/m08_flow.mp4",
+      "flow_prompt_en": "Smooth close-up push-in beside the static grounding post; m25 in his yellow chemical protective suit holds the digital ohmmeter steady and checks the reading connected to the copper grounding clamp while f25 in her yellow chemical protective suit writes the measured value neatly onto her inspection clipboard and nods; crisp industrial daylight, no text."
+    },
+    {
+      "id": "m10",
+      "section": "m10 掃碼對刷接管",
+      "start": 40.0,
+      "end": 48.0,
+      "keyframe": "keyframes/m10_barcode_scan_couple.png",
+      "flow_clip": "flow_clips/m10_flow.mp4",
+      "flow_prompt_en": "Smooth medium shot outdoors at the unloading pump manifold; f25 in her yellow chemical protective suit scans the metal barcode tag on the tank inlet flange with a rugged PDA scanner while m25 in his yellow chemical protective suit aligns and locks the continuous stainless braided hose coupling onto the pump inlet; natural daylight, steady motion, no text."
+    },
+    {
+      "id": "m11",
+      "section": "m11 泵浦啟動口訣",
+      "start": 48.0,
+      "end": 56.0,
+      "keyframe": "keyframes/m11_pump_startup.png",
+      "flow_clip": "flow_clips/m11_flow.mp4",
+      "flow_prompt_en": "Smooth medium close-up at the stainless chemical transfer pump skid; m25 in his yellow chemical protective suit smoothly turns the relief valve handle while watching the analog pressure gauge needle rise steadily, as f25 beside him checks the pipeline valve alignment; crisp natural daylight, no text."
+    },
+    {
+      "id": "m13",
+      "section": "m13 氮氣排空簽核",
+      "start": 56.0,
+      "end": 64.0,
+      "keyframe": "keyframes/m13_nitrogen_purge_signoff.png",
+      "flow_clip": "flow_clips/m13_flow.mp4",
+      "flow_prompt_en": "Smooth medium shot at the unloading hose coupling; m25 confirms zero pressure on the gauge and cleanly disconnects the nitrogen-purged hose over the stainless drip tray with zero spills, while f25 signs off on the inspection clipboard; clean industrial daylight, no text."
+    },
+    {
+      "id": "m14",
+      "section": "m14 ISO TANK 進場",
+      "start": 64.0,
+      "end": 72.0,
+      "keyframe": "keyframes/m14_isotank_arrival.png",
+      "flow_clip": "flow_clips/m14_flow.mp4",
+      "flow_prompt_en": "Smooth wide shot of the 20-foot stainless ISO TANK container on its matching container chassis; f25 checks the fire extinguisher and wheel chocks while m25 gives a clear thumbs-up safety signal before tractor detachment; steady natural daylight, no text."
+    },
+    {
+      "id": "m15",
+      "section": "m15 高處防墜安全帶",
+      "start": 72.0,
+      "end": 80.0,
+      "keyframe": "keyframes/m15_isotank_harness.png",
+      "flow_clip": "flow_clips/m15_flow.mp4",
+      "flow_prompt_en": "Smooth medium shot atop the ISO TANK steel catwalk grating; m25 stands solidly with both boots planted on the walkway, clipping and tugging the safety harness carabiner onto the overhead steel fall-arrest rail to confirm lock, while f25 on the adjacent gantry platform checks her clipboard and nods; natural daylight, no text."
+    },
+    {
+      "id": "m17",
+      "section": "m17 品管簽章放行",
+      "start": 80.0,
+      "end": 88.0,
+      "keyframe": "keyframes/m17_isotank_qc_sign.png",
+      "flow_clip": "flow_clips/m17_flow.mp4",
+      "flow_prompt_en": "Smooth medium close-up beside the ISO TANK sampling station; f25 examines the clear sample bottle and signs the QC approval section on her clipboard while m25 stands ready beside the stainless unloading valve; natural daylight, steady fluid motion, no text."
+    },
+    {
+      "id": "m19",
+      "section": "m19 出貨槽車進場",
+      "start": 88.0,
+      "end": 96.0,
+      "keyframe": "keyframes/m19_outbound_arrival.png",
+      "flow_clip": "flow_clips/m19_flow.mp4",
+      "flow_prompt_en": "Smooth wide tracking shot at the outbound loading gantry bay; m25 uses clear hand signals to guide the gleaming silver chemical tanker truck slowly backward into the marked bay while f25 verifies the shipping notice on her clipboard; bright daylight, no text."
+    },
+    {
+      "id": "m25",
+      "section": "m25 設備完整歸位",
+      "start": 96.0,
+      "end": 104.0,
+      "keyframe": "keyframes/m25_hose_cap_tidy.png",
+      "flow_clip": "flow_clips/m25_flow.mp4",
+      "flow_prompt_en": "Smooth medium shot at the clean dry loading bay; m25 secures the stainless dust cap onto the unloading hose coupling and latches the safety ears, while f25 neatly stows the grounding cable reel and yellow wheel chocks; crisp daylight, no text."
+    },
+    {
+      "id": "m26",
+      "section": "m26 ISO 出貨 Flush",
+      "start": 104.0,
+      "end": 112.0,
+      "keyframe": "keyframes/m26_isotank_outbound_flush.png",
+      "flow_clip": "flow_clips/m26_flow.mp4",
+      "flow_prompt_en": "Smooth medium shot at the ISO TANK outbound loading bay; m25 operates the purge valve flushing clear liquid cleanly into the white 1-ton IBC tote container while f25 holds up a sterile glass sample bottle for inspection; steady daylight, no text."
+    },
+    {
+      "id": "m33",
+      "section": "m33 地磅與軟管檢視",
+      "start": 112.0,
+      "end": 120.0,
+      "keyframe": "keyframes/m33_weighbridge_hose_check.png",
+      "flow_clip": "flow_clips/m33_flow.mp4",
+      "flow_prompt_en": "Smooth medium shot at the outdoor loading bay nitrogen hose rack; m25 inspects the flexible braided stainless hose along its length for integrity while f25 checks the printed weighbridge ticket on her clipboard, with the silver tanker truck parked in the background; steady daylight, no text."
+    },
+    {
+      "id": "m34",
+      "section": "m34 冬季 GAA 保溫",
+      "start": 120.0,
+      "end": 128.0,
+      "keyframe": "keyframes/m34_gaa_heating_16c.png",
+      "flow_clip": "flow_clips/m34_flow.mp4",
+      "flow_prompt_en": "Smooth medium shot in cool crisp winter morning mist beside the insulated glacial acetic acid storage tank; m25 turns the hot-water circulation heating pump valve while f25 records the steam pressure gauge reading on her clipboard; subtle drifting cold morning mist, no text."
+    },
+    {
+      "id": "m36",
+      "section": "m36 安全送行下莊",
+      "start": 128.0,
+      "end": 136.0,
+      "keyframe": "keyframes/m36_safe_sendoff.png",
+      "flow_clip": "flow_clips/m36_flow.mp4",
+      "flow_prompt_en": "Warm golden-hour sunset wide pull-back at the chemical plant loading bay exit; m25 and f25 in full yellow chemical protective suits hold their signed clipboards and wave warmly as the silver chemical tanker drives smoothly away toward the weighbridge; cinematic sunset lens flare, no text."
+    }
+  ],
+  "flow_project_url": "https://flow.google.com/project/8c129d07-524d-4d36-9005-75e31749f13a"
+}

@@ -128,6 +128,10 @@
   };
 
   let syncMgr = null;
+  const AUTO_SYNC_COOLDOWN_MS = 30 * 1000;
+  let lastSyncAt = 0;
+  let isSyncingCloud = false;
+  let swRegistration = null;
 
   function getProjectYearGroup(p) {
     const eta = String(p?.eta || '').trim();
@@ -298,6 +302,8 @@
   }
 
   async function detectApiAndSync(manual = false) {
+    if (isSyncingCloud) return;
+    isSyncingCloud = true;
     const badge = document.getElementById('modeBadge');
     try {
       const res = await fetch('/api/health', { cache: 'no-store' });
@@ -307,24 +313,31 @@
         state.apiMode = info.mode || 'SERVER_API';
         if (badge) badge.textContent = info.mode === 'CLOUDFLARE_D1' ? '☁️ Cloudflare D1 雲端版' : '🖥️ PWA 本機 SQLite 版';
         await pullAllFromServer();
+        lastSyncAt = Date.now();
         if (manual) showToast('已從資料庫同步最新數據', 'success');
         return;
       }
+      state.apiOnline = false;
+      state.apiMode = 'LOCAL_BROWSER';
+      if (badge) badge.textContent = '🌐 單機網頁版 (LocalStorage)';
+      if (manual) showToast('目前為單機瀏覽器模式，已載入本機最新資料', 'info');
     } catch {
       // Static / offline mode
+      state.apiOnline = false;
+      state.apiMode = 'LOCAL_BROWSER';
+      if (badge) badge.textContent = '🌐 單機網頁版 (LocalStorage)';
+      if (manual) showToast('目前為單機瀏覽器模式，已載入本機最新資料', 'info');
+    } finally {
+      isSyncingCloud = false;
     }
-    state.apiOnline = false;
-    state.apiMode = 'LOCAL_BROWSER';
-    if (badge) badge.textContent = '🌐 單機網頁版 (LocalStorage)';
-    if (manual) showToast('目前為單機瀏覽器模式，已載入本機最新資料', 'info');
   }
 
   async function pullAllFromServer() {
     try {
       const [mRes, gRes, pRes] = await Promise.all([
-        fetch('/api/metrics'),
-        fetch('/api/management'),
-        fetch('/api/projects'),
+        fetch('/api/metrics', { cache: 'no-store' }),
+        fetch('/api/management', { cache: 'no-store' }),
+        fetch('/api/projects', { cache: 'no-store' }),
       ]);
       if (mRes.ok) {
         const d = await mRes.json();
@@ -5116,6 +5129,7 @@
       navigator.serviceWorker
         .register('sw.js')
         .then((reg) => {
+          swRegistration = reg;
           reg.update();
           reg.onupdatefound = () => {
             const nw = reg.installing;
@@ -5201,5 +5215,18 @@
     if (savedView.tab) switchTab(savedView.tab);
     renderAll();
     await detectApiAndSync(false);
+
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!navigator.onLine || isSyncingCloud) return;
+      if (Date.now() - lastSyncAt < AUTO_SYNC_COOLDOWN_MS) return;
+      if (swRegistration) {
+        swRegistration.update().catch(() => {});
+      }
+      if (syncMgr && syncMgr.getQueue().length > 0) {
+        await syncMgr.flushQueue();
+      }
+      await detectApiAndSync(false);
+    });
   });
 })();

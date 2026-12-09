@@ -1,4 +1,4 @@
-const CACHE_NAME = 'storage-pwa-v1.0.30';
+const CACHE_NAME = 'storage-pwa-v1.0.31';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

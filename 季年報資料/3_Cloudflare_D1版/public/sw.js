@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hs-material-report-v1.10.2';
+const CACHE_NAME = 'hs-material-report-v1.10.3';
 const CORE_ASSETS = [
   './',
   './index.html',

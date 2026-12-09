@@ -481,7 +481,7 @@
       <div class="brand">
         <img src="/icons/icon-192.png" alt="Logo" />
         <span>倉儲儲位 PWA</span>
-        <span id="appVersionBadge" style="font-size:11px;font-weight:700;background:rgba(255,255,255,0.18);color:#e2e8f0;padding:2px 7px;border-radius:999px;letter-spacing:0.3px;">v1.0.30</span>
+        <span id="appVersionBadge" style="font-size:11px;font-weight:700;background:rgba(255,255,255,0.18);color:#e2e8f0;padding:2px 7px;border-radius:999px;letter-spacing:0.3px;">v1.0.31</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
         <span id="userHeaderBadge" style="font-size:12px;background:rgba(255,255,255,0.14);padding:4px 9px;border-radius:999px;cursor:pointer;" title="點擊登出">👤 未登入</span>
@@ -499,7 +499,7 @@
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
         <img src="/icons/icon-192.png" alt="Logo" style="width:48px;height:48px;border-radius:12px;" />
         <div>
-          <h3 style="margin:0;font-size:19px;">倉儲儲位系統登入 <span style="font-size:11px;font-weight:700;color:var(--teal-dark);background:#ccfbf1;padding:2px 7px;border-radius:999px;vertical-align:middle;">v1.0.30</span></h3>
+          <h3 style="margin:0;font-size:19px;">倉儲儲位系統登入 <span style="font-size:11px;font-weight:700;color:var(--teal-dark);background:#ccfbf1;padding:2px 7px;border-radius:999px;vertical-align:middle;">v1.0.31</span></h3>
           <div style="font-size:12px;color:var(--muted);">請登入人員帳號以進行儲位作業</div>
         </div>
       </div>
@@ -570,7 +570,7 @@
           </div>
           <div>
             <label>搜尋儲位 / 批號 / 品名</label>
-            <input id="locSearch" type="text" placeholder="如 10111 或 A01" />
+            <input id="locSearch" type="text" placeholder="空白=AND、|或,=OR（如 ACT 26B11）" title="支援多重搜尋：空白/+/AND=雙重符合、|/,/OR=任一符合、-字詞=排除（例：ACT 26B11 或 26B11 | 26C01）" />
           </div>
         </div>
         <div class="filter-pills">
@@ -857,7 +857,7 @@
             <button type="button" class="pill" data-aging-filter="warning">🟡 僅黃燈</button>
             <button type="button" class="pill" data-aging-filter="all">📦 全部有貨</button>
           </div>
-          <input id="agingSearchInput" type="text" placeholder="🔍 搜尋儲位 / 批號 / 品名..." style="max-width:260px;padding:6px 10px;font-size:13px;" />
+          <input id="agingSearchInput" type="text" placeholder="🔍 搜尋儲位 / 批號 / 品名（空白=AND、|=OR）..." style="max-width:260px;padding:6px 10px;font-size:13px;" />
         </div>
         <div style="overflow-x:auto;max-height:380px;overflow-y:auto;">
           <table>
@@ -1048,7 +1048,7 @@
 
       <div class="card">
         <div class="card-title"><span>🔍 批號 / 品名 儲位反查</span></div>
-        <input id="globalSearchInput" type="text" placeholder="輸入批號、品名或儲位，即時列出所有庫存位置..." />
+        <input id="globalSearchInput" type="text" placeholder="輸入批號、品名或儲位（空白=AND、|=OR，如 ACT 26B11）..." />
         <div id="globalSearchResult" style="margin-top:10px;max-height:360px;overflow-y:auto;"></div>
       </div>
 
@@ -2237,18 +2237,44 @@
       ).join('');
     }
 
+    // 支援多重關鍵字搜尋：空白 / + / AND 為「且 (AND)」，| / , / OR 為「或 (OR)」，-關鍵字 為「排除 (NOT)」
+    function matchSearchQuery(haystack, rawQuery) {
+      const q = (rawQuery || '').trim();
+      if (!q) return true;
+      const hay = (haystack || '').toLowerCase();
+      const orGroups = q
+        .split(/\s+or\s+|[|｜,，、]+/i)
+        .map(g => g.trim())
+        .filter(Boolean);
+      if (!orGroups.length) return true;
+      return orGroups.some(group => {
+        const tokens = group
+          .replace(/\s+and\s+/gi, ' ')
+          .split(/[\s\u3000+&]+/)
+          .map(t => t.trim().toLowerCase())
+          .filter(Boolean);
+        if (!tokens.length) return true;
+        return tokens.every(tok => {
+          if (tok.length > 1 && tok.startsWith('-')) {
+            return !hay.includes(tok.slice(1));
+          }
+          return hay.includes(tok);
+        });
+      });
+    }
+
     function renderLocGrid() {
       if (!state.whData) return;
       const zone = document.getElementById('zoneSelect').value;
-      const q = document.getElementById('locSearch').value.trim().toLowerCase();
+      const q = document.getElementById('locSearch').value.trim();
       const filtered = state.whData.locations.filter(loc => {
         if (zone !== 'ALL' && loc.zone !== zone) return false;
         if (state.filterMode === 'empty' && loc.occupied) return false;
         if (state.filterMode === 'occupied' && !loc.occupied) return false;
         if (state.filterMode === 'aging' && loc.age_level !== 'danger' && loc.age_level !== 'warning') return false;
         if (q) {
-          const hay = `${loc.location} ${loc.item_name} ${loc.lot_no}`.toLowerCase();
-          if (!hay.includes(q)) return false;
+          const hay = `${loc.location} ${loc.zone || ''} ${loc.item_name || ''} ${loc.item_no || ''} ${loc.lot_no || ''}`;
+          if (!matchSearchQuery(hay, q)) return false;
         }
         return true;
       }).slice(0, 120);
@@ -2663,15 +2689,12 @@
       document.getElementById('agingWarnVal').textContent = warnRows.length;
       document.getElementById('agingOkVal').textContent = okRows.length;
 
-      const q = (document.getElementById('agingSearchInput')?.value || '').trim().toLowerCase();
+      const q = (document.getElementById('agingSearchInput')?.value || '').trim();
       const filtered = allRows.filter(r => {
         if (state.agingFilter === 'alert' && r.level !== 'danger' && r.level !== 'warning') return false;
         if (state.agingFilter === 'danger' && r.level !== 'danger') return false;
         if (state.agingFilter === 'warning' && r.level !== 'warning') return false;
-        if (q) {
-          const hay = `${r.location} ${r.zone} ${r.lot_no} ${r.item_name}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
+        if (q && !matchSearchQuery(`${r.location} ${r.zone} ${r.lot_no} ${r.item_name}`, q)) return false;
         return true;
       });
 
@@ -2704,12 +2727,12 @@
       const d = state.whData;
       if (!d) return showToast('尚無儲位資料');
       const allRows = getAgingRows();
-      const q = (document.getElementById('agingSearchInput')?.value || '').trim().toLowerCase();
+      const q = (document.getElementById('agingSearchInput')?.value || '').trim();
       const rows = allRows.filter(r => {
         if (state.agingFilter === 'alert' && r.level !== 'danger' && r.level !== 'warning') return false;
         if (state.agingFilter === 'danger' && r.level !== 'danger') return false;
         if (state.agingFilter === 'warning' && r.level !== 'warning') return false;
-        if (q && !`${r.location} ${r.zone} ${r.lot_no} ${r.item_name}`.toLowerCase().includes(q)) return false;
+        if (q && !matchSearchQuery(`${r.location} ${r.zone} ${r.lot_no} ${r.item_name}`, q)) return false;
         return true;
       });
       if (!rows.length) return showToast('目前篩選條件下無可匯出資料');
@@ -3084,14 +3107,14 @@
     // 全域反查
     function renderGlobalSearch() {
       if (!state.whData) return;
-      const q = document.getElementById('globalSearchInput').value.trim().toLowerCase();
+      const q = document.getElementById('globalSearchInput').value.trim();
       const box = document.getElementById('globalSearchResult');
       if (!q) {
         box.innerHTML = '<div style="color:var(--muted);font-size:13px;">請輸入關鍵字進行反查</div>';
         return;
       }
       const hits = state.whData.locations.filter(l =>
-        `${l.location} ${l.item_name} ${l.lot_no} ${l.item_no}`.toLowerCase().includes(q)
+        matchSearchQuery(`${l.location} ${l.zone || ''} ${l.item_name || ''} ${l.lot_no || ''} ${l.item_no || ''}`, q)
       ).slice(0, 60);
       box.innerHTML = hits.map(l => `
         <div style="padding:8px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;font-size:13px;">
