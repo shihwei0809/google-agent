@@ -1,0 +1,2682 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>鴻勝地磅過磅記錄系統 v1.0.3</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <meta name="theme-color" content="#2563eb" />
+  <script src="./xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --card-alt: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    html.dark {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-alt: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px;
+      font-family: "Microsoft JhengHei", "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .container { max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .between { justify-content: space-between; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .main-split { display: grid; grid-template-columns: 440px 1fr; gap: 14px; align-items: start; }
+    @media (max-width: 1024px) { .main-split { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; } }
+
+    h1 { margin: 0; font-size: 18px; }
+    h2 { margin: 0; font-size: 15px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .mono { font-family: ui-monospace, Consolas, monospace; }
+    .num { font-variant-numeric: tabular-nums; text-align: right; }
+    .hidden { display: none !important; }
+
+    label.lbl { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input[type="text"], input[type="number"], input[type="date"], select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card-alt);
+      color: var(--text);
+      font-size: 13px;
+    }
+    input:focus, select:focus { outline: 2px solid var(--primary); outline-offset: -1px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 13px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card-alt); color: var(--text); font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: opacity .15s;
+    }
+    .btn:hover { opacity: 0.88; }
+    .btn-primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
+    .btn-warning { background: var(--warning); color: #fff; border-color: var(--warning); }
+    .btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .btn-sm { padding: 5px 9px; font-size: 12px; }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary); color: var(--primary-fg); border-color: var(--primary);
+    }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--card-alt);
+    }
+    .badge-warn { color: var(--warning); border-color: var(--warning); }
+    .badge-ok { color: var(--success); border-color: var(--success); }
+    .badge-info { color: var(--primary); border-color: var(--primary); }
+    .badge-err { color: var(--danger); border-color: var(--danger); }
+
+    .notice {
+      padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card-alt); font-size: 12px;
+    }
+    .notice-warn { border-color: var(--warning); color: var(--warning); font-weight: 600; }
+    .notice-ok { border-color: var(--success); color: var(--success); font-weight: 600; }
+    .notice-info { border-color: var(--primary); color: var(--primary); font-weight: 600; }
+
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 8px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+    th { color: var(--muted); font-weight: 600; background: var(--card-alt); white-space: nowrap; }
+
+    .drawer {
+      border: 2px solid var(--primary); border-radius: 10px; padding: 14px;
+      background: var(--card-alt); display: flex; flex-direction: column; gap: 10px;
+    }
+    .banner {
+      padding: 10px 14px; border-radius: 10px; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 8px; font-size: 13px;
+    }
+    .chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--card-alt); color: var(--text);
+      cursor: pointer; transition: all .12s;
+    }
+    .chip:hover { border-color: var(--primary); color: var(--primary); }
+    .chip.active { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .footer-sign {
+      max-width: 1320px; margin: 12px auto 4px; text-align: right;
+      font-size: 11.5px; color: var(--muted);
+    }
+    .kpi-card { cursor: pointer; transition: transform .12s, border-color .12s, box-shadow .12s; }
+    .kpi-card:hover { border-color: var(--primary); transform: translateY(-2px); box-shadow: 0 4px 10px rgba(37, 99, 235, 0.14); }
+    .jump-flash { outline: 2px solid var(--primary); outline-offset: 2px; transition: outline-color .4s; }
+
+    @media print {
+      @page { size: A4 landscape; margin: 10mm; }
+      body { background: #fff; color: #000; padding: 0; }
+      .no-print, .footer-sign, #pwa-install-banner, #updateBanner { display: none !important; }
+      .card { box-shadow: none; border: 1px solid #999; page-break-inside: avoid; }
+      .main-split { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- PWA 安裝橫幅（PWA / Cloudflare 版自動顯示） -->
+    <div id="pwa-install-banner" class="banner card hidden no-print" style="border-color: var(--primary);">
+      <span>📱 可將「鴻勝地磅系統」安裝為桌面 / 平板 App，離線照常使用！</span>
+      <div class="row">
+        <button id="pwa-install-btn" type="button" class="btn btn-primary btn-sm">立即安裝</button>
+        <button id="pwa-dismiss-btn" type="button" class="btn btn-sm">稍後</button>
+      </div>
+    </div>
+
+    <!-- SW 新版更新橫幅 -->
+    <div id="updateBanner" class="banner card hidden no-print" style="border-color: var(--success); background: var(--card); cursor: pointer;">
+      <span style="color: var(--success); font-weight: 700;">🎉 系統已發布新版本！點擊此處立即更新 🔄</span>
+    </div>
+
+    <!-- 方案 3：尚未自動備份提醒橫幅 -->
+    <div id="backup-warn-banner" class="banner card hidden no-print" style="border-color: var(--warning); background: var(--card);">
+      <span id="backup-warn-text" style="color: var(--warning); font-weight: 700;"></span>
+      <div class="row" style="gap:6px;">
+        <button id="backup-restore-dir-btn" type="button" class="btn btn-primary btn-sm hidden">🔄 恢復自動備份資料夾</button>
+        <button id="backup-bind-dir-btn" type="button" class="btn btn-sm">📂 綁定自動備份資料夾</button>
+        <button id="backup-now-btn" type="button" class="btn btn-warning btn-sm">⬇️ 一鍵下載備份 (JSON+Excel)</button>
+      </div>
+    </div>
+
+    <!-- 頂部標題與導覽 -->
+    <header class="card no-print" style="display:flex; flex-direction:column; gap:12px;">
+      <div class="row between">
+        <div>
+          <h1>⚖️ 鴻勝地磅過磅記錄系統</h1>
+          <div class="muted" style="margin-top:3px;">
+            支援：槽車／油罐車、放櫃入料／充填（跨日同列結案）、小包材一車多單拆算、空櫃主檔防呆、ERP 未確認自動回填
+          </div>
+        </div>
+        <div class="row">
+          <span id="sync-status-badge" class="badge badge-ok">💾 本機離線模式（免裝 Python）</span>
+          <button id="bind-file-btn" type="button" class="btn btn-sm" title="綁定硬碟或 Google Drive 資料夾，每次存檔自動寫出最新檔、每日快照與當月 Excel">📂 綁定自動備份資料夾</button>
+          <button id="theme-toggle-btn" type="button" class="btn btn-sm">🌓 深淺切換</button>
+        </div>
+      </div>
+
+      <div class="row between" style="border-top: 1px solid var(--border); padding-top: 10px;">
+        <div class="row" role="tablist">
+          <button type="button" role="tab" aria-selected="true" data-tab="ops" class="btn tab-btn">⚖️ 現場過磅作業</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="tanks" class="btn tab-btn">📋 主檔管理（空櫃／客戶）</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="excel" class="btn tab-btn">📊 Excel 匯出與 ERP 回填</button>
+        </div>
+        <div class="row">
+          <button id="quick-print-btn" type="button" class="btn btn-sm">🖨️ 列印報表</button>
+          <button id="quick-export-btn" type="button" class="btn btn-success btn-sm">📥 匯出新版 Excel (.xlsx)</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Datalists -->
+    <datalist id="cust-list"></datalist>
+    <datalist id="prod-list">
+      <option value="IPA"></option><option value="EBR"></option><option value="NBAC"></option>
+      <option value="PMAC"></option><option value="CPN"></option><option value="LN2"></option>
+      <option value="包材"></option>
+    </datalist>
+    <datalist id="tank-list"></datalist>
+
+    <!-- ==================== 頁籤 1：現場過磅作業 ==================== -->
+    <section id="panel-ops" style="display:flex; flex-direction:column; gap:14px;">
+      <!-- KPI 摘要 -->
+      <div class="grid-3 no-print">
+        <div class="card kpi-card" data-jump="inplant" title="點此快速跳至「步驟 2：在廠待結清單」">
+          <div class="row between"><span class="muted">🟡 在廠待結（等出廠）</span><span class="muted">↗</span></div>
+          <div id="kpi-inplant" style="font-size:22px; font-weight:700; color:var(--warning); margin-top:4px;">0 筆</div>
+        </div>
+        <div class="card kpi-card" data-jump="done" title="點此快速跳至「已結案過磅紀錄」">
+          <div class="row between"><span class="muted">🟢 已結案總筆數</span><span class="muted">↗</span></div>
+          <div id="kpi-done" style="font-size:22px; font-weight:700; color:var(--success); margin-top:4px;">0 筆</div>
+        </div>
+        <div class="card kpi-card" data-jump="erp-todo" title="點此只篩選「尚未入 ERP」並跳至清單">
+          <div class="row between"><span class="muted">🟠 尚未打勾已入 ERP</span><span class="muted">↗</span></div>
+          <div id="kpi-erp" style="font-size:22px; font-weight:700; color:var(--primary); margin-top:4px;">0 筆</div>
+        </div>
+      </div>
+
+      <!-- 步驟 1：進廠過磅登錄（全寬橫向排版） -->
+      <div id="step1-card" class="card no-print" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="row between" style="border-bottom:1px solid var(--border); padding-bottom:8px;">
+          <h2>📥 步驟 1：進廠過磅登錄</h2>
+          <span class="muted">所有欄位皆可自由打字｜填完存檔後自動加入下方「步驟 2：在廠待結清單」</span>
+        </div>
+
+        <!-- T100 完整排程 Excel 本機匯入（橫向寬列） -->
+        <div style="border:1px dashed var(--border); border-radius:8px; padding:10px; background:var(--card-alt); display:flex; flex-direction:column; gap:8px;">
+          <div class="row between">
+            <div class="row" style="gap:10px;">
+              <strong style="font-size:12.5px;">📂 匯入 T100 完整排程 Excel（槽車・包材・雜收發・調撥・不連 QC）</strong>
+              <span id="t100-load-status" class="muted">尚未匯入排程（不匯入也能直接手動登打）</span>
+            </div>
+            <div class="row" style="gap:8px;">
+              <label class="row" style="font-size:12px; color:var(--muted); cursor:pointer;">
+                <input id="t100-hide-sample" type="checkbox" checked />
+                <span>隱藏樣品列（儲位=樣品 或 ≤5kg）</span>
+              </label>
+              <label class="btn btn-sm btn-primary" style="cursor:pointer;">
+                📂 匯入排程 Excel
+                <input id="t100-file-input" type="file" accept=".xlsx,.xls" class="hidden" />
+              </label>
+              <button id="t100-clear-btn" type="button" class="btn btn-sm">清除</button>
+            </div>
+          </div>
+          <div class="row" style="gap:8px;">
+            <select id="t100-date-filter" style="width:115px;">
+              <option value="3days" selected>昨・今・明</option>
+              <option value="today">只看今日</option>
+              <option value="7days">近 7 天</option>
+              <option value="all">全部排程</option>
+            </select>
+            <select id="t100-type-filter" style="width:130px;">
+              <option value="all" selected>全部分類</option>
+              <option value="tanker">槽車 / 放櫃</option>
+              <option value="pkg">小包材</option>
+              <option value="misc">雜收發 / 調撥</option>
+            </select>
+            <input id="t100-kw-filter" type="text" placeholder="關鍵字（客戶/品名/櫃號/單號）" style="width:220px;" />
+            <select id="t100-order-select" style="flex:1; min-width:260px;">
+              <option value="">-- 點上方「匯入排程 Excel」後選擇（或不選直接手打） --</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 第 1 橫列：進出貨別 + 作業模式 + 常用客戶快選 -->
+        <div class="grid-3" style="align-items:end;">
+          <div>
+            <label class="lbl">進出貨別</label>
+            <select id="in-flow">
+              <option value="進貨">進貨（原料入廠）</option>
+              <option value="出貨">出貨（成品出廠）</option>
+            </select>
+          </div>
+          <div>
+            <label class="lbl">作業模式</label>
+            <select id="in-mode">
+              <option value="一般車">一般車（不放櫃・當日進出）</option>
+              <option value="放櫃">放櫃（ISO Tank / 油罐槽車甩櫃）</option>
+              <option value="小包材">小包材（一車多單拆算）</option>
+            </select>
+          </div>
+          <div>
+            <label class="lbl">常用客戶快選（點一下自動帶入客戶＋預設品名／模式）</label>
+            <div id="in-cust-chips" class="row" style="gap:6px; min-height:36px;"></div>
+          </div>
+        </div>
+
+        <div id="in-mode-hint" class="notice notice-info"></div>
+
+        <!-- 第 2 橫列：客戶 + 品名 + 櫃號 + 磅單後 3 碼 -->
+        <div class="grid-4">
+          <div>
+            <label class="lbl">客戶名稱（可打字或點上方快選）</label>
+            <input id="in-cust" list="cust-list" type="text" placeholder="例：PPC、上揚、興" />
+          </div>
+          <div>
+            <label class="lbl">品名（小包材可填「包材」）</label>
+            <input id="in-prod" list="prod-list" type="text" placeholder="例：IPA、EBR、包材" />
+          </div>
+          <div>
+            <label class="lbl">槽號 / 完整櫃號</label>
+            <input id="in-tank" list="tank-list" type="text" class="mono" placeholder="例：TIFU1024079 / MQ-22" />
+          </div>
+          <div>
+            <label class="lbl">系統磅單後 3 碼（選填）</label>
+            <input id="in-slip" type="text" class="mono" placeholder="例：014" />
+          </div>
+        </div>
+
+        <div id="in-tank-hint" class="notice hidden"></div>
+
+        <!-- 第 3 橫列：進廠車號 + 車頭重 + 進廠總重 + 進廠存檔按鈕 -->
+        <div class="grid-4" style="align-items:end;">
+          <div>
+            <label class="lbl">進廠車號</label>
+            <input id="in-truck" type="text" class="mono" placeholder="例：KNB-7559 / 361-X2" />
+          </div>
+          <div id="in-head-wrap" class="hidden">
+            <label class="lbl">進廠車頭重（實秤 kg）</label>
+            <input id="in-head" type="number" placeholder="當次實秤（未知可先留空）" />
+          </div>
+          <div>
+            <label id="in-gross-lbl" class="lbl">進廠總重 (kg)</label>
+            <input id="in-gross" type="number" placeholder="輸入地磅數字" style="font-size:16px; font-weight:700;" />
+          </div>
+          <div class="row" style="grid-column: -2 / -1; gap:6px;">
+            <button id="in-save-btn" type="button" class="btn btn-primary" style="flex:1; height:40px; font-size:14px;">
+              ➕ 進廠存檔（加入待結清單）
+            </button>
+            <button id="in-cancel-edit-btn" type="button" class="btn hidden" style="height:40px;">取消編輯</button>
+          </div>
+        </div>
+
+        <div class="notice row between">
+          <span class="muted">進廠暫算：</span>
+          <strong id="in-preview" style="color:var(--primary);">請輸入進廠總重</strong>
+        </div>
+      </div>
+
+      <!-- 步驟 2：在廠待結 + 出廠結案抽屜（全寬） -->
+      <div id="step2-card" class="card" style="display:flex; flex-direction:column; gap:10px;">
+          <div class="row between" style="border-bottom:1px solid var(--border); padding-bottom:8px;">
+            <div>
+              <h2>🟡 步驟 2：在廠待結清單（結束後點選結案）</h2>
+              <div class="muted">放櫃跨日換車頭、小包材一車多單拆算，都在同一列點「🚚 出廠結案」</div>
+            </div>
+          </div>
+
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>類型 / 進廠時間</th>
+                  <th>客戶 / 品名</th>
+                  <th>櫃號 / 車號</th>
+                  <th class="num">進廠重</th>
+                  <th class="num no-print">操作</th>
+                </tr>
+              </thead>
+              <tbody id="inplant-tbody"></tbody>
+            </table>
+          </div>
+
+          <!-- 出廠結案抽屜 -->
+          <div id="co-drawer" class="drawer hidden no-print">
+            <div class="row between" style="border-bottom:1px solid var(--border); padding-bottom:6px;">
+              <strong id="co-title" style="color:var(--primary); font-size:14px;">🚚 出廠結案</strong>
+              <button id="co-cancel-btn" type="button" class="btn btn-sm">取消</button>
+            </div>
+            <div id="co-info" class="muted"></div>
+
+            <!-- 進廠基本欄位（編輯時可直接修正） -->
+            <div id="co-basic-fields" class="grid-3">
+              <div>
+                <label class="lbl">客戶名稱</label>
+                <input id="co-cust" list="cust-list" type="text" />
+              </div>
+              <div>
+                <label class="lbl">品名</label>
+                <input id="co-prod" list="prod-list" type="text" />
+              </div>
+              <div>
+                <label class="lbl">槽號 / 完整櫃號</label>
+                <input id="co-tank" list="tank-list" type="text" class="mono" />
+              </div>
+              <div>
+                <label class="lbl">進廠車號</label>
+                <input id="co-intruck" type="text" class="mono" />
+              </div>
+              <div>
+                <label class="lbl">進廠總重 (kg)</label>
+                <input id="co-ingross" type="number" />
+              </div>
+              <div>
+                <label class="lbl">進廠磅單後 3 碼</label>
+                <input id="co-inslip" type="text" class="mono" />
+              </div>
+            </div>
+
+            <!-- 放櫃專用欄 -->
+            <div id="co-iso-fields" class="grid-3 hidden">
+              <div>
+                <label class="lbl">進廠車頭重（可補填/修正）</label>
+                <input id="co-inhead" type="number" />
+              </div>
+              <div>
+                <label class="lbl">出廠車號</label>
+                <input id="co-outtruck" type="text" class="mono" />
+              </div>
+              <div>
+                <label class="lbl">出廠車頭重（實秤 kg）</label>
+                <input id="co-outhead" type="number" />
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div>
+                <label id="co-gross-lbl" class="lbl">出廠總重 (kg)</label>
+                <input id="co-gross" type="number" style="font-weight:700;" />
+              </div>
+              <div id="co-deduct-wrap">
+                <label class="lbl">扣重 / 棧板包材重 (kg)</label>
+                <input id="co-deduct" type="number" value="0" />
+              </div>
+              <div>
+                <label class="lbl">出廠磅單後 3 碼（選填）</label>
+                <input id="co-outslip" type="text" class="mono" placeholder="例：021" />
+              </div>
+            </div>
+
+            <div id="co-tank-warn" class="notice notice-warn hidden"></div>
+
+            <label id="co-remember-wrap" class="row hidden" style="font-size:12px; cursor:pointer;">
+              <input id="co-remember" type="checkbox" />
+              <span>記住 / 更新此櫃號的空櫃重到「空櫃重主檔」</span>
+            </label>
+
+            <!-- 小包材一車多單拆算區 -->
+            <div id="co-pkg-box" class="hidden" style="border-top:1px dashed var(--border); padding-top:10px; display:flex; flex-direction:column; gap:8px;">
+              <div class="row between">
+                <strong>📦 小包材多單明細拆算（支援算式如 200*12 或 3770）</strong>
+                <div class="row" style="gap:6px;">
+                  <button id="pkg-pick-toggle-btn" type="button" class="btn btn-sm">📋 從排程勾選包材單</button>
+                  <button id="pkg-add-row-btn" type="button" class="btn btn-sm btn-primary">➕ 新增一筆單號</button>
+                </div>
+              </div>
+              <div id="pkg-pick-panel" class="hidden" style="border:1px dashed var(--border); border-radius:8px; padding:8px; background:var(--card); display:flex; flex-direction:column; gap:6px;">
+                <div class="row between">
+                  <input id="pkg-pick-kw" type="text" placeholder="篩選包材單（客戶/品名/單號）" style="flex:1; min-width:140px;" />
+                  <button id="pkg-pick-apply-btn" type="button" class="btn btn-sm btn-success">✅ 帶入勾選單號</button>
+                </div>
+                <div id="pkg-pick-list" style="max-height:170px; overflow-y:auto; display:flex; flex-direction:column; gap:4px; font-size:12px;"></div>
+              </div>
+              <div class="tbl-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>單號 / 後3碼</th>
+                      <th>品名</th>
+                      <th>數量</th>
+                      <th>單重或算式 (kg)</th>
+                      <th class="num">計算淨重</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="pkg-tbody"></tbody>
+                </table>
+              </div>
+              <div class="notice row between">
+                <div id="pkg-diff-info"></div>
+                <div class="row">
+                  <button id="pkg-last-btn" type="button" class="btn btn-sm btn-warning">⚡ 餘數歸入最後一單</button>
+                  <button id="pkg-ratio-btn" type="button" class="btn btn-sm">📊 依比例分攤尾差</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="notice row between">
+              <div id="co-preview"></div>
+              <button id="co-confirm-btn" type="button" class="btn btn-success">✅ 確認結案</button>
+            </div>
+          </div>
+        </div>
+
+      <!-- 已結案清單 -->
+      <div id="done-card" class="card" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="row between">
+          <h2>🟢 已結案過磅紀錄（含小包材拆單明細）</h2>
+          <div class="row no-print">
+            <select id="filter-date-preset" style="width:120px;">
+              <option value="30days" selected>近 30 天</option>
+              <option value="thisMonth">本月</option>
+              <option value="lastMonth">上個月</option>
+              <option value="60days">近 60 天</option>
+              <option value="custom">自訂起迄日</option>
+              <option value="all">全部紀錄</option>
+            </select>
+            <input id="filter-date-from" type="date" class="hidden" style="width:138px;" />
+            <input id="filter-date-to" type="date" class="hidden" style="width:138px;" />
+            <button id="cloud-range-btn" type="button" class="btn btn-sm hidden">☁️ 載入此區間雲端紀錄</button>
+            <input id="search-input" type="text" placeholder="搜尋客戶 / 櫃號 / 車號 / 單號" style="width:200px;" />
+            <select id="filter-erp" style="width:135px;">
+              <option value="all">全部 ERP 狀態</option>
+              <option value="todo">只看尚未入 ERP</option>
+              <option value="done">只看已入 ERP</option>
+            </select>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>日期 / 類型</th>
+                <th>客戶 / 品名</th>
+                <th>櫃號 / 單號</th>
+                <th>進→出車號</th>
+                <th class="num">滿載 / 滿櫃</th>
+                <th class="num">空車 / 空櫃</th>
+                <th class="num">扣重</th>
+                <th class="num">實秤淨重</th>
+                <th style="text-align:center;">已入 ERP</th>
+                <th class="num no-print">管理</th>
+              </tr>
+            </thead>
+            <tbody id="done-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 頁籤 2：主檔管理（常用客戶＋空櫃／空槽重） ==================== -->
+    <section id="panel-tanks" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+      <!-- 常用客戶主檔 -->
+      <div class="main-split">
+        <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+          <h2 style="border-bottom:1px solid var(--border); padding-bottom:8px;">👥 新增 / 更新常用客戶</h2>
+          <div>
+            <label class="lbl">客戶名稱</label>
+            <input id="cm-name" type="text" placeholder="例：PPC、上揚" />
+          </div>
+          <div class="grid-2">
+            <div>
+              <label class="lbl">預設品名（選填）</label>
+              <input id="cm-prod" list="prod-list" type="text" placeholder="例：IPA、EBR" />
+            </div>
+            <div>
+              <label class="lbl">預設作業模式</label>
+              <select id="cm-mode">
+                <option value="放櫃">放櫃（ISO / 油罐）</option>
+                <option value="一般車">一般車（不放櫃）</option>
+                <option value="小包材">小包材（一車多單）</option>
+              </select>
+            </div>
+          </div>
+          <div class="row" style="gap:8px;">
+            <button id="cm-save-btn" type="button" class="btn btn-primary" style="flex:1;">💾 儲存至常用客戶主檔</button>
+            <button id="cm-cancel-btn" type="button" class="btn hidden">取消編輯</button>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+          <h2 style="border-bottom:1px solid var(--border); padding-bottom:8px;">👥 常用客戶主檔（過磅頁一鍵快選）</h2>
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>客戶名稱</th>
+                  <th>預設品名</th>
+                  <th>預設模式</th>
+                  <th>更新時間</th>
+                  <th class="num">操作</th>
+                </tr>
+              </thead>
+              <tbody id="cm-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 空櫃／空槽重主檔 -->
+      <div id="tank-master-section" class="main-split">
+        <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+          <h2 style="border-bottom:1px solid var(--border); padding-bottom:8px;">➕ 新增 / 更新空櫃・空槽重</h2>
+          <div>
+            <label class="lbl">完整櫃號 / 油罐槽號</label>
+            <input id="tm-tank" type="text" class="mono" placeholder="例：TIFU1024079 / MQ-22" />
+          </div>
+          <div class="grid-2">
+            <div>
+              <label class="lbl">所屬廠商</label>
+              <input id="tm-vendor" list="cust-list" type="text" placeholder="例：PPC、上揚" />
+            </div>
+            <div>
+              <label class="lbl">常用品名</label>
+              <input id="tm-prod" list="prod-list" type="text" placeholder="例：IPA、EBR" />
+            </div>
+          </div>
+          <div>
+            <label class="lbl">基準空櫃／空槽重 (kg)</label>
+            <input id="tm-weight" type="number" placeholder="例：8350" />
+          </div>
+          <div class="row" style="gap:8px;">
+            <button id="tm-save-btn" type="button" class="btn btn-primary" style="flex:1;">💾 儲存至空櫃／空槽主檔</button>
+            <button id="tm-cancel-btn" type="button" class="btn hidden">取消編輯</button>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+          <h2 style="border-bottom:1px solid var(--border); padding-bottom:8px;">📦 空櫃／空槽重主檔列表（出廠差 ±150kg 自動警告）</h2>
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>完整櫃號 / 槽號</th>
+                  <th>所屬廠商</th>
+                  <th>常用品名</th>
+                  <th class="num">基準空重 (kg)</th>
+                  <th>更新時間</th>
+                  <th class="num">操作</th>
+                </tr>
+              </thead>
+              <tbody id="tm-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 頁籤 3：Excel 匯出與 ERP 未確認自動回填 ==================== -->
+    <section id="panel-excel" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+      <div class="grid-2">
+        <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+          <h2>⚡ ERP「未確認進貨表」自動回填淨重</h2>
+          <div class="muted">
+            直接選取 ERP 匯出的 `.xlsx`（如 02.進貨未確認清單），系統會自動比對「櫃號（含後7碼）」與「磅單／小包材單號」，把已結案淨重寫入「淨重」欄並產生新檔下載。
+          </div>
+          <input id="erp-file-input" type="file" accept=".xlsx,.xls" />
+          <div id="erp-match-summary" class="notice hidden"></div>
+        </div>
+
+        <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+          <h2>💾 本機資料備份、還原與多月份合併報表</h2>
+          <div class="muted">
+            可手動匯出完整 JSON 備份，或將舊電腦／過去月份的 JSON 匯入還原；若使用 Chrome / Edge 也可點擊上方「📂 綁定自動備份資料夾」每次存檔自動寫出每日快照與當月 Excel。
+          </div>
+          <div class="row">
+            <button id="json-export-btn" type="button" class="btn">⬇️ 匯出 JSON 備份</button>
+            <label class="btn" style="cursor:pointer;">
+              ⬆️ 匯入 JSON 還原
+              <input id="json-import-input" type="file" accept=".json" class="hidden" />
+            </label>
+            <button id="reset-demo-btn" type="button" class="btn btn-sm">🔄 載入示範資料</button>
+          </div>
+          <div style="border-top:1px dashed var(--border); padding-top:8px; display:flex; flex-direction:column; gap:6px;">
+            <strong style="font-size:13px;">📚 多月份 JSON 合併出報表（雙月報／季報／年報）</strong>
+            <div class="row">
+              <label class="btn btn-success btn-sm" style="cursor:pointer;">
+                📚 多選 JSON 合併匯出 Excel
+                <input id="json-merge-input" type="file" accept=".json" multiple class="hidden" />
+              </label>
+              <span id="json-merge-status" class="muted">可一次選取多個月份的 JSON 備份檔合併統計</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 署名與環境版本 -->
+  <div id="footer-sign" class="footer-sign">v1.0.9 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端版</div>
+
+  <script>
+    const APP_VERSION = 'v1.0.9';
+    const STORAGE_T100_KEY = 'wb_t100_orders_v1';
+    const STORAGE_RECORDS_KEY = 'wb_records_v1';
+    const STORAGE_TANKS_KEY = 'wb_tanks_v1';
+    const STORAGE_CUSTOMERS_KEY = 'wb_customers_v1';
+    const STORAGE_QUEUE_KEY = 'wb_offline_queue_v1';
+    const STORAGE_THEME_KEY = 'wb_theme_v1';
+    const STORAGE_DIRTY_KEY = 'wb_dirty_backup_v1';
+
+    let records = [];
+    let tanks = [];
+    let customers = [];
+    let t100Orders = [];
+    let t100Meta = { fileName: '', importedAt: '' };
+    let cloudAvailable = false;
+    let fileHandle = null;
+    let dirHandle = null;
+    let savedDirHandle = null;
+    let dirtyCount = Number(localStorage.getItem(STORAGE_DIRTY_KEY) || '0') || 0;
+    let activeCoId = null;
+    let editingInId = null;
+    let editingCustOrigName = null;
+    let editingTankOrigNo = null;
+    let pkgRows = [];
+
+    // 台灣時間格式化 (UTC+8)
+    function taipeiNowStr() {
+      const fmt = new Intl.DateTimeFormat('zh-TW', {
+        timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hour12: false
+      });
+      return fmt.format(new Date()).replace(/\//g, '-');
+    }
+    function taipeiDateCompact() {
+      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      return parts.replace(/-/g, '');
+    }
+
+    // 安全算式計算（僅允許數字與四則運算）
+    function evalMathExpr(expr) {
+      const s = String(expr || '').replace(/,/g, '').trim();
+      if (!s) return 0;
+      if (!/^[0-9+\-*/().\s]+$/.test(s)) return Number(s) || 0;
+      try {
+        const val = Function('"use strict"; return (' + s + ')')();
+        return Number.isFinite(val) ? Math.round(val) : 0;
+      } catch {
+        return 0;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    // 主題切換
+    function applyTheme(theme) {
+      document.documentElement.classList.toggle('dark', theme === 'dark');
+      localStorage.setItem(STORAGE_THEME_KEY, theme);
+    }
+    applyTheme(localStorage.getItem(STORAGE_THEME_KEY) || 'light');
+    document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+      applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+    });
+
+    // 預設示範資料（首次空白時載入）
+    function seedDemoData() {
+      customers = [
+        { name: 'PPC', defaultProd: 'IPA', defaultMode: '放櫃', updated: '2026-12-02' },
+        { name: '上揚', defaultProd: 'EBR', defaultMode: '放櫃', updated: '2026-12-02' },
+        { name: '興', defaultProd: '包材', defaultMode: '小包材', updated: '2026-12-02' },
+        { name: '金昌浩', defaultProd: 'CPN', defaultMode: '一般車', updated: '2026-12-02' },
+        { name: '亞東', defaultProd: 'LN2', defaultMode: '一般車', updated: '2026-12-02' },
+        { name: '攀育', defaultProd: 'NBAC', defaultMode: '放櫃', updated: '2026-12-02' },
+        { name: '允森', defaultProd: '', defaultMode: '一般車', updated: '2026-12-02' },
+        { name: '金', defaultProd: 'CPN', defaultMode: '小包材', updated: '2026-12-02' }
+      ];
+      tanks = [
+        { tankNo: 'SLZU2030034', vendor: 'PPC', prod: 'IPA', emptyWeight: 8350, updated: '2026-12-02' },
+        { tankNo: 'SLZU2019172', vendor: 'PPC', prod: 'IPA', emptyWeight: 6910, updated: '2026-12-02' },
+        { tankNo: 'TIFU1024079', vendor: 'PPC', prod: 'IPA', emptyWeight: 8350, updated: '2026-12-04' },
+        { tankNo: 'SLZU2825037', vendor: 'PPC', prod: 'IPA', emptyWeight: 8320, updated: '2026-12-04' },
+        { tankNo: 'MQ-22', vendor: '上揚', prod: 'EBR', emptyWeight: 13910, updated: '2026-12-02' },
+        { tankNo: 'HAC-6856', vendor: '攀育', prod: 'NBAC', emptyWeight: 7400, updated: '2026-12-02' }
+      ];
+      records = [
+        { id: 'wb_1', status: 'in', flow: '進貨', mode: '放櫃', sub: '放櫃入料', inTime: '2026-12-04 08:10', outTime: '', slipIn: '014', slipOut: '', cust: 'PPC', prod: 'IPA', tankNo: 'TIFU1024079', inTruck: 'KNB-7559', inHead: 7130, inGross: 31200, outTruck: '', outHead: 0, outGross: 0, deduct: 0, netWeight: 0, erpDone: false, packages: [] },
+        { id: 'wb_2', status: 'in', flow: '出貨', mode: '放櫃', sub: '放櫃充填', inTime: '2026-12-09 09:00', outTime: '', slipIn: '019', slipOut: '', cust: 'PPC', prod: 'IPA', tankNo: 'SLZU2861538', inTruck: 'KNB-3221', inHead: 7700, inGross: 16020, outTruck: '', outHead: 0, outGross: 0, deduct: 0, netWeight: 0, erpDone: false, packages: [] },
+        { id: 'wb_3', status: 'in', flow: '進貨', mode: '小包材', sub: '小包材', inTime: '2026-12-10 08:08', outTime: '', slipIn: '004', slipOut: '', cust: '興', prod: '包材', tankNo: '', inTruck: 'KLP-5689', inHead: 0, inGross: 18210, outTruck: '', outHead: 0, outGross: 0, deduct: 0, netWeight: 0, erpDone: false, packages: [] },
+        { id: 'wb_4', status: 'done', flow: '進貨', mode: '放櫃', sub: '放櫃入料', inTime: '2026-12-02 08:10', outTime: '2026-12-04 14:20', slipIn: '014', slipOut: '021', cust: 'PPC', prod: 'IPA', tankNo: 'SLZU2030034', inTruck: 'KNB-3221', inHead: 7690, inGross: 31070, outTruck: 'KNB-3221', outHead: 7710, outGross: 16060, deduct: 0, netWeight: 15030, erpDone: true, packages: [] },
+        { id: 'wb_5', status: 'done', flow: '出貨', mode: '小包材', sub: '小包材', inTime: '2026-12-02 08:25', outTime: '2026-12-02 09:40', slipIn: '015', slipOut: '015', cust: '金', prod: 'CPN', tankNo: '', inTruck: 'KEQ-3521', inHead: 0, inGross: 15000, outTruck: 'KEQ-3521', outHead: 0, outGross: 23890, deduct: 0, netWeight: 8890, erpDone: false, packages: [
+          { orderNo: 'SO-001', prod: 'CPN 桶裝', qty: '1', expr: '3770', weight: 3770 },
+          { orderNo: 'SO-002', prod: 'CPN 桶裝', qty: '1', expr: '5120', weight: 5120 }
+        ]}
+      ];
+      saveLocalAll();
+    }
+
+    function loadLocalAll() {
+      try {
+        const r = localStorage.getItem(STORAGE_RECORDS_KEY);
+        const t = localStorage.getItem(STORAGE_TANKS_KEY);
+        const c = localStorage.getItem(STORAGE_CUSTOMERS_KEY);
+        if (r && t) {
+          records = JSON.parse(r);
+          tanks = JSON.parse(t);
+          customers = c ? JSON.parse(c) : [];
+          if (!customers.length) {
+            customers = [
+              { name: 'PPC', defaultProd: 'IPA', defaultMode: '放櫃', updated: '2026-12-02' },
+              { name: '上揚', defaultProd: 'EBR', defaultMode: '放櫃', updated: '2026-12-02' },
+              { name: '興', defaultProd: '包材', defaultMode: '小包材', updated: '2026-12-02' }
+            ];
+          }
+        } else {
+          seedDemoData();
+        }
+      } catch {
+        seedDemoData();
+      }
+    }
+
+    // IndexedDB 保存資料夾授權控制代碼（方案 1 + 方案 3）
+    function openBackupDb() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) { reject(new Error('no idb')); return; }
+        const req = indexedDB.open('wb_backup_handles_v1', 1);
+        req.onupgradeneeded = () => {
+          if (!req.result.objectStoreNames.contains('handles')) {
+            req.result.createObjectStore('handles');
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function wbIdbGet(key) {
+      try {
+        const db = await openBackupDb();
+        return await new Promise((resolve) => {
+          const tx = db.transaction('handles', 'readonly');
+          const req = tx.objectStore('handles').get(key);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      } catch { return null; }
+    }
+    async function wbIdbSet(key, val) {
+      try {
+        const db = await openBackupDb();
+        await new Promise((resolve) => {
+          const tx = db.transaction('handles', 'readwrite');
+          tx.objectStore('handles').put(val, key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
+      } catch {}
+    }
+
+    function markBackedUp() {
+      dirtyCount = 0;
+      localStorage.setItem(STORAGE_DIRTY_KEY, '0');
+      updateBackupBanner();
+    }
+
+    function updateBackupBanner() {
+      const banner = document.getElementById('backup-warn-banner');
+      const txt = document.getElementById('backup-warn-text');
+      const restoreBtn = document.getElementById('backup-restore-dir-btn');
+      const bindBtn = document.getElementById('backup-bind-dir-btn');
+      if (dirHandle || fileHandle) {
+        banner.classList.add('hidden');
+        return;
+      }
+      if (savedDirHandle) {
+        restoreBtn.textContent = `🔄 恢復自動備份（${savedDirHandle.name}）`;
+        restoreBtn.classList.remove('hidden');
+        bindBtn.classList.add('hidden');
+        txt.textContent = dirtyCount > 0
+          ? `⚠️ 目前有 ${dirtyCount} 筆異動尚未自動寫出！點右側恢復「${savedDirHandle.name}」自動備份`
+          : `📂 上次已設定自動備份資料夾「${savedDirHandle.name}」，點右側即可恢復即時自動備份`;
+        banner.classList.remove('hidden');
+        return;
+      }
+      restoreBtn.classList.add('hidden');
+      bindBtn.classList.remove('hidden');
+      if (dirtyCount > 0) {
+        txt.textContent = `⚠️ 今日已新增／異動 ${dirtyCount} 筆尚未備份至硬碟！建議綁定備份資料夾或一鍵下載`;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    async function writeDirFile(dir, filename, content) {
+      const fh = await dir.getFileHandle(filename, { create: true });
+      const w = await fh.createWritable();
+      await w.write(content);
+      await w.close();
+    }
+
+    async function writeAutoBackupFiles() {
+      if (!dirHandle) return;
+      const todayIso = taipeiOffsetDate(0);
+      const yyyymm = todayIso.slice(0, 7).replace('-', '');
+      const payload = JSON.stringify({ exportedAt: taipeiNowStr(), records, tanks, customers }, null, 2);
+      await writeDirFile(dirHandle, 'weighbridge_latest.json', payload);
+      await writeDirFile(dirHandle, `weighbridge_${todayIso}.json`, payload);
+      if (typeof XLSX !== 'undefined') {
+        const monthPrefix = todayIso.slice(0, 7);
+        const monthRecs = records.filter(r => ((r.outTime || r.inTime || '').slice(0, 7) === monthPrefix) || r.status === 'in');
+        const wb = buildWorkbook(monthRecs, tanks, customers);
+        const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        await writeDirFile(dirHandle, `鴻勝地磅當月報表_${yyyymm}.xlsx`, buf);
+      }
+      markBackedUp();
+    }
+
+    async function saveLocalAll(isUserMutation = false) {
+      localStorage.setItem(STORAGE_RECORDS_KEY, JSON.stringify(records));
+      localStorage.setItem(STORAGE_TANKS_KEY, JSON.stringify(tanks));
+      localStorage.setItem(STORAGE_CUSTOMERS_KEY, JSON.stringify(customers));
+
+      if (isUserMutation && !dirHandle && !fileHandle) {
+        dirtyCount += 1;
+        localStorage.setItem(STORAGE_DIRTY_KEY, String(dirtyCount));
+      }
+
+      if (dirHandle) {
+        try {
+          await writeAutoBackupFiles();
+          return;
+        } catch (err) {
+          console.warn('資料夾自動備份寫入失敗', err);
+          dirHandle = null;
+          document.getElementById('bind-file-btn').textContent = '📂 綁定自動備份資料夾';
+          if (isUserMutation) {
+            dirtyCount += 1;
+            localStorage.setItem(STORAGE_DIRTY_KEY, String(dirtyCount));
+          }
+        }
+      } else if (fileHandle) {
+        try {
+          const writable = await fileHandle.createWritable();
+          await writable.write(JSON.stringify({ exportedAt: taipeiNowStr(), records, tanks, customers }, null, 2));
+          await writable.close();
+          markBackedUp();
+          return;
+        } catch (err) {
+          console.warn('實體檔案寫入失敗', err);
+        }
+      }
+      updateBackupBanner();
+    }
+
+    async function bindBackupFolder() {
+      if (window.showDirectoryPicker) {
+        try {
+          dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+          savedDirHandle = dirHandle;
+          await wbIdbSet('backupDir', dirHandle);
+          await writeAutoBackupFiles();
+          document.getElementById('bind-file-btn').textContent = `✅ 自動備份中：${dirHandle.name}`;
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      if (!window.showSaveFilePicker) {
+        alert('此瀏覽器不支援資料夾自動備份，請改用「⬇️ 一鍵下載備份」。');
+        return;
+      }
+      try {
+        fileHandle = await window.showSaveFilePicker({
+          suggestedName: 'weighbridge_data.json',
+          types: [{ description: 'JSON 資料檔', accept: { 'application/json': ['.json'] } }]
+        });
+        await saveLocalAll(false);
+        markBackedUp();
+        document.getElementById('bind-file-btn').textContent = '✅ 已綁定本機存檔';
+      } catch {}
+    }
+
+    async function restoreSavedDirHandle() {
+      if (!savedDirHandle) return;
+      try {
+        const perm = await savedDirHandle.requestPermission({ mode: 'readwrite' });
+        if (perm === 'granted') {
+          dirHandle = savedDirHandle;
+          await writeAutoBackupFiles();
+          document.getElementById('bind-file-btn').textContent = `✅ 自動備份中：${dirHandle.name}`;
+        }
+      } catch (err) {
+        alert('無法恢復資料夾權限，請重新綁定：' + (err.message || err));
+      }
+    }
+
+    async function initBackupRestore() {
+      const h = await wbIdbGet('backupDir');
+      if (h) {
+        savedDirHandle = h;
+        try {
+          const perm = await h.queryPermission({ mode: 'readwrite' });
+          if (perm === 'granted') {
+            dirHandle = h;
+            document.getElementById('bind-file-btn').textContent = `✅ 自動備份中：${dirHandle.name}`;
+            await writeAutoBackupFiles();
+            return;
+          }
+        } catch {}
+      }
+      updateBackupBanner();
+    }
+
+    document.getElementById('bind-file-btn').addEventListener('click', bindBackupFolder);
+    document.getElementById('backup-bind-dir-btn').addEventListener('click', bindBackupFolder);
+    document.getElementById('backup-restore-dir-btn').addEventListener('click', restoreSavedDirHandle);
+    document.getElementById('backup-now-btn').addEventListener('click', () => {
+      downloadJsonBackup();
+      exportExcelByRange();
+      markBackedUp();
+    });
+
+    // 雲端 API 同步與離線佇列
+    function enqueueSync(action, payload) {
+      if (!cloudAvailable && location.protocol === 'file:') return;
+      const q = JSON.parse(localStorage.getItem(STORAGE_QUEUE_KEY) || '[]');
+      q.push({ action, payload, ts: Date.now() });
+      localStorage.setItem(STORAGE_QUEUE_KEY, JSON.stringify(q));
+      flushSyncQueue();
+    }
+
+    async function flushSyncQueue() {
+      if (!cloudAvailable || !navigator.onLine) return;
+      const q = JSON.parse(localStorage.getItem(STORAGE_QUEUE_KEY) || '[]');
+      if (!q.length) return;
+      const remain = [];
+      for (const item of q) {
+        try {
+          if (item.action === 'upsertRecord') {
+            const res = await fetch('/api/records', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item.payload) });
+            if (!res.ok) throw new Error();
+          } else if (item.action === 'deleteRecord') {
+            const res = await fetch('/api/records/' + encodeURIComponent(item.payload.id), { method: 'DELETE' });
+            if (!res.ok) throw new Error();
+          } else if (item.action === 'upsertTank') {
+            const res = await fetch('/api/tanks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item.payload) });
+            if (!res.ok) throw new Error();
+          } else if (item.action === 'deleteTank') {
+            const res = await fetch('/api/tanks/' + encodeURIComponent(item.payload.tankNo), { method: 'DELETE' });
+            if (!res.ok) throw new Error();
+          } else if (item.action === 'upsertCustomer') {
+            const res = await fetch('/api/customers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item.payload) });
+            if (!res.ok) throw new Error();
+          } else if (item.action === 'deleteCustomer') {
+            const res = await fetch('/api/customers/' + encodeURIComponent(item.payload.name), { method: 'DELETE' });
+            if (!res.ok) throw new Error();
+          }
+        } catch {
+          remain.push(item);
+        }
+      }
+      localStorage.setItem(STORAGE_QUEUE_KEY, JSON.stringify(remain));
+    }
+
+    async function initCloudSync() {
+      if (location.protocol === 'file:') return;
+      try {
+        const res = await fetch('/api/health', { cache: 'no-store' });
+        if (!res.ok) return;
+        const h = await res.json();
+        if (h.ok) {
+          cloudAvailable = true;
+          const badge = document.getElementById('sync-status-badge');
+          badge.textContent = h.mode === 'CLOUDFLARE_D1' ? '☁️ Cloudflare D1 雲端連線中' : '💻 本機伺服器連線中';
+          document.getElementById('cloud-range-btn').classList.remove('hidden');
+          await flushSyncQueue();
+          const boot = await fetch('/api/bootstrap', { cache: 'no-store' });
+          if (boot.ok) {
+            const data = await boot.json();
+            if (Array.isArray(data.records) && data.records.length > 0) records = data.records;
+            if (Array.isArray(data.tanks) && data.tanks.length > 0) tanks = data.tanks;
+            if (Array.isArray(data.customers) && data.customers.length > 0) customers = data.customers;
+            saveLocalAll();
+            renderAll();
+          }
+        }
+      } catch {}
+    }
+    window.addEventListener('online', flushSyncQueue);
+
+    // 頁籤切換與 KPI 卡片快速跳轉
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('aria-selected', b === btn ? 'true' : 'false'));
+        ['ops', 'tanks', 'excel'].forEach(k => document.getElementById('panel-' + k).classList.toggle('hidden', k !== target));
+      });
+    });
+
+    function jumpToCard(el) {
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.classList.add('jump-flash');
+      setTimeout(() => el.classList.remove('jump-flash'), 1200);
+    }
+
+    document.querySelectorAll('[data-jump]').forEach(card => {
+      card.addEventListener('click', () => {
+        const target = card.dataset.jump;
+        if (target === 'inplant') {
+          jumpToCard(document.getElementById('step2-card'));
+        } else if (target === 'done') {
+          document.getElementById('filter-erp').value = 'all';
+          renderAll();
+          jumpToCard(document.getElementById('done-card'));
+        } else if (target === 'erp-todo') {
+          document.getElementById('filter-erp').value = 'todo';
+          document.getElementById('filter-date-preset').value = 'all';
+          renderAll();
+          jumpToCard(document.getElementById('done-card'));
+        }
+      });
+    });
+
+    // 查詢空櫃主檔
+    function findTank(tankStr) {
+      const q = (tankStr || '').trim().toUpperCase();
+      if (!q) return null;
+      return tanks.find(t => t.tankNo.toUpperCase() === q || (q.length >= 4 && t.tankNo.toUpperCase().endsWith(q))) || null;
+    }
+
+    function upsertTank(tankNo, vendor, prod, emptyWeight) {
+      const t = (tankNo || '').trim().toUpperCase();
+      if (!t || !emptyWeight) return;
+      const item = { tankNo: t, vendor: vendor || '', prod: prod || '', emptyWeight: Number(emptyWeight), updated: taipeiNowStr().slice(0, 10) };
+      const idx = tanks.findIndex(x => x.tankNo.toUpperCase() === t);
+      if (idx >= 0) tanks[idx] = item;
+      else tanks.unshift(item);
+      saveLocalAll(true);
+      enqueueSync('upsertTank', item);
+      renderTanks();
+      renderCustomers();
+    }
+
+    function upsertCustomer(name, defaultProd, defaultMode) {
+      const n = (name || '').trim();
+      if (!n) return;
+      const item = { name: n, defaultProd: (defaultProd || '').trim(), defaultMode: defaultMode || '一般車', updated: taipeiNowStr().slice(0, 10) };
+      const idx = customers.findIndex(x => x.name === n);
+      if (idx >= 0) customers[idx] = item;
+      else customers.unshift(item);
+      saveLocalAll(true);
+      enqueueSync('upsertCustomer', item);
+      renderCustomers();
+    }
+
+    function applyCustomerPreset(name) {
+      const c = customers.find(x => x.name === name.trim());
+      if (!c) return;
+      if (c.defaultProd) document.getElementById('in-prod').value = c.defaultProd;
+      if (c.defaultMode) inMode.value = c.defaultMode;
+      updateInForm();
+      renderCustomers();
+    }
+
+    // 進廠表單邏輯
+    const inFlow = document.getElementById('in-flow');
+    const inMode = document.getElementById('in-mode');
+    const inTank = document.getElementById('in-tank');
+    const inHead = document.getElementById('in-head');
+    const inGross = document.getElementById('in-gross');
+    const inHeadWrap = document.getElementById('in-head-wrap');
+    const inTankHint = document.getElementById('in-tank-hint');
+    const inModeHint = document.getElementById('in-mode-hint');
+    const inGrossLbl = document.getElementById('in-gross-lbl');
+    const inPreview = document.getElementById('in-preview');
+
+    function updateInForm() {
+      const flow = inFlow.value;
+      const mode = inMode.value;
+      inHeadWrap.classList.toggle('hidden', mode !== '放櫃');
+      inTankHint.classList.toggle('hidden', mode !== '放櫃');
+
+      if (mode === '一般車') {
+        inModeHint.textContent = '💡 一般車（不放櫃）：只需填進廠總重，車頭重免填（出廠再填出廠總重）';
+        inGrossLbl.textContent = flow === '進貨' ? '進廠滿車總重 (kg)' : '進廠空車總重 (kg)';
+      } else if (mode === '小包材') {
+        inModeHint.textContent = '💡 小包材一車多單：進廠先磅整車總重；出廠總磅後再拆算各張單號重量';
+        inGrossLbl.textContent = flow === '進貨' ? '進廠滿車總重 (kg)' : '進廠空車總重 (kg)';
+      } else {
+        inModeHint.textContent = flow === '進貨'
+          ? '💡 進貨放櫃入料（ISO / 油罐）：填滿車總重＋當次車頭重（系統算滿櫃重）'
+          : '💡 出貨放櫃充填（ISO / 油罐）：填空車總重＋當次車頭重（系統算空櫃重）';
+        inGrossLbl.textContent = flow === '進貨' ? '進廠滿車總重 (kg)' : '進廠空車總重 (kg)';
+      }
+
+      if (mode === '放櫃') {
+        const hit = findTank(inTank.value);
+        if (hit) {
+          inTankHint.className = 'notice notice-ok';
+          inTankHint.textContent = `📦 命中空櫃主檔：基準空櫃重 ${hit.emptyWeight.toLocaleString()} kg（${hit.vendor}・${hit.prod}）`;
+        } else {
+          inTankHint.className = 'notice';
+          inTankHint.textContent = '🆕 尚未建檔之櫃號（空櫃出廠結案時可一鍵存進主檔）';
+        }
+      }
+
+      const g = Number(inGross.value) || 0;
+      const h = Number(inHead.value) || 0;
+      if (!g) {
+        inPreview.textContent = '請輸入進廠總重';
+      } else if (mode === '放櫃') {
+        const tw = g - h;
+        const hit = findTank(inTank.value);
+        if (flow === '進貨' && hit) {
+          inPreview.textContent = `滿櫃重 ${tw.toLocaleString()} kg｜預估淨重約 ${(tw - hit.emptyWeight).toLocaleString()} kg`;
+        } else {
+          inPreview.textContent = `${flow === '進貨' ? '滿櫃重' : '空櫃重'} ${tw.toLocaleString()} kg`;
+        }
+      } else {
+        inPreview.textContent = `進廠重 ${g.toLocaleString()} kg（加入在廠待結）`;
+      }
+    }
+
+    [inFlow, inMode].forEach(el => el.addEventListener('change', updateInForm));
+    [inTank, inHead, inGross].forEach(el => el.addEventListener('input', updateInForm));
+    document.getElementById('in-cust').addEventListener('change', (e) => applyCustomerPreset(e.target.value));
+
+    // T100 完整排程 Excel 本機解析與載入（完全獨立不連 QC）
+    function taipeiOffsetDate(offsetDays) {
+      const ms = Date.now() + offsetDays * 86400000;
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+    }
+
+    function parseExcelDate(val) {
+      if (val === null || val === undefined || val === '') return '';
+      if (typeof val === 'number' && val > 35000 && val < 70000 && typeof XLSX !== 'undefined' && XLSX.SSF) {
+        const d = XLSX.SSF.parse_date_code(val);
+        if (d && d.y && d.m && d.d) {
+          return `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
+        }
+      }
+      const s = String(val).trim().replace(/\//g, '-');
+      if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+      const m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+      return '';
+    }
+
+    function parseNum(val) {
+      if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+      const n = Number(String(val || '').replace(/,/g, '').trim());
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function extractTankNo(explicitTank, storage, note) {
+      const exp = String(explicitTank || '').trim().replace(/\s+/g, '');
+      if (exp && exp !== '---') return exp.toUpperCase();
+      const nt = String(note || '');
+      let m = nt.match(/(?:槽號|櫃號|貨櫃號)\s*[:：]?\s*([A-Za-z]{2,5}[-\s]?[0-9]{4,8}|[A-Za-z][0-9]{2,4})/i);
+      if (m) return m[1].replace(/\s+/g, '').toUpperCase();
+      m = nt.match(/(?:提貨槽車|出貨槽車號?)\s*[:：]?\s*([A-Za-z0-9\-]{2,14})/i);
+      if (m) return m[1].replace(/\s+/g, '').toUpperCase();
+      m = nt.match(/\b([A-Z]{4}[-\s]?\d{6,7})\b/);
+      if (m) return m[1].replace(/\s+/g, '').toUpperCase();
+      const st = String(storage || '').trim().toUpperCase();
+      if (/^[ES]\d{2,4}$/.test(st)) return st;
+      return '';
+    }
+
+    function detectMode(spec, prod, note) {
+      const hay = `${spec || ''} ${prod || ''} ${note || ''}`.toUpperCase();
+      if (hay.includes('ISO') || (hay.includes('槽車') && !hay.includes('散裝'))) return '放櫃';
+      if (/(PE03|PE20|PENE|UNK|55加侖|HDPE|棧板|包材|桶)/.test(hay)) return '小包材';
+      return '一般車';
+    }
+
+    function buildColMap(hdrRow, aliases) {
+      const map = {};
+      const cells = hdrRow.map(c => String(c || '').replace(/\s+/g, '').trim());
+      Object.keys(aliases).forEach(key => {
+        const terms = aliases[key];
+        let idx = -1;
+        for (const t of terms) {
+          idx = cells.findIndex(c => c === t);
+          if (idx >= 0) break;
+        }
+        if (idx < 0) {
+          for (const t of terms) {
+            idx = cells.findIndex(c => c.includes(t));
+            if (idx >= 0) break;
+          }
+        }
+        map[key] = idx;
+      });
+      return map;
+    }
+
+    function cellStr(row, idx) {
+      if (idx < 0 || idx >= row.length) return '';
+      const v = String(row[idx] ?? '').trim();
+      return v === '---' ? '' : v;
+    }
+
+    function parseT100Workbook(wb) {
+      const out = [];
+      const seenKey = new Set();
+
+      const pushOrder = (o) => {
+        if (!o.docNo) return;
+        const key = `${o.source}|${o.docNo}|${o.product}|${o.tankNo}|${o.qtyKg}|${o.note.slice(0, 20)}`;
+        if (seenKey.has(key)) return;
+        seenKey.add(key);
+        out.push(o);
+      };
+
+      // 1. 解析「全部進出貨排程報表(全部)」
+      const mainName = wb.SheetNames.find(n => n.includes('全部進出貨排程報表(全部)') && !n.includes('彰濱'));
+      if (mainName && wb.Sheets[mainName]) {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[mainName], { header: 1, defval: '' });
+        let blockType = '';
+        let cols = {};
+        let lastDate = '';
+
+        for (const row of rows) {
+          const lineTxt = row.map(c => String(c || '')).join('|');
+          if (lineTxt.includes('出貨通知單') && lineTxt.includes('預計出貨日期')) {
+            blockType = 'out';
+            lastDate = '';
+            cols = buildColMap(row, {
+              date: ['預計出貨日期'], time: ['預計出貨時間'], docNo: ['出貨通知單'],
+              weighSlip: ['地磅單號'], cust: ['交易對象簡稱', '交易對象'], carrier: ['運輸公司'],
+              truckPound: ['車牌號碼(磅)'], truck: ['車牌號碼'], prod: ['品名'],
+              spec: ['規格'], storage: ['儲位名稱'], unitW: ['單重'],
+              convQty: ['換算數量'], qtyKg: ['預計進貨數量(KG)', '預計出貨數量'], note: ['注意事項', '備註']
+            });
+            continue;
+          }
+          if (lineTxt.includes('入庫單') && lineTxt.includes('預計進貨日')) {
+            blockType = lineTxt.includes('參考數量') ? 'in_pkg' : 'in_bulk';
+            lastDate = '';
+            cols = buildColMap(row, {
+              date: ['預計進貨日'], time: ['預計進貨時間', '預計進廠時間'], docNo: ['入庫單'],
+              weighSlip: ['地磅單號'], cust: ['供應商簡稱', '供應商'], carrier: ['出貨廠別(廠商)'],
+              truckPound: ['地磅車牌號碼'], truck: ['車牌號碼'], prod: ['品名'],
+              spec: ['規格'], storage: ['槽别', '槽別', '儲位'], explicitTank: ['櫃號'],
+              qtyKg: ['預計進貨數量(KG)', '參考數量'], note: ['備註', '注意事項']
+            });
+            continue;
+          }
+          if (!blockType) continue;
+
+          const d = parseExcelDate(cols.date >= 0 ? row[cols.date] : '');
+          if (d) lastDate = d;
+          const docNo = cellStr(row, cols.docNo);
+          if (!docNo || docNo === '出貨通知單' || docNo === '入庫單') continue;
+
+          const prod = cellStr(row, cols.prod);
+          const spec = cellStr(row, cols.spec);
+          const storage = cellStr(row, cols.storage);
+          const note = cellStr(row, cols.note);
+          const qtyKg = parseNum(cols.qtyKg >= 0 ? row[cols.qtyKg] : 0);
+          const unitWeight = cols.unitW !== undefined && cols.unitW >= 0 ? parseNum(row[cols.unitW]) : 0;
+          const convQty = cols.convQty !== undefined && cols.convQty >= 0 ? parseNum(row[cols.convQty]) : 0;
+          const truck = cellStr(row, cols.truckPound) || cellStr(row, cols.truck);
+          const explicitTank = cols.explicitTank !== undefined ? cellStr(row, cols.explicitTank) : '';
+          const flow = blockType === 'out' ? '出貨' : '進貨';
+          const mode = blockType === 'in_pkg' ? '小包材' : detectMode(spec, prod, note);
+          const isSample = storage.includes('樣品') || (qtyKg > 0 && qtyKg <= 5);
+
+          pushOrder({
+            date: lastDate,
+            time: cellStr(row, cols.time),
+            source: flow,
+            flow,
+            mode,
+            category: mode === '小包材' ? 'pkg' : 'tanker',
+            isSample,
+            docNo,
+            weighSlip: cellStr(row, cols.weighSlip),
+            customer: cellStr(row, cols.cust),
+            carrier: cellStr(row, cols.carrier),
+            truck: truck.toUpperCase(),
+            product: prod,
+            spec,
+            storage,
+            tankNo: extractTankNo(explicitTank, storage, note),
+            unitWeight,
+            convQty,
+            qtyKg,
+            note
+          });
+        }
+      }
+
+      // 2. 解析「雜收發」
+      const miscName = wb.SheetNames.find(n => n.trim() === '雜收發');
+      if (miscName && wb.Sheets[miscName]) {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[miscName], { header: 1, defval: '' });
+        let sectionFlow = '進貨';
+        let cols = null;
+        let lastDate = '';
+
+        for (const row of rows) {
+          const headProbe = row.slice(0, 4).map(c => String(c || '').trim()).join(' ');
+          if (headProbe === '雜收' || (row[1] && String(row[1]).trim() === '雜收')) {
+            sectionFlow = '進貨';
+            lastDate = '';
+            continue;
+          }
+          if (headProbe === '雜發' || (row[1] && String(row[1]).trim() === '雜發')) {
+            sectionFlow = '出貨';
+            lastDate = '';
+            continue;
+          }
+          const lineTxt = row.map(c => String(c || '')).join('|');
+          if (lineTxt.includes('雜收/發單')) {
+            lastDate = '';
+            cols = buildColMap(row, {
+              date: ['預計進/出貨日', '預計進出貨日'], time: ['預計進/出貨時間'], docNo: ['雜收/發單'],
+              weighSlip: ['地磅單號'], cust: ['交易對象'], carrier: ['運輸公司'],
+              truck: ['車牌'], prod: ['品名'], spec: ['規格'],
+              storage: ['限定儲位', '儲位'], qtyKg: ['預計進出貨數量(KG)', '數量'], note: ['備註']
+            });
+            continue;
+          }
+          if (!cols) continue;
+          const d = parseExcelDate(cols.date >= 0 ? row[cols.date] : '');
+          if (d) lastDate = d;
+          const docNo = cellStr(row, cols.docNo);
+          if (!docNo || docNo === '雜收/發單') continue;
+
+          const prod = cellStr(row, cols.prod);
+          const spec = cellStr(row, cols.spec);
+          const storage = cellStr(row, cols.storage);
+          const note = cellStr(row, cols.note);
+          const qtyKg = parseNum(cols.qtyKg >= 0 ? row[cols.qtyKg] : 0);
+          const mode = detectMode(spec, prod, note);
+          const source = sectionFlow === '進貨' ? '雜收' : '雜發';
+
+          pushOrder({
+            date: lastDate,
+            time: cellStr(row, cols.time),
+            source,
+            flow: sectionFlow,
+            mode,
+            category: 'misc',
+            isSample: storage.includes('樣品') || (qtyKg > 0 && qtyKg <= 5),
+            docNo,
+            weighSlip: cellStr(row, cols.weighSlip),
+            customer: cellStr(row, cols.cust),
+            carrier: cellStr(row, cols.carrier),
+            truck: cellStr(row, cols.truck).toUpperCase(),
+            product: prod,
+            spec,
+            storage,
+            tankNo: extractTankNo('', storage, note),
+            unitWeight: 0,
+            convQty: 0,
+            qtyKg,
+            note
+          });
+        }
+      }
+
+      // 3. 解析「調撥」
+      const xferName = wb.SheetNames.find(n => n.trim() === '調撥');
+      if (xferName && wb.Sheets[xferName]) {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[xferName], { header: 1, defval: '' });
+        let cols = null;
+        let lastDate = '';
+
+        for (const row of rows) {
+          const lineTxt = row.map(c => String(c || '')).join('|');
+          if (lineTxt.includes('調撥單')) {
+            lastDate = '';
+            cols = buildColMap(row, {
+              date: ['預計出貨日期', '調撥日期'], docNo: ['調撥單'], weighSlip: ['地磅單號'],
+              cust: ['交易對象'], carrier: ['運輸公司'], truck: ['車牌'],
+              prod: ['品名'], spec: ['規格'], storage: ['限定儲位'],
+              qtyKg: ['撥出數量(KG)'], note: ['備註']
+            });
+            continue;
+          }
+          if (!cols) continue;
+          const d = parseExcelDate(cols.date >= 0 ? row[cols.date] : '');
+          if (d) lastDate = d;
+          const docNo = cellStr(row, cols.docNo);
+          if (!docNo || docNo === '調撥單') continue;
+
+          const prod = cellStr(row, cols.prod);
+          const spec = cellStr(row, cols.spec);
+          const storage = cellStr(row, cols.storage);
+          const note = cellStr(row, cols.note);
+          const qtyKg = parseNum(cols.qtyKg >= 0 ? row[cols.qtyKg] : 0);
+          const mode = detectMode(spec, prod, note);
+
+          pushOrder({
+            date: lastDate,
+            time: '',
+            source: '調撥',
+            flow: '出貨',
+            mode,
+            category: 'misc',
+            isSample: false,
+            docNo,
+            weighSlip: cellStr(row, cols.weighSlip),
+            customer: cellStr(row, cols.cust) || '廠內調撥',
+            carrier: cellStr(row, cols.carrier),
+            truck: cellStr(row, cols.truck).toUpperCase(),
+            product: prod,
+            spec,
+            storage,
+            tankNo: extractTankNo('', storage, note),
+            unitWeight: 0,
+            convQty: 0,
+            qtyKg,
+            note
+          });
+        }
+      }
+
+      return out;
+    }
+
+    function filterT100List() {
+      const df = document.getElementById('t100-date-filter').value;
+      const tf = document.getElementById('t100-type-filter').value;
+      const kw = document.getElementById('t100-kw-filter').value.trim().toUpperCase();
+      const hideSample = document.getElementById('t100-hide-sample').checked;
+      const yesterday = taipeiOffsetDate(-1);
+      const today = taipeiOffsetDate(0);
+      const tomorrow = taipeiOffsetDate(1);
+      const sevenAgo = taipeiOffsetDate(-7);
+
+      return t100Orders.filter(o => {
+        if (hideSample && o.isSample) return false;
+        if (tf !== 'all' && o.category !== tf) return false;
+        if (df === '3days') {
+          if (!o.date || o.date < yesterday || o.date > tomorrow) return false;
+        } else if (df === 'today') {
+          if (o.date !== today) return false;
+        } else if (df === '7days') {
+          if (!o.date || o.date < sevenAgo || o.date > tomorrow) return false;
+        }
+        if (kw) {
+          const hay = `${o.docNo} ${o.customer} ${o.product} ${o.tankNo} ${o.truck} ${o.note}`.toUpperCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderT100Orders() {
+      const sel = document.getElementById('t100-order-select');
+      const list = filterT100List();
+
+      sel.innerHTML = `<option value="">-- 選擇排程自動帶入（目前 ${list.length} 筆可選） --</option>` +
+        list.map(o => {
+          const origIdx = t100Orders.indexOf(o);
+          const tk = o.tankNo || o.truck || '';
+          const qty = o.qtyKg ? ` (${o.qtyKg.toLocaleString()}kg)` : '';
+          return `<option value="${origIdx}">${escapeHtml(o.date || '')}｜${escapeHtml(o.source)}｜${escapeHtml(o.customer)}｜${escapeHtml(o.product)}｜${escapeHtml(tk)}${escapeHtml(qty)}｜${escapeHtml(o.docNo)}</option>`;
+        }).join('');
+
+      const st = document.getElementById('t100-load-status');
+      if (t100Orders.length) {
+        const label = document.getElementById('t100-date-filter').selectedOptions[0].textContent;
+        const fInfo = t100Meta.fileName ? `（${t100Meta.fileName}・${t100Meta.importedAt}）` : '';
+        st.textContent = `✅ 已匯入 ${t100Orders.length} 筆${fInfo}｜目前顯示「${label}」共 ${list.length} 筆`;
+      } else {
+        st.textContent = '尚未匯入排程（不匯入也能直接手動登打）';
+      }
+    }
+
+    function applyT100Order(idxStr) {
+      if (idxStr === '') return;
+      const o = t100Orders[Number(idxStr)];
+      if (!o) return;
+      inFlow.value = o.flow === '出貨' ? '出貨' : '進貨';
+      const custName = String(o.customer || '').trim();
+      document.getElementById('in-cust').value = custName;
+      applyCustomerPreset(custName);
+
+      inMode.value = o.mode || '一般車';
+      if (o.product) document.getElementById('in-prod').value = o.product;
+      document.getElementById('in-tank').value = o.tankNo || '';
+      if (o.truck) document.getElementById('in-truck').value = o.truck;
+      const slipSrc = o.weighSlip || o.docNo || '';
+      if (slipSrc) document.getElementById('in-slip').value = slipSrc.length > 3 ? slipSrc.slice(-3) : slipSrc;
+      updateInForm();
+    }
+
+    document.getElementById('t100-file-input').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file || typeof XLSX === 'undefined') return;
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array' });
+        const parsed = parseT100Workbook(wb);
+        if (!parsed.length) {
+          alert('未在此 Excel 找到可辨識的排程表頭（需包含「全部進出貨排程報表(全部)」、「雜收發」或「調撥」）');
+          e.target.value = '';
+          return;
+        }
+        t100Orders = parsed;
+        t100Meta = { fileName: file.name, importedAt: taipeiNowStr().slice(11, 16) };
+        localStorage.setItem(STORAGE_T100_KEY, JSON.stringify({ ...t100Meta, orders: t100Orders }));
+        renderT100Orders();
+      } catch (err) {
+        alert('讀取 Excel 失敗：' + (err.message || err));
+      }
+      e.target.value = '';
+    });
+
+    document.getElementById('t100-clear-btn').addEventListener('click', () => {
+      t100Orders = [];
+      t100Meta = { fileName: '', importedAt: '' };
+      localStorage.removeItem(STORAGE_T100_KEY);
+      renderT100Orders();
+    });
+    document.getElementById('t100-date-filter').addEventListener('change', renderT100Orders);
+    document.getElementById('t100-type-filter').addEventListener('change', renderT100Orders);
+    document.getElementById('t100-kw-filter').addEventListener('input', renderT100Orders);
+    document.getElementById('t100-hide-sample').addEventListener('change', renderT100Orders);
+    document.getElementById('t100-order-select').addEventListener('change', (e) => applyT100Order(e.target.value));
+
+    try {
+      const cachedT100 = localStorage.getItem(STORAGE_T100_KEY);
+      if (cachedT100) {
+        const obj = JSON.parse(cachedT100);
+        if (Array.isArray(obj.orders) && obj.orders.length) {
+          t100Orders = obj.orders;
+          t100Meta = { fileName: obj.fileName || '', importedAt: obj.importedAt || '' };
+          renderT100Orders();
+        }
+      }
+    } catch {}
+
+    function resetInEdit() {
+      editingInId = null;
+      document.getElementById('in-save-btn').textContent = '➕ 進廠存檔（加入待結清單）';
+      document.getElementById('in-cancel-edit-btn').classList.add('hidden');
+    }
+
+    document.getElementById('in-cancel-edit-btn').addEventListener('click', () => {
+      resetInEdit();
+      inGross.value = '';
+      updateInForm();
+    });
+
+    document.getElementById('in-save-btn').addEventListener('click', () => {
+      const flow = inFlow.value;
+      const mode = inMode.value;
+      const gross = Number(inGross.value) || 0;
+      if (!gross) { alert('請輸入進廠總重'); return; }
+      const sub = mode === '放櫃' ? (flow === '進貨' ? '放櫃入料' : '放櫃充填') : mode;
+
+      if (editingInId) {
+        const idx = records.findIndex(x => x.id === editingInId);
+        if (idx >= 0) {
+          const old = records[idx];
+          records[idx] = {
+            ...old,
+            flow, mode, sub,
+            slipIn: document.getElementById('in-slip').value.trim(),
+            cust: document.getElementById('in-cust').value.trim() || '未填',
+            prod: document.getElementById('in-prod').value.trim() || '未填',
+            tankNo: inTank.value.trim().toUpperCase(),
+            inTruck: document.getElementById('in-truck').value.trim().toUpperCase() || '未填',
+            inHead: mode === '放櫃' ? (Number(inHead.value) || 0) : 0,
+            inGross: gross
+          };
+          saveLocalAll(true);
+          enqueueSync('upsertRecord', records[idx]);
+        }
+        resetInEdit();
+      } else {
+        const rec = {
+          id: 'wb_' + Date.now(),
+          status: 'in',
+          flow, mode, sub,
+          inTime: taipeiNowStr(),
+          outTime: '',
+          slipIn: document.getElementById('in-slip').value.trim(),
+          slipOut: '',
+          cust: document.getElementById('in-cust').value.trim() || '未填',
+          prod: document.getElementById('in-prod').value.trim() || '未填',
+          tankNo: inTank.value.trim().toUpperCase(),
+          inTruck: document.getElementById('in-truck').value.trim().toUpperCase() || '未填',
+          inHead: mode === '放櫃' ? (Number(inHead.value) || 0) : 0,
+          inGross: gross,
+          outTruck: '', outHead: 0, outGross: 0, deduct: 0, netWeight: 0,
+          erpDone: false, packages: []
+        };
+        records.unshift(rec);
+        saveLocalAll(true);
+        enqueueSync('upsertRecord', rec);
+      }
+      inGross.value = '';
+      updateInForm();
+      renderAll();
+    });
+
+    // 出廠結案 / 已結案編輯抽屜
+    const coDrawer = document.getElementById('co-drawer');
+    const coCust = document.getElementById('co-cust');
+    const coProd = document.getElementById('co-prod');
+    const coTank = document.getElementById('co-tank');
+    const coInTruck = document.getElementById('co-intruck');
+    const coInGross = document.getElementById('co-ingross');
+    const coInSlip = document.getElementById('co-inslip');
+    const coInHead = document.getElementById('co-inhead');
+    const coOutTruck = document.getElementById('co-outtruck');
+    const coOutHead = document.getElementById('co-outhead');
+    const coGross = document.getElementById('co-gross');
+    const coDeduct = document.getElementById('co-deduct');
+    const coOutSlip = document.getElementById('co-outslip');
+    const coTankWarn = document.getElementById('co-tank-warn');
+    const coPkgBox = document.getElementById('co-pkg-box');
+    const coPreview = document.getElementById('co-preview');
+
+    function openCheckout(id) {
+      activeCoId = id;
+      const r = records.find(x => x.id === id);
+      if (!r) return;
+      const isDone = r.status === 'done';
+      document.getElementById('co-title').textContent = isDone
+        ? `✏️ 編輯已結案紀錄 — ${r.tankNo || r.inTruck}`
+        : `🚚 ${r.sub} 出廠結案 — ${r.tankNo || r.inTruck}`;
+      document.getElementById('co-confirm-btn').textContent = isDone ? '💾 儲存修改' : '✅ 確認結案';
+      document.getElementById('co-info').textContent = `進廠時間：${r.inTime}${r.outTime ? '｜出廠時間：' + r.outTime : ''}｜類型：${r.sub}`;
+
+      coCust.value = r.cust || '';
+      coProd.value = r.prod || '';
+      coTank.value = r.tankNo || '';
+      coInTruck.value = r.inTruck || '';
+      coInGross.value = r.inGross || 0;
+      coInSlip.value = r.slipIn || '';
+
+      const isIso = r.mode === '放櫃';
+      const isPkg = r.mode === '小包材';
+      document.getElementById('co-iso-fields').classList.toggle('hidden', !isIso);
+      document.getElementById('co-remember-wrap').classList.toggle('hidden', !isIso);
+      document.getElementById('co-deduct-wrap').classList.toggle('hidden', isIso);
+      coPkgBox.classList.toggle('hidden', !isPkg);
+
+      coInHead.value = r.inHead || 0;
+      coOutTruck.value = r.outTruck || r.inTruck;
+      coOutHead.value = r.outHead || r.inHead || 0;
+      coGross.value = r.outGross || '';
+      coDeduct.value = r.deduct || 0;
+      coOutSlip.value = r.slipOut || r.slipIn || '';
+      document.getElementById('co-remember').checked = false;
+
+      if (r.sub === '放櫃入料') document.getElementById('co-gross-lbl').textContent = '出廠空車總重 (kg)';
+      else if (r.sub === '放櫃充填') document.getElementById('co-gross-lbl').textContent = '出廠滿車總重 (kg)';
+      else document.getElementById('co-gross-lbl').textContent = r.flow === '進貨' ? '出廠空車總重 (kg)' : '出廠滿車總重 (kg)';
+
+      if (isPkg) {
+        pkgRows = (r.packages && r.packages.length)
+          ? JSON.parse(JSON.stringify(r.packages))
+          : [{ orderNo: r.slipIn || '', prod: r.prod, qty: '1', expr: '', weight: 0 }];
+        document.getElementById('pkg-pick-panel').classList.add('hidden');
+        renderPkgRows();
+      }
+      coDrawer.classList.remove('hidden');
+      updateCoPreview();
+      coDrawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function calcActualNet(r) {
+      const og = Number(coGross.value) || 0;
+      const ig = Number(coInGross.value) || r.inGross || 0;
+      if (!og) return 0;
+      if (r.mode === '放櫃') {
+        const inT = ig - (Number(coInHead.value) || 0);
+        const outT = og - (Number(coOutHead.value) || 0);
+        return r.sub === '放櫃入料' ? (inT - outT) : (outT - inT);
+      }
+      return Math.abs(ig - og) - (Number(coDeduct.value) || 0);
+    }
+
+    function updateCoPreview() {
+      const r = records.find(x => x.id === activeCoId);
+      if (!r) return;
+      const og = Number(coGross.value) || 0;
+      const ig = Number(coInGross.value) || r.inGross || 0;
+      const net = calcActualNet(r);
+
+      if (r.mode === '放櫃' && og > 0) {
+        const inT = ig - (Number(coInHead.value) || 0);
+        const outT = og - (Number(coOutHead.value) || 0);
+        const emptyVal = r.sub === '放櫃入料' ? outT : inT;
+        const tankStr = (coTank.value || r.tankNo || '').trim();
+        const hit = findTank(tankStr);
+        if (hit && Math.abs(emptyVal - hit.emptyWeight) > 150) {
+          const diff = emptyVal - hit.emptyWeight;
+          coTankWarn.textContent = `⚠️ 實秤空櫃重 (${emptyVal.toLocaleString()} kg) 與主檔 (${hit.emptyWeight.toLocaleString()} kg) 差 ${diff > 0 ? '+' + diff : diff} kg，請確認是否有殘液或誤植！`;
+          coTankWarn.classList.remove('hidden');
+        } else {
+          coTankWarn.classList.add('hidden');
+        }
+        coPreview.innerHTML = `${r.sub === '放櫃入料' ? '滿櫃' : '空櫃'} <b>${inT.toLocaleString()}</b>｜出廠 <b>${outT.toLocaleString()}</b> → 淨重 <strong style="color:var(--success); font-size:15px;">${net.toLocaleString()} kg</strong>`;
+      } else {
+        coTankWarn.classList.add('hidden');
+        coPreview.innerHTML = og > 0
+          ? `整車實秤淨重：<strong style="color:var(--success); font-size:15px;">${net.toLocaleString()} kg</strong>`
+          : '<span class="muted">請輸入出廠總重</span>';
+      }
+
+      if (r.mode === '小包材') updatePkgDiff(net);
+    }
+
+    function renderPkgRows() {
+      const tbody = document.getElementById('pkg-tbody');
+      tbody.innerHTML = pkgRows.map((p, idx) => `
+        <tr>
+          <td><input type="text" data-pi="${idx}" data-pf="orderNo" value="${escapeHtml(p.orderNo)}" placeholder="單號" class="mono pkg-inp" /></td>
+          <td><input type="text" data-pi="${idx}" data-pf="prod" value="${escapeHtml(p.prod)}" placeholder="品名" class="pkg-inp" /></td>
+          <td><input type="text" data-pi="${idx}" data-pf="qty" value="${escapeHtml(p.qty)}" style="width:60px;" class="pkg-inp" /></td>
+          <td><input type="text" data-pi="${idx}" data-pf="expr" value="${escapeHtml(p.expr)}" placeholder="例：200*12" class="mono pkg-inp" /></td>
+          <td class="num"><strong class="pkg-w-cell">${(p.weight || 0).toLocaleString()}</strong></td>
+          <td><button type="button" data-pdel="${idx}" class="btn btn-sm">✕</button></td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('.pkg-inp').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const i = Number(inp.dataset.pi);
+          const f = inp.dataset.pf;
+          pkgRows[i][f] = inp.value;
+          if (f === 'expr') {
+            pkgRows[i].weight = evalMathExpr(inp.value);
+            inp.closest('tr').querySelector('.pkg-w-cell').textContent = pkgRows[i].weight.toLocaleString();
+          }
+          const r = records.find(x => x.id === activeCoId);
+          if (r) updatePkgDiff(calcActualNet(r));
+        });
+      });
+
+      tbody.querySelectorAll('[data-pdel]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (pkgRows.length <= 1) return;
+          pkgRows.splice(Number(btn.dataset.pdel), 1);
+          renderPkgRows();
+          const r = records.find(x => x.id === activeCoId);
+          if (r) updatePkgDiff(calcActualNet(r));
+        });
+      });
+    }
+
+    function updatePkgDiff(actualNet) {
+      const sum = pkgRows.reduce((s, p) => s + (Number(p.weight) || 0), 0);
+      const diff = actualNet - sum;
+      const el = document.getElementById('pkg-diff-info');
+      if (!actualNet) {
+        el.innerHTML = `各單加總：<b>${sum.toLocaleString()} kg</b>（請先填出廠總重）`;
+      } else if (diff === 0) {
+        el.innerHTML = `<span style="color:var(--success); font-weight:700;">✅ 完美平帳！各單加總 = 整車實秤 ${actualNet.toLocaleString()} kg</span>`;
+      } else {
+        el.innerHTML = `整車 <b>${actualNet.toLocaleString()}</b> vs 各單加總 <b>${sum.toLocaleString()}</b> → <span style="color:var(--warning); font-weight:700;">尾差 ${diff > 0 ? '+' + diff : diff} kg</span>`;
+      }
+    }
+
+    document.getElementById('pkg-add-row-btn').addEventListener('click', () => {
+      const r = records.find(x => x.id === activeCoId);
+      pkgRows.push({ orderNo: '', prod: r ? r.prod : '', qty: '1', expr: '', weight: 0 });
+      renderPkgRows();
+    });
+
+    function renderPkgPickList() {
+      const box = document.getElementById('pkg-pick-list');
+      const kw = document.getElementById('pkg-pick-kw').value.trim().toUpperCase();
+      const yesterday = taipeiOffsetDate(-1);
+      const tomorrow = taipeiOffsetDate(1);
+      const list = t100Orders.filter(o => {
+        if (o.isSample) return false;
+        if (o.mode !== '小包材') return false;
+        if (o.date && (o.date < yesterday || o.date > tomorrow) && !kw) return false;
+        if (kw) {
+          const hay = `${o.docNo} ${o.customer} ${o.product} ${o.note}`.toUpperCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      });
+      if (!list.length) {
+        box.innerHTML = '<div class="muted">無符合的包材排程（請先於左側匯入 T100 排程 Excel，或輸入關鍵字搜尋）</div>';
+        return;
+      }
+      box.innerHTML = list.map(o => {
+        const idx = t100Orders.indexOf(o);
+        const formula = (o.unitWeight > 1 && o.convQty > 0) ? `${o.unitWeight}*${o.convQty}` : String(o.qtyKg || '');
+        return `
+          <label class="row" style="gap:6px; cursor:pointer; padding:2px 4px;">
+            <input type="checkbox" class="pkg-pick-chk" value="${idx}" />
+            <span class="mono">${escapeHtml(o.docNo)}</span>
+            <span>${escapeHtml(o.customer)} · <b>${escapeHtml(o.product)}</b></span>
+            <span class="muted">(${escapeHtml(formula || '0')} kg)</span>
+          </label>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('pkg-pick-toggle-btn').addEventListener('click', () => {
+      const panel = document.getElementById('pkg-pick-panel');
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden')) renderPkgPickList();
+    });
+    document.getElementById('pkg-pick-kw').addEventListener('input', renderPkgPickList);
+    document.getElementById('pkg-pick-apply-btn').addEventListener('click', () => {
+      const checked = Array.from(document.querySelectorAll('.pkg-pick-chk:checked')).map(c => t100Orders[Number(c.value)]).filter(Boolean);
+      if (!checked.length) { alert('請先勾選至少一筆包材單'); return; }
+      if (pkgRows.length === 1 && !pkgRows[0].expr && !pkgRows[0].weight) pkgRows = [];
+      checked.forEach(o => {
+        const expr = (o.unitWeight > 1 && o.convQty > 0) ? `${o.unitWeight}*${o.convQty}` : String(o.qtyKg || '');
+        pkgRows.push({
+          orderNo: o.docNo,
+          prod: o.product || '',
+          qty: String(o.convQty || 1),
+          expr,
+          weight: evalMathExpr(expr)
+        });
+      });
+      renderPkgRows();
+      const r = records.find(x => x.id === activeCoId);
+      if (r) updatePkgDiff(calcActualNet(r));
+      document.getElementById('pkg-pick-panel').classList.add('hidden');
+    });
+
+    document.getElementById('pkg-last-btn').addEventListener('click', () => {
+      const r = records.find(x => x.id === activeCoId);
+      if (!r || !pkgRows.length) return;
+      const actual = calcActualNet(r);
+      const others = pkgRows.slice(0, -1).reduce((s, p) => s + (Number(p.weight) || 0), 0);
+      const last = pkgRows[pkgRows.length - 1];
+      last.weight = actual - others;
+      last.expr = String(last.weight);
+      renderPkgRows();
+      updatePkgDiff(actual);
+    });
+
+    document.getElementById('pkg-ratio-btn').addEventListener('click', () => {
+      const r = records.find(x => x.id === activeCoId);
+      if (!r || !pkgRows.length) return;
+      const actual = calcActualNet(r);
+      const sum = pkgRows.reduce((s, p) => s + (Number(p.weight) || 0), 0);
+      if (!sum || !actual) return;
+      let acc = 0;
+      pkgRows.forEach((p, idx) => {
+        if (idx === pkgRows.length - 1) {
+          p.weight = actual - acc;
+        } else {
+          p.weight = Math.round((p.weight / sum) * actual);
+          acc += p.weight;
+        }
+        p.expr = String(p.weight);
+      });
+      renderPkgRows();
+      updatePkgDiff(actual);
+    });
+
+    [coInGross, coTank, coInHead, coOutHead, coGross, coDeduct].forEach(el => el.addEventListener('input', updateCoPreview));
+    document.getElementById('co-cancel-btn').addEventListener('click', () => coDrawer.classList.add('hidden'));
+
+    document.getElementById('co-confirm-btn').addEventListener('click', () => {
+      const r = records.find(x => x.id === activeCoId);
+      if (!r) return;
+      const og = Number(coGross.value) || 0;
+      if (!og) { alert('請輸入出廠總重'); return; }
+
+      r.cust = coCust.value.trim() || r.cust || '未填';
+      r.prod = coProd.value.trim() || r.prod || '未填';
+      r.tankNo = coTank.value.trim().toUpperCase();
+      r.inTruck = coInTruck.value.trim().toUpperCase() || r.inTruck || '未填';
+      r.inGross = Number(coInGross.value) || r.inGross;
+      r.slipIn = coInSlip.value.trim();
+
+      r.status = 'done';
+      r.outTime = r.outTime || taipeiNowStr();
+      r.outGross = og;
+      r.slipOut = coOutSlip.value.trim();
+
+      if (r.mode === '放櫃') {
+        r.inHead = Number(coInHead.value) || 0;
+        r.outHead = Number(coOutHead.value) || 0;
+        r.outTruck = coOutTruck.value.trim().toUpperCase() || r.inTruck;
+        r.netWeight = calcActualNet(r);
+        const emptyVal = r.sub === '放櫃入料' ? (og - r.outHead) : (r.inGross - r.inHead);
+        if (document.getElementById('co-remember').checked && r.tankNo && emptyVal > 0) {
+          upsertTank(r.tankNo, r.cust, r.prod, emptyVal);
+        }
+      } else {
+        r.outTruck = r.inTruck;
+        r.deduct = Number(coDeduct.value) || 0;
+        r.netWeight = calcActualNet(r);
+        if (r.mode === '小包材') {
+          r.packages = pkgRows.map(p => ({ ...p, weight: Number(p.weight) || 0 }));
+        }
+      }
+
+      saveLocalAll(true);
+      enqueueSync('upsertRecord', r);
+      coDrawer.classList.add('hidden');
+      renderAll();
+    });
+
+    function getActiveDateRange() {
+      const preset = document.getElementById('filter-date-preset').value;
+      const today = taipeiOffsetDate(0);
+      const fromEl = document.getElementById('filter-date-from');
+      const toEl = document.getElementById('filter-date-to');
+      fromEl.classList.toggle('hidden', preset !== 'custom');
+      toEl.classList.toggle('hidden', preset !== 'custom');
+
+      if (preset === '30days') return { from: taipeiOffsetDate(-29), to: today, label: '近30天' };
+      if (preset === '60days') return { from: taipeiOffsetDate(-59), to: today, label: '近60天' };
+      if (preset === 'thisMonth') return { from: today.slice(0, 7) + '-01', to: today, label: '本月' };
+      if (preset === 'lastMonth') {
+        const y = Number(today.slice(0, 4));
+        const m = Number(today.slice(5, 7));
+        const py = m === 1 ? y - 1 : y;
+        const pm = m === 1 ? 12 : m - 1;
+        const lastDay = new Date(py, pm, 0).getDate();
+        const ym = `${py}-${String(pm).padStart(2, '0')}`;
+        return { from: `${ym}-01`, to: `${ym}-${String(lastDay).padStart(2, '0')}`, label: '上個月' };
+      }
+      if (preset === 'custom') {
+        return { from: fromEl.value || '', to: toEl.value || '', label: '自訂區間' };
+      }
+      return { from: '', to: '', label: '全部' };
+    }
+
+    function getRecordsInActiveRange(includeInPlant = false) {
+      const { from, to } = getActiveDateRange();
+      return records.filter(r => {
+        if (r.status === 'in') return includeInPlant;
+        const d = (r.outTime || r.inTime || '').slice(0, 10);
+        if (from && (!d || d < from)) return false;
+        if (to && (!d || d > to)) return false;
+        return true;
+      });
+    }
+
+    // 渲染清單
+    function renderAll() {
+      const inList = records.filter(r => r.status === 'in');
+      const doneList = records.filter(r => r.status === 'done');
+
+      document.getElementById('kpi-inplant').textContent = inList.length + ' 筆';
+      document.getElementById('kpi-done').textContent = doneList.length + ' 筆';
+      document.getElementById('kpi-erp').textContent = doneList.filter(r => !r.erpDone).length + ' 筆';
+
+      document.getElementById('inplant-tbody').innerHTML = inList.length
+        ? inList.map(r => {
+            const cls = r.mode === '放櫃' ? 'badge-warn' : (r.mode === '小包材' ? 'badge-info' : '');
+            const wDisp = r.mode === '放櫃' ? `${(r.inGross - r.inHead).toLocaleString()} (${r.flow === '進貨' ? '滿櫃' : '空櫃'})` : r.inGross.toLocaleString();
+            return `
+              <tr>
+                <td><span class="badge ${cls}">${escapeHtml(r.sub)}</span><div class="muted">${escapeHtml(r.inTime)}</div></td>
+                <td><strong>${escapeHtml(r.cust)}</strong> · ${escapeHtml(r.prod)}</td>
+                <td class="mono">${escapeHtml(r.tankNo || '—')}<div class="muted">${escapeHtml(r.inTruck)}</div></td>
+                <td class="num"><b>${wDisp} kg</b></td>
+                <td class="num no-print">
+                  <div class="row" style="justify-content:flex-end; gap:6px;">
+                    <button type="button" data-co="${r.id}" class="btn btn-primary btn-sm">🚚 出廠結案</button>
+                    <button type="button" data-inedit="${r.id}" class="btn btn-sm">✏️ 編輯</button>
+                    <button type="button" data-del="${r.id}" class="btn btn-sm">刪除</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('')
+        : '<tr><td colspan="5" class="muted" style="text-align:center; padding:16px;">目前廠內無待結車輛</td></tr>';
+
+      document.querySelectorAll('[data-inedit]').forEach(b => b.addEventListener('click', () => {
+        const r = records.find(x => x.id === b.dataset.inedit);
+        if (!r) return;
+        editingInId = r.id;
+        inFlow.value = r.flow;
+        inMode.value = r.mode;
+        document.getElementById('in-cust').value = r.cust === '未填' ? '' : r.cust;
+        document.getElementById('in-prod').value = r.prod === '未填' ? '' : r.prod;
+        inTank.value = r.tankNo || '';
+        document.getElementById('in-slip').value = r.slipIn || '';
+        document.getElementById('in-truck').value = r.inTruck === '未填' ? '' : r.inTruck;
+        inHead.value = r.inHead || '';
+        inGross.value = r.inGross || '';
+        document.getElementById('in-save-btn').textContent = '💾 儲存進廠修改';
+        document.getElementById('in-cancel-edit-btn').classList.remove('hidden');
+        updateInForm();
+        jumpToCard(document.getElementById('step1-card'));
+      }));
+      document.querySelectorAll('[data-co]').forEach(b => b.addEventListener('click', () => openCheckout(b.dataset.co)));
+
+      const kw = document.getElementById('search-input').value.trim().toUpperCase();
+      const erpFilter = document.getElementById('filter-erp').value;
+      const { from, to } = getActiveDateRange();
+      const filtered = doneList.filter(r => {
+        const d = (r.outTime || r.inTime || '').slice(0, 10);
+        if (from && (!d || d < from)) return false;
+        if (to && (!d || d > to)) return false;
+        if (erpFilter === 'todo' && r.erpDone) return false;
+        if (erpFilter === 'done' && !r.erpDone) return false;
+        if (!kw) return true;
+        const pkgStr = (r.packages || []).map(p => `${p.orderNo} ${p.prod}`).join(' ');
+        return `${r.cust} ${r.prod} ${r.tankNo} ${r.inTruck} ${r.outTruck} ${r.slipIn} ${pkgStr}`.toUpperCase().includes(kw);
+      });
+
+      document.getElementById('done-tbody').innerHTML = filtered.length
+        ? filtered.map(r => {
+            let fullDisp = 0, emptyDisp = 0;
+            if (r.mode === '放櫃') {
+              const inT = r.inGross - r.inHead;
+              const outT = r.outGross - r.outHead;
+              fullDisp = r.sub === '放櫃入料' ? inT : outT;
+              emptyDisp = r.sub === '放櫃入料' ? outT : inT;
+            } else {
+              fullDisp = Math.max(r.inGross, r.outGross);
+              emptyDisp = Math.min(r.inGross, r.outGross);
+            }
+            const pkgDetail = (r.mode === '小包材' && r.packages && r.packages.length)
+              ? `<div class="muted">${r.packages.map(p => `${escapeHtml(p.orderNo || '無單號')}:${p.weight.toLocaleString()}kg`).join(' ｜ ')}</div>`
+              : '';
+            return `
+              <tr>
+                <td><span class="badge">${escapeHtml(r.sub)}</span><div class="muted">${escapeHtml((r.outTime || r.inTime).slice(0, 10))}</div></td>
+                <td><strong>${escapeHtml(r.cust)}</strong> · ${escapeHtml(r.prod)}${pkgDetail}</td>
+                <td class="mono">${escapeHtml(r.tankNo || r.slipIn || '—')}</td>
+                <td class="mono">${escapeHtml(r.inTruck)}${r.outTruck && r.outTruck !== r.inTruck ? ' → ' + escapeHtml(r.outTruck) : ''}</td>
+                <td class="num">${fullDisp.toLocaleString()}</td>
+                <td class="num">${emptyDisp.toLocaleString()}</td>
+                <td class="num">${(r.deduct || 0).toLocaleString()}</td>
+                <td class="num"><strong style="color:var(--success);">${r.netWeight.toLocaleString()}</strong></td>
+                <td style="text-align:center;"><input type="checkbox" data-erp="${r.id}" ${r.erpDone ? 'checked' : ''} /></td>
+                <td class="num no-print">
+                  <div class="row" style="justify-content:flex-end; gap:6px;">
+                    <button type="button" data-co="${r.id}" class="btn btn-sm">✏️ 編輯</button>
+                    <button type="button" data-del="${r.id}" class="btn btn-sm">刪除</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('')
+        : '<tr><td colspan="10" class="muted" style="text-align:center; padding:16px;">無符合條件之已結案紀錄</td></tr>';
+
+      document.querySelectorAll('[data-erp]').forEach(chk => {
+        chk.addEventListener('change', () => {
+          const rec = records.find(x => x.id === chk.dataset.erp);
+          if (rec) {
+            rec.erpDone = chk.checked;
+            saveLocalAll(true);
+            enqueueSync('upsertRecord', rec);
+            renderAll();
+          }
+        });
+      });
+
+      document.querySelectorAll('[data-del]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!confirm('確定要刪除此筆紀錄？')) return;
+          const id = btn.dataset.del;
+          records = records.filter(x => x.id !== id);
+          saveLocalAll(true);
+          enqueueSync('deleteRecord', { id });
+          renderAll();
+        });
+      });
+
+      renderTanks();
+      renderCustomers();
+    }
+
+    function renderCustomers() {
+      document.getElementById('cust-list').innerHTML = customers.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.defaultProd)} ${escapeHtml(c.defaultMode)}</option>`).join('');
+      const curCust = document.getElementById('in-cust').value.trim();
+      document.getElementById('in-cust-chips').innerHTML = customers.map(c => `
+        <button type="button" data-cchip="${escapeHtml(c.name)}" class="chip ${curCust === c.name ? 'active' : ''}">${escapeHtml(c.name)}</button>
+      `).join('');
+      document.querySelectorAll('[data-cchip]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('in-cust').value = btn.dataset.cchip;
+          applyCustomerPreset(btn.dataset.cchip);
+        });
+      });
+
+      document.getElementById('cm-tbody').innerHTML = customers.map(c => `
+        <tr>
+          <td><strong>${escapeHtml(c.name)}</strong></td>
+          <td>${escapeHtml(c.defaultProd || '—')}</td>
+          <td><span class="badge">${escapeHtml(c.defaultMode)}</span></td>
+          <td class="muted">${escapeHtml(c.updated || '')}</td>
+          <td class="num">
+            <div class="row" style="justify-content:flex-end; gap:6px;">
+              <button type="button" data-cedit="${escapeHtml(c.name)}" class="btn btn-sm">✏️ 編輯</button>
+              <button type="button" data-cdel="${escapeHtml(c.name)}" class="btn btn-sm">刪除</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+      document.querySelectorAll('[data-cedit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const c = customers.find(x => x.name === btn.dataset.cedit);
+          if (!c) return;
+          editingCustOrigName = c.name;
+          document.getElementById('cm-name').value = c.name;
+          document.getElementById('cm-prod').value = c.defaultProd || '';
+          document.getElementById('cm-mode').value = c.defaultMode || '一般車';
+          document.getElementById('cm-save-btn').textContent = '💾 更新常用客戶';
+          document.getElementById('cm-cancel-btn').classList.remove('hidden');
+          document.getElementById('cm-name').focus();
+        });
+      });
+      document.querySelectorAll('[data-cdel]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const n = btn.dataset.cdel;
+          customers = customers.filter(x => x.name !== n);
+          if (editingCustOrigName === n) resetCustEdit();
+          saveLocalAll(true);
+          enqueueSync('deleteCustomer', { name: n });
+          renderCustomers();
+        });
+      });
+    }
+
+    function resetCustEdit() {
+      editingCustOrigName = null;
+      document.getElementById('cm-name').value = '';
+      document.getElementById('cm-prod').value = '';
+      document.getElementById('cm-save-btn').textContent = '💾 儲存至常用客戶主檔';
+      document.getElementById('cm-cancel-btn').classList.add('hidden');
+    }
+
+    document.getElementById('cm-cancel-btn').addEventListener('click', resetCustEdit);
+    document.getElementById('cm-save-btn').addEventListener('click', () => {
+      const name = document.getElementById('cm-name').value.trim();
+      const prod = document.getElementById('cm-prod').value;
+      const mode = document.getElementById('cm-mode').value;
+      if (!name) { alert('請填寫客戶名稱'); return; }
+      if (editingCustOrigName && editingCustOrigName !== name) {
+        customers = customers.filter(x => x.name !== editingCustOrigName);
+        enqueueSync('deleteCustomer', { name: editingCustOrigName });
+      }
+      upsertCustomer(name, prod, mode);
+      resetCustEdit();
+    });
+
+    function renderTanks() {
+      document.getElementById('tank-list').innerHTML = tanks.map(t => `<option value="${escapeHtml(t.tankNo)}">${escapeHtml(t.vendor)}・${escapeHtml(t.prod)}・空櫃 ${t.emptyWeight.toLocaleString()} kg</option>`).join('');
+      document.getElementById('tm-tbody').innerHTML = tanks.map(t => `
+        <tr>
+          <td class="mono"><strong>${escapeHtml(t.tankNo)}</strong></td>
+          <td>${escapeHtml(t.vendor)}</td>
+          <td>${escapeHtml(t.prod)}</td>
+          <td class="num"><strong>${t.emptyWeight.toLocaleString()}</strong></td>
+          <td class="muted">${escapeHtml(t.updated)}</td>
+          <td class="num">
+            <div class="row" style="justify-content:flex-end; gap:6px;">
+              <button type="button" data-tedit="${escapeHtml(t.tankNo)}" class="btn btn-sm">✏️ 編輯</button>
+              <button type="button" data-tdel="${escapeHtml(t.tankNo)}" class="btn btn-sm">刪除</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+
+      document.querySelectorAll('[data-tedit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = tanks.find(x => x.tankNo === btn.dataset.tedit);
+          if (!t) return;
+          editingTankOrigNo = t.tankNo;
+          document.getElementById('tm-tank').value = t.tankNo;
+          document.getElementById('tm-vendor').value = t.vendor || '';
+          document.getElementById('tm-prod').value = t.prod || '';
+          document.getElementById('tm-weight').value = t.emptyWeight || '';
+          document.getElementById('tm-save-btn').textContent = '💾 更新空櫃／空槽';
+          document.getElementById('tm-cancel-btn').classList.remove('hidden');
+          document.getElementById('tm-tank').focus();
+        });
+      });
+
+      document.querySelectorAll('[data-tdel]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tn = btn.dataset.tdel;
+          tanks = tanks.filter(x => x.tankNo !== tn);
+          if (editingTankOrigNo === tn) resetTankEdit();
+          saveLocalAll(true);
+          enqueueSync('deleteTank', { tankNo: tn });
+          renderAll();
+        });
+      });
+    }
+
+    function resetTankEdit() {
+      editingTankOrigNo = null;
+      document.getElementById('tm-tank').value = '';
+      document.getElementById('tm-vendor').value = '';
+      document.getElementById('tm-prod').value = '';
+      document.getElementById('tm-weight').value = '';
+      document.getElementById('tm-save-btn').textContent = '💾 儲存至空櫃／空槽主檔';
+      document.getElementById('tm-cancel-btn').classList.add('hidden');
+    }
+
+    document.getElementById('tm-cancel-btn').addEventListener('click', resetTankEdit);
+    document.getElementById('tm-save-btn').addEventListener('click', () => {
+      const tankNo = document.getElementById('tm-tank').value.trim().toUpperCase();
+      const vendor = document.getElementById('tm-vendor').value;
+      const prod = document.getElementById('tm-prod').value;
+      const w = document.getElementById('tm-weight').value;
+      if (!tankNo || !w) { alert('請填寫櫃號與空櫃重'); return; }
+      if (editingTankOrigNo && editingTankOrigNo.toUpperCase() !== tankNo) {
+        tanks = tanks.filter(x => x.tankNo !== editingTankOrigNo);
+        enqueueSync('deleteTank', { tankNo: editingTankOrigNo });
+      }
+      upsertTank(tankNo, vendor, prod, w);
+      resetTankEdit();
+    });
+
+    document.getElementById('search-input').addEventListener('input', renderAll);
+    document.getElementById('filter-erp').addEventListener('change', renderAll);
+    document.getElementById('filter-date-preset').addEventListener('change', renderAll);
+    document.getElementById('filter-date-from').addEventListener('change', renderAll);
+    document.getElementById('filter-date-to').addEventListener('change', renderAll);
+
+    document.getElementById('cloud-range-btn').addEventListener('click', async () => {
+      const { from, to } = getActiveDateRange();
+      const qs = new URLSearchParams();
+      if (from) qs.set('from', from);
+      if (to) qs.set('to', to);
+      try {
+        const res = await fetch('/api/records?' + qs.toString(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (Array.isArray(data.records)) {
+          const byId = new Map(records.map(r => [r.id, r]));
+          data.records.forEach(r => byId.set(r.id, r));
+          records = Array.from(byId.values()).sort((a, b) => (b.inTime || '').localeCompare(a.inTime || ''));
+          await saveLocalAll(false);
+          renderAll();
+          alert(`已從雲端載入 ${data.records.length} 筆區間紀錄！`);
+        }
+      } catch (err) {
+        alert('雲端區間查詢失敗：' + (err.message || err));
+      }
+    });
+
+    // 建立 5 分頁工作簿（含期間彙總統計）
+    function buildWorkbook(recList, tankList, custList) {
+      const wb = XLSX.utils.book_new();
+
+      // Sheet 1: 期間彙總統計（依 進出貨 × 客戶 × 品名 加總）
+      const summaryMap = new Map();
+      let grandCount = 0, grandNet = 0, grandDeduct = 0;
+      recList.filter(r => r.status === 'done').forEach(r => {
+        if (r.mode === '小包材' && r.packages && r.packages.length) {
+          r.packages.forEach((p, idx) => {
+            const prodName = p.prod || r.prod || '未填';
+            const k = `${r.flow || '出貨'}|${r.cust || '未填'}|${prodName}`;
+            const cur = summaryMap.get(k) || { flow: r.flow || '出貨', cust: r.cust || '未填', prod: prodName, count: 0, net: 0, deduct: 0 };
+            cur.count += 1;
+            cur.net += Number(p.weight) || 0;
+            if (idx === 0) cur.deduct += Number(r.deduct) || 0;
+            summaryMap.set(k, cur);
+            grandCount += 1;
+            grandNet += Number(p.weight) || 0;
+            if (idx === 0) grandDeduct += Number(r.deduct) || 0;
+          });
+        } else {
+          const prodName = r.prod || '未填';
+          const k = `${r.flow || '進貨'}|${r.cust || '未填'}|${prodName}`;
+          const cur = summaryMap.get(k) || { flow: r.flow || '進貨', cust: r.cust || '未填', prod: prodName, count: 0, net: 0, deduct: 0 };
+          cur.count += 1;
+          cur.net += Number(r.netWeight) || 0;
+          cur.deduct += Number(r.deduct) || 0;
+          summaryMap.set(k, cur);
+          grandCount += 1;
+          grandNet += Number(r.netWeight) || 0;
+          grandDeduct += Number(r.deduct) || 0;
+        }
+      });
+
+      const summaryRows = Array.from(summaryMap.values())
+        .sort((a, b) => a.flow.localeCompare(b.flow) || a.cust.localeCompare(b.cust) || (b.net - a.net))
+        .map(s => ({
+          '進出貨': s.flow,
+          '客戶': s.cust,
+          '品名': s.prod,
+          '車次/筆數': s.count,
+          '實秤總淨重(kg)': s.net,
+          '總扣重(kg)': s.deduct
+        }));
+      if (summaryRows.length) {
+        summaryRows.push({
+          '進出貨': '總計',
+          '客戶': '',
+          '品名': '',
+          '車次/筆數': grandCount,
+          '實秤總淨重(kg)': grandNet,
+          '總扣重(kg)': grandDeduct
+        });
+      }
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows.length ? summaryRows : [{}]), '期間彙總統計');
+
+      // Sheet 2: 一般車與小包材明細（小包材自動展開每筆單號）
+      const genRows = [];
+      recList.filter(r => r.mode !== '放櫃').forEach(r => {
+        if (r.mode === '小包材' && r.packages && r.packages.length) {
+          r.packages.forEach(p => {
+            genRows.push({
+              '狀態': r.status === 'done' ? '已結案' : '在廠中',
+              '作業類型': r.sub,
+              '進出貨': r.flow,
+              '進廠時間': r.inTime,
+              '出廠時間': r.outTime,
+              '客戶': r.cust,
+              '車號': r.inTruck,
+              '子單號': p.orderNo,
+              '子單品名': p.prod,
+              '數量': p.qty,
+              '單重算式': p.expr,
+              '分攤淨重(kg)': p.weight,
+              '整車進廠重': r.inGross,
+              '整車出廠重': r.outGross,
+              '整車總扣重': r.deduct,
+              '整車實秤總淨重': r.netWeight,
+              '已入ERP': r.erpDone ? 'Y' : ''
+            });
+          });
+        } else {
+          genRows.push({
+            '狀態': r.status === 'done' ? '已結案' : '在廠中',
+            '作業類型': r.sub,
+            '進出貨': r.flow,
+            '進廠時間': r.inTime,
+            '出廠時間': r.outTime,
+            '客戶': r.cust,
+            '車號': r.inTruck,
+            '子單號': r.slipIn || r.tankNo,
+            '子單品名': r.prod,
+            '數量': '',
+            '單重算式': '',
+            '分攤淨重(kg)': r.netWeight,
+            '整車進廠重': r.inGross,
+            '整車出廠重': r.outGross,
+            '整車總扣重': r.deduct,
+            '整車實秤總淨重': r.netWeight,
+            '已入ERP': r.erpDone ? 'Y' : ''
+          });
+        }
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(genRows.length ? genRows : [{}]), '一般車與小包材明細');
+
+      // Sheet 3: 放櫃甩櫃追蹤
+      const isoRows = recList.filter(r => r.mode === '放櫃').map(r => {
+        const inT = r.inGross - r.inHead;
+        const outT = r.outGross ? (r.outGross - r.outHead) : '';
+        return {
+          '狀態': r.status === 'done' ? '已結案' : '在廠待結',
+          '類型': r.sub,
+          '進廠時間': r.inTime,
+          '進廠磅單後3碼': r.slipIn,
+          '客戶': r.cust,
+          '完整櫃號': r.tankNo,
+          '品名': r.prod,
+          '進廠車號': r.inTruck,
+          '進廠總重': r.inGross,
+          '進廠車頭重': r.inHead,
+          '進廠櫃重(滿/空)': inT,
+          '出廠時間': r.outTime,
+          '出廠磅單後3碼': r.slipOut,
+          '出廠車號': r.outTruck,
+          '出廠總重': r.outGross || '',
+          '出廠車頭重': r.outHead || '',
+          '出廠櫃重': outT,
+          '實秤淨重(kg)': r.netWeight || '',
+          '已入ERP': r.erpDone ? 'Y' : ''
+        };
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(isoRows.length ? isoRows : [{}]), '放櫃甩櫃追蹤');
+
+      // Sheet 4: 空櫃重主檔
+      const tankRows = tankList.map(t => ({ '完整櫃號/槽號': t.tankNo, '廠商': t.vendor, '常用品名': t.prod, '基準空重(kg)': t.emptyWeight, '更新日期': t.updated }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tankRows.length ? tankRows : [{}]), '空櫃空槽主檔');
+
+      // Sheet 5: 常用客戶主檔
+      const custRows = custList.map(c => ({ '客戶名稱': c.name, '預設品名': c.defaultProd, '預設模式': c.defaultMode, '更新日期': c.updated }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(custRows.length ? custRows : [{}]), '常用客戶主檔');
+
+      return wb;
+    }
+
+    function exportExcelByRange() {
+      if (typeof XLSX === 'undefined') { alert('找不到離線 xlsx.full.min.js'); return; }
+      const { from, to } = getActiveDateRange();
+      const targetRecs = getRecordsInActiveRange(true);
+      const wb = buildWorkbook(targetRecs, tanks, customers);
+      const tag = (from || to)
+        ? `${(from || '起').replace(/-/g, '')}_${(to || taipeiDateCompact()).replace(/-/g, '')}`
+        : `全部_${taipeiDateCompact()}`;
+      XLSX.writeFile(wb, `鴻勝地磅紀錄_${tag}.xlsx`);
+    }
+
+    document.getElementById('quick-export-btn').addEventListener('click', () => {
+      exportExcelByRange();
+      markBackedUp();
+    });
+
+    // ERP 未確認進貨表自動回填淨重
+    document.getElementById('erp-file-input').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file || typeof XLSX === 'undefined') return;
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const sheetName = wb.SheetNames[0];
+      const ws = wb.Sheets[sheetName];
+      const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+      let hdrIdx = aoa.findIndex(row => row.some(c => String(c).includes('櫃號')) || row.some(c => String(c).includes('磅單')));
+      if (hdrIdx < 0) { alert('找不到包含「櫃號」或「磅單」的表頭列'); return; }
+      const hdr = aoa[hdrIdx].map(c => String(c).trim());
+      const colTank = hdr.findIndex(h => h.includes('櫃號') || h.includes('槽號'));
+      const colSlip = hdr.findIndex(h => h.includes('磅單') || h.includes('單號'));
+      const colNet = hdr.findIndex(h => h.includes('淨重'));
+      if (colNet < 0) { alert('找不到「淨重」欄位'); return; }
+
+      let matched = 0, inPlant = 0;
+      for (let i = hdrIdx + 1; i < aoa.length; i++) {
+        const row = aoa[i];
+        const tankVal = colTank >= 0 ? String(row[colTank] || '').trim().toUpperCase() : '';
+        const slipVal = colSlip >= 0 ? String(row[colSlip] || '').trim().toUpperCase() : '';
+        if (!tankVal && !slipVal) continue;
+
+        const hit = records.find(r => {
+          if (tankVal && r.tankNo) {
+            const rt = r.tankNo.toUpperCase();
+            if (rt === tankVal || (tankVal.length >= 7 && rt.endsWith(tankVal.slice(-7)))) return true;
+          }
+          if (slipVal) {
+            if (r.slipIn && slipVal.endsWith(r.slipIn.toUpperCase())) return true;
+            if ((r.packages || []).some(p => p.orderNo && slipVal.includes(p.orderNo.toUpperCase()))) return true;
+          }
+          return false;
+        });
+
+        if (hit) {
+          if (hit.status === 'done') {
+            row[colNet] = hit.netWeight;
+            matched++;
+          } else {
+            row[colNet] = '尚未出廠';
+            inPlant++;
+          }
+        }
+      }
+
+      wb.Sheets[sheetName] = XLSX.utils.aoa_to_sheet(aoa);
+      XLSX.writeFile(wb, `ERP未確認_已回填淨重_${taipeiDateCompact()}.xlsx`);
+      const sumEl = document.getElementById('erp-match-summary');
+      sumEl.className = 'notice notice-ok';
+      sumEl.textContent = `✅ 回填完成！成功填入淨重 ${matched} 筆、標記尚未出廠 ${inPlant} 筆，已自動下載新檔。`;
+      sumEl.classList.remove('hidden');
+      e.target.value = '';
+    });
+
+    // JSON 備份/還原、多檔合併出報表 & 列印
+    function downloadJsonBackup() {
+      const blob = new Blob([JSON.stringify({ exportedAt: taipeiNowStr(), records, tanks, customers }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `weighbridge_backup_${taipeiDateCompact()}.json`;
+      a.click();
+    }
+
+    document.getElementById('quick-print-btn').addEventListener('click', () => window.print());
+    document.getElementById('json-export-btn').addEventListener('click', () => {
+      downloadJsonBackup();
+      markBackedUp();
+    });
+
+    document.getElementById('json-merge-input').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length || typeof XLSX === 'undefined') return;
+      const recMap = new Map();
+      const tankMap = new Map();
+      const custMap = new Map();
+      let okFiles = 0;
+
+      for (const f of files) {
+        try {
+          const data = JSON.parse(await f.text());
+          if (Array.isArray(data.records)) {
+            data.records.forEach(r => {
+              if (!r || !r.id) return;
+              const prev = recMap.get(r.id);
+              if (!prev || (r.status === 'done' && prev.status !== 'done') || ((r.outTime || r.inTime || '') > (prev.outTime || prev.inTime || ''))) {
+                recMap.set(r.id, r);
+              }
+            });
+          }
+          if (Array.isArray(data.tanks)) data.tanks.forEach(t => t && t.tankNo && tankMap.set(t.tankNo.toUpperCase(), t));
+          if (Array.isArray(data.customers)) data.customers.forEach(c => c && c.name && custMap.set(c.name, c));
+          okFiles++;
+        } catch {}
+      }
+
+      const mergedRecs = Array.from(recMap.values()).sort((a, b) => (b.inTime || '').localeCompare(a.inTime || ''));
+      const mergedTanks = Array.from(tankMap.values());
+      const mergedCusts = Array.from(custMap.values());
+      if (!mergedRecs.length) {
+        alert('所選 JSON 檔案內沒有可合併的紀錄');
+        e.target.value = '';
+        return;
+      }
+
+      const wb = buildWorkbook(mergedRecs, mergedTanks, mergedCusts);
+      XLSX.writeFile(wb, `鴻勝地磅合併報表_${taipeiDateCompact()}.xlsx`);
+      document.getElementById('json-merge-status').textContent = `✅ 已合併 ${okFiles} 個檔案、共 ${mergedRecs.length} 筆紀錄，已下載合併報表`;
+      e.target.value = '';
+    });
+
+    document.getElementById('json-import-input').addEventListener('change', async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        const data = JSON.parse(await f.text());
+        if (Array.isArray(data.records)) records = data.records;
+        if (Array.isArray(data.tanks)) tanks = data.tanks;
+        if (Array.isArray(data.customers)) customers = data.customers;
+        saveLocalAll(false);
+        renderAll();
+        alert('JSON 還原成功！');
+      } catch {
+        alert('JSON 格式錯誤');
+      }
+      e.target.value = '';
+    });
+    document.getElementById('reset-demo-btn').addEventListener('click', () => {
+      if (confirm('確定重新載入示範資料？（會覆蓋目前測試資料）')) {
+        seedDemoData();
+        renderAll();
+      }
+    });
+
+    // 初始化
+    loadLocalAll();
+    updateInForm();
+    renderAll();
+    initBackupRestore();
+    initCloudSync();
+    // PWA 安裝橫幅與 Service Worker 自動更新
+    let deferredPrompt = null;
+    const installBanner = document.getElementById('pwa-install-banner');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (!sessionStorage.getItem('wb_pwa_dismissed')) {
+        installBanner.classList.remove('hidden');
+      }
+    });
+    document.getElementById('pwa-install-btn').addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBanner.classList.add('hidden');
+    });
+    document.getElementById('pwa-dismiss-btn').addEventListener('click', () => {
+      sessionStorage.setItem('wb_pwa_dismissed', '1');
+      installBanner.classList.add('hidden');
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').then(reg => {
+        reg.update();
+        reg.onupdatefound = () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.onstatechange = () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              const ub = document.getElementById('updateBanner');
+              ub.classList.remove('hidden');
+              ub.onclick = () => window.location.reload(true);
+            }
+          };
+        };
+      }).catch(() => {});
+    }
+  </script>
+</body>
+</html>

@@ -36,6 +36,8 @@ from flow_image_factory import (  # noqa: E402
 
 F25_REF = BASE_DIR / "actor_library" / "refs" / "f25_ref.jpg"
 M25_REF = BASE_DIR / "actor_library" / "refs" / "m25_ref.jpg"
+HOSE_REF = BASE_DIR / "tank_sop_mv" / "refs" / "chemical_hose_ref.png"
+HOSE_SHOTS = {"m04", "m10", "m13", "m20", "m25", "m26", "m33"}
 OUT_DIR = BASE_DIR / "tank_sop_mv" / "keyframes"
 
 CHAR_PREFIX = (
@@ -59,6 +61,13 @@ STYLE_SUFFIX = (
     "NO indoor laboratory, NO indoor windows, NO white lab coat, NO bare hands, NO text, NO watermarks, NO speech bubbles."
 )
 
+INDOOR_MANIFOLD_STYLE_SUFFIX = (
+    " Photorealistic 35mm corporate industrial cinema film still, 16:9 widescreen, "
+    "inside a dedicated enclosed Taiwanese chemical plant pipe manifold switching room with bright overhead industrial LED lighting, "
+    "grey epoxy floor with yellow safety markings, and heavy steel panel walls; "
+    "NO chemistry laboratory, NO glassware, NO white lab coat, NO bare hands, NO text, NO watermarks, NO speech bubbles."
+)
+
 SHOTS_17 = [
     (
         "m01_opening_tankfarm",
@@ -69,6 +78,11 @@ SHOTS_17 = [
         "m02_ppe_check",
         "m02 PPE 檢查",
         "Medium shot at the outdoor concrete loading bay entrance with massive silver vertical storage tanks in the open-air background: m25 wearing his bright yellow chemical protective coverall suit, yellow helmet, goggles, and dual-cartridge respirator adjusts his heavy-duty chemical gloves while f25 in matching bright yellow chemical protective coverall suit, white helmet, goggles, dual-cartridge respirator, and chemical gloves holds an inspection clipboard performing a thorough partner PPE pre-shift check.",
+    ),
+    (
+        "m04_manifold_room_pda",
+        "m04 接合室異動對刷",
+        "Medium-wide shot inside a dedicated enclosed industrial chemical pipe manifold coupling room (管線接合室): along the main wall is a neatly organized stainless steel distribution manifold switching rack with rows of parallel numbered stainless steel pipes, ball valves, stainless camlock quick-connect coupling ports, metal barcode tag plates, and a short blue corrugated chemical composite jumper hose with silver helical spiral wire and stainless camlock couplings (from reference image 3) bridging two manifold ports over a stainless drip trough. A heavy industrial steel access door is visible at the side. f25 in her yellow chemical protective coverall suit holds the manifold change work-order clipboard and uses a rugged handheld PDA barcode scanner to scan the metal barcode tag on the manifold port, while m25 in his yellow chemical protective coverall suit stands beside her checking the camlock coupling and isolation valve position.",
     ),
     (
         "m05_tanker_positioning",
@@ -83,12 +97,12 @@ SHOTS_17 = [
     (
         "m08_grounding_10ohm",
         "m08 10Ω 接地實測",
-        "Medium close-up beside the grounding terminal post: m25 holds a digital earth resistance ohmmeter connected to the tanker copper grounding clamp showing a safe low reading, while f25 beside him writes the measured value onto an inspection clipboard.",
+        "Medium shot beside the EXACT same realistic stainless steel chemical tanker truck from reference image 3 (matching cylindrical stainless tank body, yellow reflective side stripe, diamond hazard placards, tri-axle rear tires, and exact same outdoor unloading bay; NO unloading hose connected yet): a heavy copper static grounding cable alligator clamp is clipped cleanly onto the tanker truck's metal chassis grounding lug with a thick grounding cable leading down. m25 in his yellow chemical protective coverall suit holds an industrial digital clamp-on ground resistance tester (yellow-and-black handheld clamp meter with a closed oval iron clamp jaw, NO multimeter test leads, NO red or black probe wires) with its oval clamp jaw clamped directly around the single grounding cable to measure loop resistance, looking at the digital LCD screen; beside him, f25 in her yellow chemical protective coverall suit records the measured ohm value onto her inspection clipboard.",
     ),
     (
         "m10_barcode_scan_couple",
         "m10 掃碼對刷接管",
-        "Medium-wide shot STRICTLY OUTDOORS at an open-air chemical tank farm unloading bay: a silver chemical tanker truck is parked on the right, connected via ONE single continuous flexible stainless braided unloading hose directly to the fixed stainless transfer pump and storage tank inlet pipe on the left (NO two loose floating hoses). f25 in her yellow chemical protective coverall suit uses a rugged handheld PDA barcode scanner to scan the metal barcode tag on the tank inlet flange and hose coupling, while m25 in his yellow chemical protective coverall suit aligns and locks the hose coupling onto the pump/tank inlet valve.",
+        "Medium-wide shot STRICTLY OUTDOORS at an open-air chemical tank farm unloading bay: a silver chemical tanker truck is parked on the right, connected via ONE single continuous flexible blue corrugated chemical composite high-pressure hose wrapped in silver stainless-steel helical spiral wire with stainless steel camlock quick-connect couplings and locking ears (EXACT hose design from reference image 3; NO plain black hose, NO plain silver braided hose) directly to the fixed stainless transfer pump and storage tank inlet pipe on the left. f25 in her yellow chemical protective coverall suit uses a rugged handheld PDA barcode scanner to scan the metal barcode tag on the tank inlet flange and hose camlock coupling, while m25 in his yellow chemical protective coverall suit aligns and locks the camlock coupling onto the pump/tank inlet valve.",
     ),
     (
         "m11_pump_startup",
@@ -98,7 +112,7 @@ SHOTS_17 = [
     (
         "m13_nitrogen_purge_signoff",
         "m13 氮氣排空簽核",
-        "Medium shot at the unloading hose coupling after pumping: m25 confirms the pressure gauge reads zero and cleanly disconnects the nitrogen-purged hose over a stainless drip tray with zero spills; f25 signs off on the inspection form clipboard.",
+        "Medium shot at the unloading hose coupling after pumping: m25 confirms the pressure gauge reads zero and cleanly disconnects the EXACT blue corrugated chemical composite high-pressure hose wrapped in silver stainless-steel helical spiral wire with stainless steel camlock quick-connect couplings and locking ears from reference image 3 (NO plain black hose, NO plain silver braided hose) over a stainless drip tray with zero spills; f25 signs off on the inspection form clipboard.",
     ),
     (
         "m14_isotank_arrival",
@@ -108,12 +122,12 @@ SHOTS_17 = [
     (
         "m15_isotank_harness",
         "m15 高處防墜安全帶",
-        "Medium shot at the top catwalk of STRICTLY ONE SINGLE 20-foot stainless ISO TANK container resting on a ground-level truck chassis (NEVER stacked containers): m25 in his bright yellow chemical protective coverall suit and black full-body safety harness is STANDING FULLY UPRIGHT with BOTH black rubber safety boots planted flat and solidly on the horizontal steel non-slip grating walkway on top of the ISO TANK (both feet firmly on the flat grating, legs straight, NOT kneeling, NOT climbing a ledge, NOT dangling or floating in mid-air), reaching his gloved right hand up to clip the safety harness carabiner onto the overhead steel fall-arrest safety rail. Beside the tank top, f25 in her matching yellow chemical protective coverall suit stands solidly on the adjacent flat steel loading gantry platform holding an inspection clipboard, checking that the harness hook is properly locked.",
+        "Low-angle wide-medium shot of STRICTLY ONE SINGLE 20-foot stainless ISO TANK container resting on a ground-level truck chassis (NEVER stacked containers). ONLY ONE person (m25) is up on top of the ISO TANK: m25 in his bright yellow chemical protective coverall suit and black full-body safety harness stands firmly upright with BOTH black rubber boots planted flat on the steel grating walkway atop the ISO TANK, clipping his safety harness carabiner onto the overhead steel fall-arrest rail. Meanwhile, f25 in her bright yellow chemical protective coverall suit stays safely DOWN ON THE CONCRETE GROUND LEVEL far below beside the truck chassis (NOT on the tank top, NOT on an elevated platform), holding her inspection clipboard and looking up toward m25 to confirm his harness is locked.",
     ),
     (
         "m17_isotank_qc_sign",
         "m17 品管簽章放行",
-        "Medium close-up beside the ISO TANK sampling station: f25 examines a clear chemical sample bottle with a relieved approving nod and signs the QC approval section on a clipboard while m25 stands ready beside the unloading valve.",
+        "Medium shot standing in the clean open-air unloading bay in front of a parked stainless ISO TANK container (NO sampling valve, NO liquid pouring, NO sample bottle being filled): pure QC approval and release sign-off moment. f25 in her yellow chemical protective coverall suit uses a pen/stamp to sign the QC approval box on the official inspection clipboard and presents the signed release form toward m25; m25 in his yellow chemical protective coverall suit stands cleanly beside her looking at the signed approval clipboard and nodding in confirmation (both hands clear of any valves or pipes).",
     ),
     (
         "m19_outbound_arrival",
@@ -121,19 +135,29 @@ SHOTS_17 = [
         "Wide shot of a gleaming silver chemical tanker truck arriving at the outbound loading gantry bay in crisp daylight; f25 holds the outbound shipping notice verifying truck number and product while m25 guides the truck into position with clear hand signals.",
     ),
     (
+        "m20_ebr_nitrogen_agitation",
+        "m20 EBR 氮氣攪拌",
+        "Medium shot outdoors beside a massive vertical silver stainless steel chemical storage tank (EBR tank) and its base nitrogen agitation inlet manifold: the EXACT blue corrugated chemical composite high-pressure hose wrapped in silver stainless-steel helical spiral wire with stainless steel camlock couplings from reference image 3 is connected cleanly to the tank-side nitrogen agitation inlet valve. m25 in his yellow chemical protective coverall suit carefully turns open the nitrogen main valve while watching the pressure gauge, and f25 in her yellow chemical protective coverall suit stands beside him checking her clipboard and timing the 10-to-30-minute nitrogen agitation.",
+    ),
+    (
         "m25_hose_cap_tidy",
         "m25 設備完整歸位",
-        "Medium shot at the clean loading bay after completion: m25 secures the stainless dust cap onto the unloading hose and latches the safety ears tightly, while f25 checks that yellow wheel chocks and grounding reel are neatly stowed on a spotless dry concrete floor.",
+        "Medium shot at the clean loading bay after completion: m25 secures the stainless dust cap onto the camlock quick-connect coupling of the EXACT blue corrugated chemical composite high-pressure hose wrapped in silver stainless-steel helical spiral wire from reference image 3 (NO plain black hose, NO plain silver braided hose) and latches the safety ears tightly, while f25 checks that yellow wheel chocks and grounding reel are neatly stowed on a spotless dry concrete floor.",
     ),
     (
         "m26_isotank_outbound_flush",
         "m26 ISO 出貨 Flush",
-        "Medium shot at the ISO TANK outbound loading bay: m25 operates the nitrogen purge valve while flushing clear liquid from the loading line into a clean white 1-ton IBC tote container, and f25 prepares a sterile glass bottle for QC sampling.",
+        "Medium shot at the ISO TANK outbound loading bay: m25 operates the nitrogen purge valve while flushing clear liquid through the EXACT blue corrugated chemical composite high-pressure hose wrapped in silver stainless-steel helical spiral wire with stainless steel camlock couplings from reference image 3 (NO plain black hose, NO plain silver braided hose) into a clean white 1-ton IBC tote container, and f25 prepares a sterile glass bottle for QC sampling.",
+    ),
+    (
+        "m27_isotank_residue_purge",
+        "m27 ISO 殘料洗槽",
+        "Medium shot facing the rear end of ONE single 20-foot stainless ISO TANK container parked motionless on its container chassis (wheels chocked, strictly stationary). At the bottom center of the ISO TANK rear bulkhead, the main 3-inch horizontal stainless steel discharge pipe protrudes from the tank and is tightly sealed at its end with a bolted stainless blind flange cap (NO unloading hose connected). Physically threaded directly onto the underside of that same ISO TANK discharge pipe is a small stainless sampling bleed valve pointing straight down (the valve is rigidly mounted on the ISO TANK's own metal pipe, NEVER floating or attached to a bucket). Standing/crouching beside the rear of the ISO TANK, m25 in his yellow chemical protective coverall suit turns the small sampling bleed valve handle mounted on the ISO TANK pipe, releasing a faint pressurized gas-liquid two-phase mist and thin droplets straight down through an open air gap into a clean stainless steel catch bucket placed directly beneath the tank's rear pipe (NOTHING attached to the bucket handle). Beside him, f25 in her yellow chemical protective coverall suit watches the mist/droplets from the ISO TANK sampling port closely and records the residual-liquid inspection on her clipboard.",
     ),
     (
         "m33_weighbridge_hose_check",
         "m33 地磅與軟管檢視",
-        "Natural coherent medium shot standing upright at the outdoor loading bay nitrogen hose rack, with a silver chemical tanker truck parked cleanly in the background: m25 in his yellow chemical protective coverall suit stands upright inspecting a flexible braided stainless nitrogen hose hanging neatly on the loading bay hose rack for cracks or deformation, while f25 in her yellow chemical protective coverall suit stands beside him checking a printed weighbridge weight ticket on her clipboard.",
+        "Natural coherent medium shot standing upright at the outdoor loading bay hose rack, with a silver chemical tanker truck parked cleanly in the background: m25 in his yellow chemical protective coverall suit stands upright inspecting the EXACT blue corrugated chemical composite high-pressure hose wrapped in silver stainless-steel helical spiral wire with stainless steel camlock quick-connect couplings from reference image 3 (hanging neatly on the loading bay rack; NO plain black hose, NO plain silver braided hose) for cracks or deformation, while f25 in her yellow chemical protective coverall suit stands beside him checking a printed weighbridge weight ticket on her clipboard.",
     ),
     (
         "m34_gaa_heating_16c",
@@ -146,6 +170,46 @@ SHOTS_17 = [
         "Warm golden-hour sunset wide shot at the outdoor chemical tank farm loading bay exit: m25 and f25 stand side-by-side still wearing FULL PPE (yellow chemical protective coverall suits, helmets, goggles, dual-cartridge respirator masks, chemical gloves, safety boots) holding their completed signed inspection clipboards, waving as the silver chemical tanker drives safely toward the weighbridge.",
     ),
 ]
+
+
+def inspect_and_select_banana3(page) -> None:
+    """檢查 Google Flow 圖片模式可用的模型清單（是否已有 Nano Banana 3），若有則優先切換。"""
+    try:
+        trig = page.locator("button[aria-label='設定觸發條件'], button[aria-label*='Settings']").first
+        if not trig.is_visible(timeout=3000):
+            return
+        trig.click()
+        time.sleep(0.7)
+        dd = page.locator("button[aria-label='選取模型系列'], button[aria-label*='Model']").first
+        if dd.is_visible(timeout=2000):
+            cur_model = (dd.inner_text() or "").strip().replace("\n", " ")
+            dd.click()
+            time.sleep(0.7)
+            opts = page.locator("[role='menuitem'], [role='option']")
+            names = []
+            for i in range(opts.count()):
+                txt = (opts.nth(i).inner_text() or "").strip().replace("\n", " | ")
+                if txt:
+                    names.append(txt)
+            print(f"  [Flow 圖片模型檢查] 目前選取：{cur_model} | 可用選項：{names}")
+            for i in range(opts.count()):
+                txt = (opts.nth(i).inner_text() or "").strip()
+                if "Nano Banana 3" in txt or "Banana 3" in txt:
+                    opts.nth(i).click()
+                    time.sleep(0.5)
+                    print(f"  🎉 [升級] 已切換至 {txt}！")
+                    break
+            else:
+                page.keyboard.press("Escape")
+                time.sleep(0.3)
+        page.keyboard.press("Escape")
+        time.sleep(0.4)
+    except Exception as exc:
+        print(f"  [提示] 檢查圖片模型清單略過：{exc}")
+        try:
+            page.keyboard.press("Escape")
+        except Exception:
+            pass
 
 
 def find_existing_keyframe(key: str) -> Optional[Path]:
@@ -161,6 +225,7 @@ def main():
     parser.add_argument("--only", nargs="+", help="僅生成指定鏡次 ID (例如 m06 m11)")
     parser.add_argument("--force", action="store_true", help="強制重新生成已存在的圖片")
     parser.add_argument("--thinking", choices=["低", "中", "高"], default="中")
+    parser.add_argument("--extra-ref", help="選填：額外參考圖路徑（例如實物鉤錶照片）")
     parser.add_argument("--project-url", default=flow_core.FLOW_URL)
     args = parser.parse_args()
 
@@ -201,17 +266,32 @@ def main():
             flow_core.wait_for_authenticated_flow(page)
             flow_core.ensure_in_project(page)
             time.sleep(1.5)
+            for _ in range(3):
+                page.keyboard.press("Escape")
+                time.sleep(0.3)
             switch_to_image_mode_nano_banana(page, count=1, thinking=args.thinking)
+            inspect_and_select_banana3(page)
+
+            refs = [F25_REF, M25_REF]
+            if args.extra_ref:
+                ep = Path(args.extra_ref)
+                if ep.exists():
+                    refs.append(ep)
 
             consecutive_failures = 0
             seen_hashes = set()
             for key, label, scene_desc in todo:
                 out_png = OUT_DIR / f"{key}.png"
-                prompt_text = f"{CHAR_PREFIX}{scene_desc}{STYLE_SUFFIX}"
+                shot_id = key.split("_")[0]
+                shot_refs = list(refs)
+                if shot_id in HOSE_SHOTS and HOSE_REF.exists() and HOSE_REF not in shot_refs:
+                    shot_refs.append(HOSE_REF)
+                suffix = INDOOR_MANIFOLD_STYLE_SUFFIX if shot_id == "m04" else STYLE_SUFFIX
+                prompt_text = f"{CHAR_PREFIX}{scene_desc}{suffix}"
                 ok = generate_one_image_in_flow(
                     page=page,
                     prompt_text=prompt_text,
-                    ref_images=[F25_REF, M25_REF],
+                    ref_images=shot_refs,
                     out_png=out_png,
                     label=label,
                     timeout_sec=130,
