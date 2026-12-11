@@ -92,12 +92,17 @@ def capture_screenshots(assets_dir: Path):
         page.wait_for_timeout(200)
         page.locator("#co-drawer").screenshot(path=str(assets_dir / "04_drop_checkout.png"))
 
-        # 5. 小包材一車多單拆算（從排程勾選＋算式＋尾差平帳）
+        # 5. 小包材一車多單拆算（棧板扣重快算＋常用包材快選＋排程勾選＋尾差平帳）
         pkg_btn = page.locator("#inplant-tbody tr", has_text="小包材").locator("[data-co]")
         pkg_btn.click()
         page.wait_for_selector("#co-pkg-box:not(.hidden)")
         page.fill("#co-gross", "10300")
-        page.fill("#co-deduct", "1140")
+        if page.locator("#pkg-pallet-select option").count() > 0:
+            page.fill("#pkg-pallet-qty", "6")
+            page.locator("#pkg-pallet-qty").dispatch_event("input")
+            page.click("#pkg-pallet-apply-btn")
+        else:
+            page.fill("#co-deduct", "1140")
         page.locator("#co-gross").dispatch_event("input")
         page.click("#pkg-pick-toggle-btn")
         if SAMPLE_T100_XLSX.exists():
@@ -254,7 +259,7 @@ def build_docx(assets_dir: Path, out_docx: Path):
         run.font.color.rgb = RGBColor(0x0F, 0x17, 0x2A)
         run.font.size = Pt(20)
 
-    sub = doc.add_paragraph("版本：v1.0.9（純本機離線・完全獨立不連 QC）｜ 適用對象：地磅室現場人員、倉管、生管")
+    sub = doc.add_paragraph("版本：v1.1.2（純本機離線・完全獨立不連 QC）｜ 適用對象：地磅室現場人員、倉管、生管")
     sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
     sub.runs[0].font.color.rgb = RGBColor(0x47, 0x55, 0x69)
 
@@ -342,20 +347,20 @@ def build_docx(assets_dir: Path, out_docx: Path):
     )
     for step in [
         "1. 【進廠】作業模式選「小包材（一車多單拆算）」，客戶可填主客戶或點快選（如「興」），輸入整車進廠總重後存檔。",
-        "2. 【出廠】點「🚚 出廠結案」，輸入整車「出廠總重」與「扣重 / 棧板包材重」，算出整車實秤淨重。",
-        "3. 【帶入多張單號】可點擊「📋 從排程勾選包材單」一次勾選多張 T100 包材出貨單，自動帶入單號、品名、數量與算式（如 `209*8`）；亦可按「➕ 新增一筆單號」手動輸入四則算式（如 `200*12`）。",
+        "2. 【出廠與棧板扣重快算】點「🚚 出廠結案」，輸入整車「出廠總重」；扣重可使用新增的「棧板扣重快算」（選棧板規格＋輸入板數，點「⚡ 套用至扣重」或「➕ 累加扣重」），快速算出整車實秤淨重。",
+        "3. 【帶入多張單號與常用包材快選】可點擊「📋 從排程勾選包材單」一次勾選多張 T100 包材出貨單，自動帶入單號、品名、數量與算式（如 `209*8`）；亦可直接點擊「常用成品包材快選」標籤（如 `NSE-115A`、`CPN 桶裝`、`ACTIF`）一鍵帶入單重與皮重，或按「➕ 新增一筆單號」手動輸入四則算式。",
         "4. 【一鍵平帳】系統會即時顯示整車實秤與各單加總的尾差，點選「⚡ 餘數歸入最後一單」或「📊 依比例分攤尾差」即可完美平帳；匯出 Excel 時會自動展開為每張子單號一列。",
     ]:
         doc.add_paragraph(step)
-    _add_figure(doc, assets_dir / "05_pkg_checkout.png", "圖 5：小包材結案拆算（支援從排程勾選多張包材單、算式自動計算與一鍵平帳）", 5.5)
+    _add_figure(doc, assets_dir / "05_pkg_checkout.png", "圖 5：小包材結案拆算（含棧板扣重快算、常用包材快選、排程勾選與一鍵平帳）", 5.5)
 
     # 六、主檔管理
-    _add_heading_1(doc, "六、主檔管理（常用客戶快選＋空櫃／空槽重主檔）")
+    _add_heading_1(doc, "六、主檔管理（客戶／空櫃／產品包材與棧板重量主檔）")
     doc.add_paragraph(
-        "切換至上方「📋 主檔管理（空櫃／客戶）」頁籤，可預先設定常跑的客戶（包含預設品名與預設作業模式，設好後在進廠頁上方會出現一鍵快選按鈕），"
-        "以及管理 ISO Tank / 油罐空槽的基準空重。"
+        "切換至上方「📋 主檔管理（客戶／空櫃／包材棧板）」頁籤，可設定常用客戶一鍵快選、ISO Tank／油罐基準空重，"
+        "以及新增／編輯「產品包材與棧板重量主檔」（預載 NSE-115A、NSE-1106、CPN 桶裝、ACTIF 等成品單重與桶重），供小包材結案時一鍵快算。"
     )
-    _add_figure(doc, assets_dir / "06_masters.png", "圖 6：常用客戶主檔與空櫃／空槽重主檔管理畫面", 6.4)
+    _add_figure(doc, assets_dir / "06_masters.png", "圖 6：常用客戶、空櫃重與產品包材・棧板重量主檔管理畫面", 6.4)
 
     # 七、Excel 匯出與 ERP 回填
     _add_heading_1(doc, "七、月報／雙月報匯出、ERP 未確認表自動回填與多檔合併")
@@ -407,7 +412,7 @@ def build_html_manual(assets_dir: Path, out_html: Path):
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>鴻勝地磅過磅記錄系統 — 現場圖文操作手冊 (v1.0.9)</title>
+  <title>鴻勝地磅過磅記錄系統 — 現場圖文操作手冊 (v1.1.2)</title>
   <style>
     * {{ box-sizing: border-box; }}
     body {{
@@ -467,12 +472,12 @@ def build_html_manual(assets_dir: Path, out_html: Path):
 </head>
 <body>
   <div class="topbar">
-    <div><strong>⚖️ 鴻勝地磅過磅記錄系統 — 現場圖文操作手冊 (v1.0.9)</strong></div>
+    <div><strong>⚖️ 鴻勝地磅過磅記錄系統 — 現場圖文操作手冊 (v1.1.2)</strong></div>
     <button class="btn" onclick="window.print()">🖨️ 列印 / 另存 PDF</button>
   </div>
   <div class="page">
     <h1>鴻勝地磅過磅記錄系統 — 現場圖文操作手冊</h1>
-    <div class="subtitle">版本：v1.0.9（純本機離線・完全獨立不連 QC）｜ 適用對象：地磅室現場人員、倉管、生管</div>
+    <div class="subtitle">版本：v1.1.2（純本機離線・完全獨立不連 QC）｜ 適用對象：地磅室現場人員、倉管、生管</div>
 
     <div class="callout">
       <strong>🚀 免安裝啟動與自動備份設定（無需安裝 Python 或任何程式）</strong>
@@ -543,20 +548,20 @@ def build_html_manual(assets_dir: Path, out_html: Path):
 
     <h2>五、小包材（一車多單拆算與尾差平帳）</h2>
     <ol>
-      <li>進廠先磅整車總重並存檔；出廠點「🚚 出廠結案」輸入整車出廠總重與扣重，算出實秤總淨重。</li>
-      <li>點「📋 從排程勾選包材單」一次勾選多張 T100 包材出貨單（自動帶入單號與 <code>單重*數量</code> 算式），或按「➕ 新增一筆單號」手填算式（如 <code>200*12</code>）。</li>
+      <li>進廠先磅整車總重並存檔；出廠點「🚚 出廠結案」輸入整車出廠總重，可用「棧板扣重快算」（選棧板＋板數 → <code>⚡ 套用至扣重</code> / <code>➕ 累加扣重</code>）算出實秤總淨重。</li>
+      <li>點「📋 從排程勾選包材單」一次勾選多張 T100 包材出貨單，或點擊「常用成品包材快選」標籤一鍵帶入單重與空桶重算式（如 <code>209*8</code>）。</li>
       <li>點選「⚡ 餘數歸入最後一單」或「📊 依比例分攤尾差」一鍵平帳；匯出 Excel 時自動展開為每張子單號一列。</li>
     </ol>
     <figure>
       <img src="data:image/png;base64,{figs['fig5']}" alt="小包材拆單結案" style="max-width:680px;" />
-      <figcaption>圖 5：小包材結案拆算（支援從排程勾選多張包材單、算式自動計算與一鍵平帳）</figcaption>
+      <figcaption>圖 5：小包材結案拆算（含棧板扣重快算、常用包材快選、排程勾選與一鍵平帳）</figcaption>
     </figure>
 
-    <h2>六、主檔管理（常用客戶快選＋空櫃／空槽重主檔）</h2>
-    <p>於「📋 主檔管理（空櫃／客戶）」頁籤可設定常用客戶（進廠頁上方自動出現一鍵快選按鈕）及 ISO／油罐基準空重。</p>
+    <h2>六、主檔管理（客戶／空櫃／產品包材與棧板重量主檔）</h2>
+    <p>於「📋 主檔管理（客戶／空櫃／包材棧板）」頁籤可設定常用客戶一鍵快選、ISO／油罐基準空重，以及「📦 產品包材與棧板重量主檔」（預載常用成品單重與桶重）。</p>
     <figure>
       <img src="data:image/png;base64,{figs['fig6']}" alt="主檔管理" />
-      <figcaption>圖 6：常用客戶主檔與空櫃／空槽重主檔管理畫面</figcaption>
+      <figcaption>圖 6：常用客戶、空櫃重與產品包材・棧板重量主檔管理畫面</figcaption>
     </figure>
 
     <h2>七、月報／雙月報匯出、ERP 未確認表自動回填與多檔合併</h2>
