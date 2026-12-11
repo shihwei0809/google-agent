@@ -642,7 +642,14 @@
         </div>
 
         <div class="card" style="display:flex; flex-direction:column; gap:10px;">
-          <h2 style="border-bottom:1px solid var(--border); padding-bottom:8px;">📦 空櫃／空槽重主檔列表（出廠差 ±150kg 自動警告）</h2>
+          <div class="row between" style="border-bottom:1px solid var(--border); padding-bottom:8px; gap:8px;">
+            <h2 id="tank-master-heading" style="margin:0;">📦 空櫃／空槽重主檔列表（出廠差 ±150kg 自動警告）</h2>
+            <div class="row" style="gap:6px; align-items:center;">
+              <label class="muted" for="tank-warn-threshold-input" style="font-size:12px;">⚠️ 警告門檻 ±</label>
+              <input id="tank-warn-threshold-input" type="number" min="0" step="10" value="150" style="width:78px; height:30px; text-align:right;" />
+              <span class="muted" style="font-size:12px;">kg</span>
+            </div>
+          </div>
           <div class="tbl-wrap">
             <table>
               <thead>
@@ -774,7 +781,7 @@
   </div>
 
   <!-- 署名與環境版本 -->
-  <div id="footer-sign" class="footer-sign">v1.1.3 ｜ 製作人 shihwei0809 ｜ PWA 本機測試版</div>
+  <div id="footer-sign" class="footer-sign">v1.1.4 ｜ 製作人 shihwei0809 ｜ PWA 本機測試版</div>
 
   <script>
     const APP_VERSION = 'v1.1.2';
@@ -783,6 +790,8 @@
     const STORAGE_TANKS_KEY = 'wb_tanks_v1';
     const STORAGE_CUSTOMERS_KEY = 'wb_customers_v1';
     const STORAGE_PKG_PRESETS_KEY = 'wb_pkg_presets_v1';
+    const STORAGE_WARN_THRESHOLD_KEY = 'wb_warn_threshold_kg_v1';
+    let tankWarnThreshold = Number(localStorage.getItem(STORAGE_WARN_THRESHOLD_KEY)) || 150;
     const STORAGE_QUEUE_KEY = 'wb_offline_queue_v1';
     const STORAGE_THEME_KEY = 'wb_theme_v1';
     const STORAGE_DIRTY_KEY = 'wb_dirty_backup_v1';
@@ -1922,9 +1931,9 @@
           if (hit) {
             const diff = emptyVal - hit.emptyWeight;
             const diffStr = diff > 0 ? '+' + diff : String(diff);
-            if (Math.abs(diff) > 150) {
+            if (Math.abs(diff) > tankWarnThreshold) {
               coTankWarn.className = 'notice notice-warn';
-              coTankWarn.textContent = `⚠️ 實秤空櫃重 ${emptyVal.toLocaleString()} kg｜主檔基準空櫃重 ${hit.emptyWeight.toLocaleString()} kg（差 ${diffStr} kg，請確認是否有殘液或誤植！）`;
+              coTankWarn.textContent = `⚠️ 實秤空櫃重 ${emptyVal.toLocaleString()} kg｜主檔基準空櫃重 ${hit.emptyWeight.toLocaleString()} kg（差 ${diffStr} kg，超過 ±${tankWarnThreshold} kg，請確認是否有殘液或誤植！）`;
             } else {
               coTankWarn.className = 'notice notice-ok';
               coTankWarn.textContent = `✅ 實秤空櫃重 ${emptyVal.toLocaleString()} kg｜主檔基準空櫃重 ${hit.emptyWeight.toLocaleString()} kg（差 ${diffStr} kg，正常）`;
@@ -2757,6 +2766,25 @@
       const el = document.getElementById(id);
       if (el) el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', updatePmComboPreview);
     });
+    const warnThreshInp = document.getElementById('tank-warn-threshold-input');
+    function syncWarnThresholdUI() {
+      const h = document.getElementById('tank-master-heading');
+      if (h) h.textContent = `📦 空櫃／空槽重主檔列表（出廠差 ±${tankWarnThreshold}kg 自動警告）`;
+      if (warnThreshInp && Number(warnThreshInp.value) !== tankWarnThreshold) warnThreshInp.value = tankWarnThreshold;
+    }
+    if (warnThreshInp) {
+      syncWarnThresholdUI();
+      warnThreshInp.addEventListener('input', () => {
+        const v = Number(warnThreshInp.value);
+        if (!Number.isNaN(v) && v >= 0) {
+          tankWarnThreshold = v;
+          localStorage.setItem(STORAGE_WARN_THRESHOLD_KEY, String(v));
+          syncWarnThresholdUI();
+          if (activeCoId) updateCoPreview();
+        }
+      });
+    }
+
     document.getElementById('pm-cancel-btn').addEventListener('click', resetPkgPresetEdit);
     document.getElementById('pm-save-btn').addEventListener('click', () => {
       const name = document.getElementById('pm-name').value.trim();
