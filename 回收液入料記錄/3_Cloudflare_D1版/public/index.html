@@ -15,6 +15,9 @@
         .tab { flex: 1; padding: 12px 4px; text-align: center; cursor: pointer; font-size: 14px; color: #555; white-space: nowrap; }
         .tab.active { color: #007bff; border-bottom: 3px solid #007bff; font-weight: bold; }
         .badge-overnight { display: inline-block; background: #dc3545; color: #fff; font-size: 11px; font-weight: bold; padding: 2px 7px; border-radius: 10px; margin-left: 6px; vertical-align: middle; }
+        .badge-duplicate { display: inline-block; background: #fde8e8; color: #b91c1c; border: 1px solid #f87171; font-size: 11px; font-weight: bold; padding: 2px 7px; border-radius: 10px; margin-left: 6px; vertical-align: middle; }
+        .badge-same-day-plate { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; font-size: 11px; font-weight: bold; padding: 2px 7px; border-radius: 10px; margin-left: 6px; vertical-align: middle; }
+        .dup-summary-banner { background: #fef2f2; border: 1px solid #fca5a5; border-left: 4px solid #dc2626; color: #991b1b; padding: 10px 12px; border-radius: 6px; margin-bottom: 10px; font-size: 13px; font-weight: bold; }
         .badge-sampled { display: inline-block; background: #6f42c1; color: #fff; font-size: 12px; font-weight: bold; padding: 2px 7px; border-radius: 10px; }
         .sample-card { background: white; padding: 12px 14px; border-radius: 8px; margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border-left: 4px solid #6f42c1; }
         .sample-card.overnight { border-left-color: #dc3545; background: #fff5f5; }
@@ -204,7 +207,7 @@
 <div id="updateBanner" onclick="applySystemUpdate()">🎉 系統已發布新版本！點擊此處立即更新 🔄</div>
 <div id="offlineBanner">⚠ 目前離線模式，操作將暫存於手機中</div>
 <div class="header" id="appHeader" style="user-select:none; -webkit-user-select:none;">
-    <span id="appHeaderTitle">入料記錄 App</span> <span id="versionBadge" style="font-size:12px; background:rgba(255,255,255,0.25); color:white; padding:2px 8px; border-radius:12px; margin-left:6px; cursor:pointer;" onclick="forceCheckUpdate()">v25.4-D1 (QC同款回收液排程版)</span>
+    <span id="appHeaderTitle">入料記錄 App</span> <span id="versionBadge" style="font-size:12px; background:rgba(255,255,255,0.25); color:white; padding:2px 8px; border-radius:12px; margin-left:6px; cursor:pointer;" onclick="forceCheckUpdate()">v25.8-D1 (QC同款回收液排程版)</span>
     <button id="syncBtn" style="display:none; cursor:pointer;" onclick="handleSyncBtnClick()">雲端同步中...</button>
 </div>
 
@@ -567,10 +570,146 @@
         return `${y}-${m}-${day}`;
     }
 
+    function normalizeDateYMD(str) {
+        if (!str) return '';
+        const m = String(str).trim().match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+        if (!m) return '';
+        return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+    }
+
     function isOvernightRecord(dateStr) {
-        if (!dateStr) return false;
-        const clean = String(dateStr).split('T')[0].replace(/\//g, '-');
+        const clean = normalizeDateYMD(dateStr);
         return clean.length === 10 && clean < getLocalTodayStr();
+    }
+
+    function parseRecordTimestampMs(str) {
+        if (!str) return 0;
+        const s = String(str).trim();
+        if (!s) return 0;
+        const m = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[T\s]+(上午|下午)?\s*(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+        if (m) {
+            const y = parseInt(m[1], 10);
+            const mo = parseInt(m[2], 10) - 1;
+            const d = parseInt(m[3], 10);
+            let hh = m[5] !== undefined ? parseInt(m[5], 10) : 0;
+            const mm = m[6] !== undefined ? parseInt(m[6], 10) : 0;
+            const ss = m[7] !== undefined ? parseInt(m[7], 10) : 0;
+            if (m[4] === '下午' && hh < 12) hh += 12;
+            if (m[4] === '上午' && hh === 12) hh = 0;
+            if (hh === 24) hh = 0;
+            return new Date(y, mo, d, hh, mm, ss).getTime();
+        }
+        const parsed = Date.parse(s);
+        return isNaN(parsed) ? 0 : parsed;
+    }
+
+    function getRecordSortTimeMs(r) {
+        if (!r) return 0;
+        const bestEvent = Math.max(
+            parseRecordTimestampMs(r.after_time),
+            parseRecordTimestampMs(r.before_time),
+            parseRecordTimestampMs(r.sample_time),
+            parseRecordTimestampMs(r.client_before_time),
+            parseRecordTimestampMs(r.client_sample_time),
+            parseRecordTimestampMs(r.date)
+        );
+        return bestEvent || parseRecordTimestampMs(r.created_at) || 0;
+    }
+
+    function splitDocTokens(docNo) {
+        if (!docNo) return [];
+        return String(docNo).split(/[,，\s]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+    }
+
+    function buildDuplicateInfoMap(records) {
+        const plateDayGroups = new Map();
+        const docDayGroups = new Map();
+
+        (records || []).forEach(r => {
+            if (!r || !r.id) return;
+            const ymd = normalizeDateYMD(r.date) || normalizeDateYMD(r.before_time) || normalizeDateYMD(r.sample_time) || normalizeDateYMD(r.after_time);
+            const plate = String(r.license_plate || '').trim().toUpperCase();
+            if (ymd && plate) {
+                const key = `${ymd}__${plate}`;
+                if (!plateDayGroups.has(key)) plateDayGroups.set(key, []);
+                plateDayGroups.get(key).push(r);
+            }
+            const docs = splitDocTokens(r.doc_no);
+            if (ymd && docs.length > 0) {
+                docs.forEach(d => {
+                    const dKey = `${ymd}__${d}`;
+                    if (!docDayGroups.has(dKey)) docDayGroups.set(dKey, []);
+                    docDayGroups.get(dKey).push(r);
+                });
+            }
+        });
+
+        const dupMap = new Map();
+        const markGroup = (arr, reason, level) => {
+            if (arr.length < 2) return;
+            arr.forEach(r => {
+                const idKey = String(r.id);
+                const prev = dupMap.get(idKey);
+                if (!prev || level === 'doc' || (prev.level !== 'doc' && arr.length > prev.count)) {
+                    dupMap.set(idKey, { count: arr.length, reason, level });
+                }
+            });
+        };
+
+        plateDayGroups.forEach(arr => {
+            if (arr.length < 2) return;
+            const noDocRecs = arr.filter(r => splitDocTokens(r.doc_no).length === 0);
+            if (noDocRecs.length >= 1) {
+                markGroup(arr, '當日同車多筆', 'plate');
+            }
+        });
+        docDayGroups.forEach(arr => markGroup(arr, '單號重複', 'doc'));
+        return dupMap;
+    }
+
+    async function findLocalDuplicateRecord(dateStr, plate, docNo) {
+        const ymd = normalizeDateYMD(dateStr);
+        const normPlate = String(plate || '').trim().toUpperCase();
+        const newDocs = splitDocTokens(docNo);
+
+        const pool = [
+            ...cachedActiveSampled,
+            ...cachedActivePending,
+            ...cachedRecentAllRecords,
+            ...cachedQueryRecords
+        ];
+        if (db) {
+            try {
+                const idbRecs = await new Promise((resolve) => {
+                    const tx = db.transaction(["records"], "readonly");
+                    const req = tx.objectStore("records").getAll();
+                    req.onsuccess = () => resolve(req.result || []);
+                    req.onerror = () => resolve([]);
+                });
+                pool.push(...idbRecs);
+            } catch (_) {}
+        }
+
+        const seenIds = new Set();
+        for (const r of pool) {
+            if (!r || !r.id) continue;
+            const rid = String(r.id);
+            if (seenIds.has(rid)) continue;
+            seenIds.add(rid);
+
+            const rYmd = normalizeDateYMD(r.date) || normalizeDateYMD(r.before_time) || normalizeDateYMD(r.sample_time);
+            const rPlate = String(r.license_plate || '').trim().toUpperCase();
+            const rDocs = splitDocTokens(r.doc_no);
+
+            if (newDocs.length > 0 && rDocs.length > 0) {
+                if (newDocs.some(d => rDocs.includes(d))) return r;
+                continue;
+            }
+            if (ymd && rYmd === ymd && normPlate && rPlate === normPlate) {
+                return r;
+            }
+        }
+        return null;
     }
 
     const todayStrInit = getLocalTodayStr();
@@ -774,7 +913,13 @@
             return;
         }
 
+        const dupMap = buildDuplicateInfoMap(cachedQueryRecords);
+        const dupFilteredCount = filtered.filter(r => dupMap.has(String(r.id))).length;
+
         let html = "";
+        if (dupFilteredCount > 0) {
+            html += `<div class="dup-summary-banner">⚠️ 偵測到 ${dupFilteredCount} 筆當日重複紀錄（已標示紅色「⚠️ 當日重複」標籤），請核對時間與照片後刪除多餘筆數。</div>`;
+        }
         filtered.forEach(r => {
             let statusBadge = r.status === "completed" 
                 ? '<span style="background:#28a745; color:white; padding:2px 7px; border-radius:10px; font-size:12px; font-weight:bold;">✅ 已完成</span>'
@@ -786,12 +931,19 @@
                 ? '<span class="badge-overnight">⚠️ 跨夜未卸</span>'
                 : '';
 
+            const dupInfo = dupMap.get(String(r.id));
+            const dupTag = dupInfo
+                ? (dupInfo.level === 'doc'
+                    ? `<span class="badge-duplicate">⚠️ 單號重複 (${dupInfo.count}筆)</span>`
+                    : `<span class="badge-same-day-plate">⚠️ 當日同車多筆 (${dupInfo.count}筆)</span>`)
+                : '';
+
             let durationBadge = '';
             if (r.duration !== null && r.duration !== undefined && r.duration !== '') {
                 durationBadge = `<span style="background:#17a2b8; color:white; padding:2px 6px; border-radius:3px; font-size:12px; margin-left:6px;">⏱ 歷時 ${r.duration} 分鐘</span>`;
             }
 
-            const borderColor = r.status === 'completed' ? '#28a745' : (r.status === 'sampled' ? (overnightTag ? '#dc3545' : '#6f42c1') : (overnightTag ? '#dc3545' : '#ffc107'));
+            const borderColor = dupInfo ? '#dc2626' : (r.status === 'completed' ? '#28a745' : (r.status === 'sampled' ? (overnightTag ? '#dc3545' : '#6f42c1') : (overnightTag ? '#dc3545' : '#ffc107')));
 
             const qcMetaParts = [
                 r.doc_no ? `單號：${r.doc_no}` : '',
@@ -802,8 +954,8 @@
             ].filter(Boolean);
 
             html += `
-                <div class="record-card" style="border-left-color: ${borderColor};">
-                    <p><strong>車號：</strong> <span style="font-size:16px; font-weight:bold;">${r.license_plate}</span> ${statusBadge} ${overnightTag} ${durationBadge}</p>
+                <div class="record-card" style="border-left-color: ${borderColor};${dupInfo ? ' background:#fff8f8;' : ''}">
+                    <p><strong>車號：</strong> <span style="font-size:16px; font-weight:bold;">${r.license_plate}</span> ${statusBadge} ${dupTag} ${overnightTag} ${durationBadge}</p>
                     ${qcMetaParts.length > 0 ? `<p style="font-size:13px; color:#334155;">${qcMetaParts.join(' ｜ ')}</p>` : ''}
                     ${r.sample_time ? `<p><strong>取樣時間：</strong> ${r.sample_time}${r.sample_note ? `（${r.sample_note}）` : ''}</p>` : ''}
                     ${r.before_time ? `<p><strong>入料前時間：</strong> ${r.before_time}</p>` : (!r.sample_time ? `<p><strong>日期：</strong> ${r.date || '無'}</p>` : '')}
@@ -821,6 +973,7 @@
                     </div>
                     ` : r.status === 'sampled' ? `
                     <div class="btn-admin-group">
+                        <button type="button" class="btn-admin-complete" onclick="adminQuickAction('${r.id}', '${r.license_plate}', 'force_complete')">⚡ 強制完成 (免拍照)</button>
                         <button type="button" class="btn-admin-delete" onclick="adminQuickAction('${r.id}', '${r.license_plate}', 'delete')">🗑️ 作廢刪除取樣</button>
                     </div>
                     ` : `
@@ -901,11 +1054,9 @@
             }
         }
 
-        // 轉換為陣列並排序（依時間倒序，待入料若最新排在最前）
+        // 轉換為陣列並排序（嚴格依實際日期時間倒序，最新在最上方）
         cachedQueryRecords = Array.from(recordsMap.values()).sort((a, b) => {
-            const tA = a.before_time || a.date || '';
-            const tB = b.before_time || b.date || '';
-            return tB.localeCompare(tA);
+            return getRecordSortTimeMs(b) - getRecordSortTimeMs(a);
         });
 
         applyQueryFilters();
@@ -1035,9 +1186,7 @@
             const ovB = isOvernightRecord(b.date) ? 0 : 1;
             if (ovA !== ovB) return ovA - ovB;
             if (a._kind !== b._kind) return a._kind === 'sampled' ? -1 : 1;
-            const tA = a.sample_time || a.before_time || a.date || '';
-            const tB = b.sample_time || b.before_time || b.date || '';
-            return String(tA).localeCompare(String(tB));
+            return getRecordSortTimeMs(a) - getRecordSortTimeMs(b);
         });
 
         if (combined.length === 0) {
@@ -1047,9 +1196,20 @@
             return;
         }
 
+        const allKnownMap = new Map();
+        [...cachedQueryRecords, ...cachedRecentAllRecords, ...combined].forEach(rec => {
+            if (rec && rec.id) allKnownMap.set(String(rec.id), rec);
+        });
+        const activeDupMap = buildDuplicateInfoMap(Array.from(allKnownMap.values()));
         container.innerHTML = combined.map(r => {
             const ov = isOvernightRecord(r.date);
             const ovBadge = ov ? '<span class="badge-overnight">⚠️ 跨夜未卸</span>' : '';
+            const dupInfo = activeDupMap.get(String(r.id));
+            const dupBadge = dupInfo
+                ? (dupInfo.level === 'doc'
+                    ? `<span class="badge-duplicate">⚠️ 單號重複 (${dupInfo.count}筆)</span>`
+                    : `<span class="badge-same-day-plate">⚠️ 當日同車多筆 (${dupInfo.count}筆)</span>`)
+                : '';
             const syncTag = r.syncState === 'new' ? '<span style="color:#d9534f; font-size:12px;"> (同步中)</span>' : '';
             const hasQcPhoto = Boolean(r.samplePhotoUrl);
             const hasBeforePhotos = Boolean(r.tBeforeUrl || r.vPhotoUrl);
@@ -1085,7 +1245,7 @@
             return `
                 <div class="${isSampled ? 'sample-card' : 'record-card'} ${ov ? 'overnight' : ''}" style="border-left-color:${ov ? '#dc3545' : (isSampled ? '#6f42c1' : '#ffc107')}; ${ov ? 'background:#fff5f5;' : ''}">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">
-                        <div style="font-size:16px; font-weight:bold;">${r.license_plate} ${ovBadge}${syncTag}</div>
+                        <div style="font-size:16px; font-weight:bold;">${r.license_plate} ${dupBadge}${ovBadge}${syncTag}</div>
                         <div>${statusTag}${qcBadge}${beforeBadge}</div>
                     </div>
                     ${qcMetaHtml}
@@ -1097,7 +1257,7 @@
                         <button type="button" style="flex:1; min-width:120px; margin-top:0; background:#28a745; padding:9px 6px; font-size:13px;" onclick="selectRecord('${escapeAttr(r.id)}', '${escapeAttr(r.license_plate)}')">✅ 確認卸畢（拍後液位）</button>
                     </div>
                     <div class="btn-admin-group">
-                        ${!isSampled ? `<button type="button" class="btn-admin-complete" onclick="adminQuickAction('${escapeAttr(r.id)}', '${escapeAttr(r.license_plate)}', 'force_complete')">⚡ 管理員強制結案 (免拍照)</button>` : ''}
+                        <button type="button" class="btn-admin-complete" onclick="adminQuickAction('${escapeAttr(r.id)}', '${escapeAttr(r.license_plate)}', 'force_complete')">⚡ 管理員強制結案 (免拍照)</button>
                         <button type="button" class="btn-admin-delete" onclick="adminQuickAction('${escapeAttr(r.id)}', '${escapeAttr(r.license_plate)}', 'delete')">🗑️ 作廢刪除</button>
                     </div>
                 </div>
@@ -1162,6 +1322,7 @@
             const res = await fetch(`/api/records?action=query&_t=${Date.now()}`, { cache: 'no-store' });
             const data = await res.json();
             cachedRecentAllRecords = Array.isArray(data) ? data : (Array.isArray(data?.records) ? data.records : []);
+            if (typeof renderUnifiedActiveBoard === 'function') renderUnifiedActiveBoard();
             if (typeof updateT100ButtonCounts === 'function') updateT100ButtonCounts();
             if (typeof renderT100Dropdown === 'function') renderT100Dropdown();
             if (typeof renderT100ModalList === 'function') renderT100ModalList();
@@ -1756,7 +1917,7 @@
             const ovA = isOvernightRecord(a.date) ? 0 : 1;
             const ovB = isOvernightRecord(b.date) ? 0 : 1;
             if (ovA !== ovB) return ovA - ovB;
-            return String(a.sample_time || a.date || '').localeCompare(String(b.sample_time || b.date || ''));
+            return getRecordSortTimeMs(a) - getRecordSortTimeMs(b);
         });
 
         if (pickerEl && pickerSec) {
@@ -1974,6 +2135,17 @@
                 return;
             }
 
+            // 本機與雲端快取防重檢查（防止同台或兩台設備重複登打）
+            let forceDuplicate = false;
+            const localDup = await findLocalDuplicateRecord(date, plate, docNo);
+            if (localDup) {
+                const dupStatus = localDup.status === 'completed' ? '已完成' : (localDup.status === 'pending' ? '入料中' : '已取樣待入料');
+                const dupTime = localDup.before_time || localDup.sample_time || localDup.date || '未知時間';
+                const ok = confirm(`⚠️ 偵測到今日已有相同車號／單號紀錄！\n\n車號：${localDup.license_plate}\n狀態：${dupStatus}\n時間：${dupTime}\n${localDup.requester ? '送樣人：' + localDup.requester + '\n' : ''}\n為避免兩台設備重複登打，建議按「取消」並至「待洩車輛 / 查詢紀錄」確認。\n若確定為同一天不同趟次，請按「確定」強制建立。`);
+                if (!ok) return;
+                forceDuplicate = true;
+            }
+
             const nowStr = new Date().toLocaleString('zh-TW', { hour12: false });
             const newId = Date.now().toString();
             const record = {
@@ -1993,7 +2165,8 @@
                 sample_note: sampleNote,
                 samplePhotoUrl: '',
                 status: 'sampled',
-                syncState: 'new'
+                syncState: 'new',
+                force_duplicate: forceDuplicate
             };
 
             // 1. 存入本機 IndexedDB
@@ -2025,13 +2198,32 @@
                             requester: requester,
                             client_sample_time: nowStr,
                             s_url: '',
-                            sample_note: sampleNote
+                            sample_note: sampleNote,
+                            force_duplicate: forceDuplicate
                         })
                     });
+                    if (d1Res.status === 409) {
+                        const errData = await d1Res.json().catch(() => ({}));
+                        await new Promise((resolve) => {
+                            const delTx = db.transaction(["records"], "readwrite");
+                            delTx.objectStore("records").delete(newId);
+                            delTx.oncomplete = () => resolve();
+                            delTx.onerror = () => resolve();
+                        });
+                        const ex = errData.existing || {};
+                        alert(`⛔ 另一台設備已登打過此筆資料，系統已阻擋重複上傳！\n\n車號：${ex.license_plate || plate}\n時間：${ex.sample_time || ex.before_time || ex.date || '未知'}\n${ex.requester ? '送樣人：' + ex.requester + '\n' : ''}\n將為您刷新待洩車輛清單。`);
+                        switchTab('active');
+                        loadActiveBoard();
+                        return;
+                    }
                     if (d1Res.ok) {
                         record.syncState = 'sampled_synced';
-                        const uTx = db.transaction(["records"], "readwrite");
-                        uTx.objectStore("records").put(record);
+                        await new Promise((resolve) => {
+                            const uTx = db.transaction(["records"], "readwrite");
+                            uTx.objectStore("records").put(record);
+                            uTx.oncomplete = () => resolve();
+                            uTx.onerror = () => resolve();
+                        });
                     }
                 } catch (netErr) {
                     console.warn('建檔連線延遲，交由背景自動同步', netErr);
@@ -2152,8 +2344,12 @@
                         record.vPhotoUrl = v_url;
                         delete record.tBefore_b64;
                         delete record.vPhoto_b64;
-                        const uTx = db.transaction(["records"], "readwrite");
-                        uTx.objectStore("records").put(record);
+                        await new Promise((resolve) => {
+                            const uTx = db.transaction(["records"], "readwrite");
+                            uTx.objectStore("records").put(record);
+                            uTx.oncomplete = () => resolve();
+                            uTx.onerror = () => resolve();
+                        });
                     }
                 } catch (netErr) {
                     console.warn('洩料前照片直傳延遲，交由背景自動同步', netErr);
@@ -2509,6 +2705,7 @@
                 cancelAfter();
 
                 alert(`✅ 車號【${plate}】已成功強制結案！`);
+                loadSampledRecords();
                 loadPendingRecords();
                 applyQueryFilters();
             } catch (err) {
@@ -2705,11 +2902,18 @@
                                 requester: r.requester || '',
                                 client_sample_time: r.client_sample_time || r.sample_time,
                                 s_url: s_url,
-                                sample_note: r.sample_note || ''
+                                sample_note: r.sample_note || '',
+                                force_duplicate: Boolean(r.force_duplicate)
                             })
                         });
 
-                        if (d1Res.ok) {
+                        if (d1Res.status === 409) {
+                            // 另一台設備已先行上傳相同紀錄：自動移除本機重複草稿並提醒
+                            const delTx = db.transaction(["records"], "readwrite");
+                            delTx.objectStore("records").delete(r.id);
+                            alert(`ℹ️ 離線暫存【${r.license_plate}】雲端已有其他設備上傳的相同紀錄，已自動略過重複補傳！`);
+                            successCount++;
+                        } else if (d1Res.ok) {
                             r.syncState = 'sampled_synced';
                             r.samplePhotoUrl = s_url;
                             delete r.sPhoto_b64;
@@ -3102,7 +3306,7 @@
     })();
 </script>
 <div style="text-align:right; font-size:11px; color:#64748b; padding:10px 16px 14px;">
-    Cloudflare D1 雲端正式版 ｜ v25.4-D1 ｜ 製作人 shihwei0809
+    Cloudflare D1 雲端正式版 ｜ v25.8-D1 ｜ 製作人 shihwei0809
 </div>
 </body>
 </html>

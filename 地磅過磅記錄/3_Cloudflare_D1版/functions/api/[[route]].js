@@ -84,6 +84,7 @@ export async function onRequest(context) {
       const recRes = await db.prepare('SELECT * FROM wb_records ORDER BY in_time DESC LIMIT 500').all();
       const tankRes = await db.prepare('SELECT * FROM wb_tanks ORDER BY updated DESC').all();
       const custRes = await db.prepare('SELECT * FROM wb_customers ORDER BY updated DESC').all();
+      const pmRes = await db.prepare('SELECT * FROM wb_pkg_presets ORDER BY kind ASC, updated DESC').all();
       return jsonRes({
         ok: true,
         serverTimeMs: Date.now(),
@@ -101,6 +102,14 @@ export async function onRequest(context) {
           defaultProd: c.default_prod || '',
           defaultMode: c.default_mode || '一般車',
           updated: c.updated || ''
+        })),
+        pkgPresets: (pmRes.results || []).map(p => ({
+          name: p.name,
+          kind: p.kind || '產品包材',
+          unitWeight: Number(p.unit_weight) || 0,
+          tareWeight: Number(p.tare_weight) || 0,
+          note: p.note || '',
+          updated: p.updated || ''
         }))
       });
     }
@@ -249,6 +258,35 @@ export async function onRequest(context) {
     if (routeParts[0] === 'customers' && routeParts[1] && method === 'DELETE') {
       const name = decodeURIComponent(routeParts[1]);
       await db.prepare('DELETE FROM wb_customers WHERE name = ?').bind(name).run();
+      return jsonRes({ ok: true, deleted: name });
+    }
+
+    if (path === '/pkg-presets' && method === 'POST') {
+      const p = await request.json();
+      if (!p || !p.name) return jsonRes({ ok: false, error: 'Missing preset name' }, 400);
+      await db.prepare(`
+        INSERT INTO wb_pkg_presets (name, kind, unit_weight, tare_weight, note, updated)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(name) DO UPDATE SET
+          kind = excluded.kind,
+          unit_weight = excluded.unit_weight,
+          tare_weight = excluded.tare_weight,
+          note = excluded.note,
+          updated = excluded.updated
+      `).bind(
+        String(p.name).trim(),
+        String(p.kind || '產品包材'),
+        Number(p.unitWeight) || 0,
+        Number(p.tareWeight) || 0,
+        String(p.note || ''),
+        String(p.updated || taipeiNowStr().slice(0, 10))
+      ).run();
+      return jsonRes({ ok: true, name: p.name });
+    }
+
+    if (routeParts[0] === 'pkg-presets' && routeParts[1] && method === 'DELETE') {
+      const name = decodeURIComponent(routeParts[1]);
+      await db.prepare('DELETE FROM wb_pkg_presets WHERE name = ?').bind(name).run();
       return jsonRes({ ok: true, deleted: name });
     }
 

@@ -42,3 +42,12 @@ CREATE TABLE IF NOT EXISTS wb_customers (
   default_mode TEXT DEFAULT '一般車',
   updated TEXT DEFAULT ''
 );
+
+CREATE TABLE IF NOT EXISTS wb_pkg_presets (
+  name TEXT PRIMARY KEY,
+  kind TEXT DEFAULT '產品包材',
+  unit_weight REAL NOT NULL,
+  tare_weight REAL DEFAULT 0,
+  note TEXT DEFAULT '',
+  updated TEXT DEFAULT ''
+);

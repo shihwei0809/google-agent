@@ -1,4 +1,4 @@
-const CACHE_NAME = 'recycle-d1-v25-qc-sample';
+const CACHE_NAME = 'recycle-d1-v25.8';
 const urlsToCache = [
   './',
   './index.html',

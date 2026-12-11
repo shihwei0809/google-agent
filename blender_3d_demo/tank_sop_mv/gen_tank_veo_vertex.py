@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import time
-from datetime import datetime
 from pathlib import Path
 from typing import List, Tuple
 
@@ -22,8 +22,11 @@ from google import genai
 from google.genai import types
 
 BASE_DIR = Path(__file__).resolve().parent
+if str(BASE_DIR.parent) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR.parent))
+import vertex_ledger
+
 STORYBOARD_PATH = BASE_DIR / "storyboard.json"
-USAGE_LOG_PATH = BASE_DIR / "api_usage_log.json"
 DRAFT_DIR = BASE_DIR / "veo_draft_clips"
 PROD_DIR = BASE_DIR / "flow_clips"
 
@@ -42,40 +45,17 @@ USD_TO_NTD = 32.0
 MAX_RUN_NTD = 250.0
 
 
-def load_usage_log() -> dict:
-    if USAGE_LOG_PATH.exists():
-        return json.loads(USAGE_LOG_PATH.read_text(encoding="utf-8"))
-    return {"entries": []}
-
-
-def save_usage_log(data: dict) -> None:
-    USAGE_LOG_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-
-
-def record_usage(scene_id: str, mode: str, model: str, sec: int, usd_per_sec: float) -> Tuple[float, float]:
-    est_usd = round(sec * usd_per_sec, 4)
-    est_ntd = round(est_usd * USD_TO_NTD, 2)
-    data = load_usage_log()
-    month_prefix = datetime.now().strftime("%Y-%m")
-    data["entries"].append(
-        {
-            "timestamp": datetime.now().isoformat(timespec="seconds"),
-            "project": PROJECT_ID,
-            "mode": mode,
-            "scene_id": scene_id,
-            "model": model,
-            "duration_sec": sec,
-            "est_usd": est_usd,
-            "est_ntd": est_ntd,
-        }
+def record_usage(scene_id: str, mode: str, model: str, sec: int, usd_per_sec: float) -> Tuple[float, float, float]:
+    return vertex_ledger.record_usage(
+        subproject="tank_sop_mv",
+        scene_id=scene_id,
+        model=model,
+        sec=sec,
+        usd_per_sec=usd_per_sec,
+        mode=mode,
+        gcp_project=PROJECT_ID,
+        usd_to_ntd=USD_TO_NTD,
     )
-    monthly_ntd = round(
-        sum(e["est_ntd"] for e in data["entries"] if e["timestamp"].startswith(month_prefix)),
-        2,
-    )
-    data["monthly_summary"] = {month_prefix: {"total_ntd": monthly_ntd}}
-    save_usage_log(data)
-    return est_ntd, monthly_ntd
 
 
 def generate_one(
@@ -129,9 +109,9 @@ def generate_one(
                 vid.save(str(out_mp4))
 
             rate = usd_per_sec * (1.5 if with_audio else 1.0)
-            est_ntd, monthly_ntd = record_usage(scene_id, mode, model_name, duration_sec, rate)
+            est_ntd, monthly_ntd, remaining_ntd = record_usage(scene_id, mode, model_name, duration_sec, rate)
             print(
-                f"[{scene_id}] ✅ 完成：{out_mp4.name} ({out_mp4.stat().st_size:,} bytes) | 預估 NT${est_ntd} | 本月累計 NT${monthly_ntd}",
+                f"[{scene_id}] ✅ 完成：{out_mp4.name} ({out_mp4.stat().st_size:,} bytes) | 預估 NT${est_ntd} | 本月累計 NT${monthly_ntd} | 剩餘抵用金 NT${remaining_ntd}",
                 flush=True,
             )
             return

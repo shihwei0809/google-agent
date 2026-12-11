@@ -1,4 +1,4 @@
-# ⚖️ 鴻勝地磅過磅記錄系統 (`v1.0.5`)
+# ⚖️ 鴻勝地磅過磅記錄系統 (`v1.1.0`)
 
 無須安裝 Python 即可使用的地磅過磅記錄系統，同時提供「單機雙擊離線 HTML」與「Cloudflare Pages + D1 雲端同步版」。
 
@@ -30,7 +30,7 @@
 ├── 3_Cloudflare_D1版/             # Cloudflare Pages + D1 雲端同步版
 │   ├── public/                    # 前端靜態與 PWA 檔案
 │   ├── functions/api/[[route]].js # 原子寫入 API（台灣時區 UTC+8）
-│   ├── schema.sql                 # D1 資料表 (wb_records, wb_tanks, wb_customers)
+│   ├── schema.sql                 # D1 資料表 (wb_records, wb_tanks, wb_customers, wb_pkg_presets)
 │   ├── wrangler.toml              # Cloudflare 設定
 │   ├── setup_env.ps1              # 複製至純英文暫存目錄部署
 │   └── 一鍵自動部署上雲端.bat
@@ -47,4 +47,4 @@
 ## ☁️ Cloudflare 雲端架構與 D1 資料庫資訊
 - **Pages 專案名稱 / 正式網址**：`weighbridge-log-system`（`https://weighbridge-log-system.pages.dev`）
 - **D1 資料庫名稱 / UUID / Binding**：`hs-material-report-db` / `59cf5d46-4aa5-401a-bc57-29996b4b25c9` / `DB`
-- **主要資料表（專屬前綴 `wb_`）**：`wb_records`, `wb_tanks`, `wb_customers`
+- **主要資料表（專屬前綴 `wb_`）**：`wb_records`, `wb_tanks`, `wb_customers`, `wb_pkg_presets`

@@ -1,0 +1,452 @@
+{
+  "s01": {
+    "picked": "s01_s3.wav",
+    "sim": 1.0,
+    "dur_s": 3.18,
+    "candidates": [
+      {
+        "file": "s01_s1.wav",
+        "sim": 1.0,
+        "dur_s": 3.11,
+        "heard": ""
+      },
+      {
+        "file": "s01_s2.wav",
+        "sim": 1.0,
+        "dur_s": 2.74,
+        "heard": ""
+      },
+      {
+        "file": "s01_s3.wav",
+        "sim": 1.0,
+        "dur_s": 3.18,
+        "heard": ""
+      }
+    ]
+  },
+  "s02": {
+    "picked": "s02_s2.wav",
+    "sim": 1.0,
+    "dur_s": 2.97,
+    "candidates": [
+      {
+        "file": "s02_s1.wav",
+        "sim": 1.0,
+        "dur_s": 2.9,
+        "heard": ""
+      },
+      {
+        "file": "s02_s2.wav",
+        "sim": 1.0,
+        "dur_s": 2.97,
+        "heard": ""
+      },
+      {
+        "file": "s02_s3.wav",
+        "sim": 1.0,
+        "dur_s": 2.86,
+        "heard": ""
+      }
+    ]
+  },
+  "s03": {
+    "picked": "s03_s2.wav",
+    "sim": 1.0,
+    "dur_s": 4.86,
+    "candidates": [
+      {
+        "file": "s03_s1.wav",
+        "sim": 1.0,
+        "dur_s": 4.76,
+        "heard": ""
+      },
+      {
+        "file": "s03_s2.wav",
+        "sim": 1.0,
+        "dur_s": 4.86,
+        "heard": ""
+      },
+      {
+        "file": "s03_s3.wav",
+        "sim": 1.0,
+        "dur_s": 4.86,
+        "heard": ""
+      }
+    ]
+  },
+  "s04": {
+    "picked": "s04_s1.wav",
+    "sim": 1.0,
+    "dur_s": 4.74,
+    "candidates": [
+      {
+        "file": "s04_s1.wav",
+        "sim": 1.0,
+        "dur_s": 4.74,
+        "heard": ""
+      },
+      {
+        "file": "s04_s2.wav",
+        "sim": 1.0,
+        "dur_s": 4.71,
+        "heard": ""
+      },
+      {
+        "file": "s04_s3.wav",
+        "sim": 1.0,
+        "dur_s": 4.68,
+        "heard": ""
+      }
+    ]
+  },
+  "s05": {
+    "picked": "s05_s1.wav",
+    "sim": 1.0,
+    "dur_s": 3.66,
+    "candidates": [
+      {
+        "file": "s05_s1.wav",
+        "sim": 1.0,
+        "dur_s": 3.66,
+        "heard": ""
+      },
+      {
+        "file": "s05_s2.wav",
+        "sim": 1.0,
+        "dur_s": 3.34,
+        "heard": ""
+      },
+      {
+        "file": "s05_s3.wav",
+        "sim": 1.0,
+        "dur_s": 3.39,
+        "heard": ""
+      }
+    ]
+  },
+  "s06": {
+    "picked": "s06_s1.wav",
+    "sim": 1.0,
+    "dur_s": 4.46,
+    "candidates": [
+      {
+        "file": "s06_s1.wav",
+        "sim": 1.0,
+        "dur_s": 4.46,
+        "heard": ""
+      },
+      {
+        "file": "s06_s2.wav",
+        "sim": 1.0,
+        "dur_s": 4.16,
+        "heard": ""
+      },
+      {
+        "file": "s06_s3.wav",
+        "sim": 1.0,
+        "dur_s": 3.97,
+        "heard": ""
+      }
+    ]
+  },
+  "s07": {
+    "picked": "s07_s3.wav",
+    "sim": 1.0,
+    "dur_s": 5.28,
+    "candidates": [
+      {
+        "file": "s07_s1.wav",
+        "sim": 1.0,
+        "dur_s": 4.9,
+        "heard": ""
+      },
+      {
+        "file": "s07_s2.wav",
+        "sim": 1.0,
+        "dur_s": 4.21,
+        "heard": ""
+      },
+      {
+        "file": "s07_s3.wav",
+        "sim": 1.0,
+        "dur_s": 5.28,
+        "heard": ""
+      }
+    ]
+  },
+  "s07b": {
+    "picked": "s07b_s1.wav",
+    "sim": 1.0,
+    "dur_s": 4.01,
+    "candidates": [
+      {
+        "file": "s07b_s1.wav",
+        "sim": 1.0,
+        "dur_s": 4.01,
+        "heard": ""
+      },
+      {
+        "file": "s07b_s2.wav",
+        "sim": 1.0,
+        "dur_s": 3.84,
+        "heard": ""
+      },
+      {
+        "file": "s07b_s3.wav",
+        "sim": 1.0,
+        "dur_s": 3.92,
+        "heard": ""
+      }
+    ]
+  },
+  "s08": {
+    "picked": "s08_s1.wav",
+    "sim": 1.0,
+    "dur_s": 4.5,
+    "candidates": [
+      {
+        "file": "s08_s1.wav",
+        "sim": 1.0,
+        "dur_s": 4.5,
+        "heard": ""
+      },
+      {
+        "file": "s08_s2.wav",
+        "sim": 1.0,
+        "dur_s": 4.04,
+        "heard": ""
+      },
+      {
+        "file": "s08_s3.wav",
+        "sim": 1.0,
+        "dur_s": 4.21,
+        "heard": ""
+      }
+    ]
+  },
+  "s09": {
+    "picked": "s09_s1.wav",
+    "sim": 1.0,
+    "dur_s": 4.4,
+    "candidates": [
+      {
+        "file": "s09_s1.wav",
+        "sim": 1.0,
+        "dur_s": 4.4,
+        "heard": ""
+      },
+      {
+        "file": "s09_s2.wav",
+        "sim": 1.0,
+        "dur_s": 3.85,
+        "heard": ""
+      },
+      {
+        "file": "s09_s3.wav",
+        "sim": 1.0,
+        "dur_s": 3.84,
+        "heard": ""
+      }
+    ]
+  },
+  "s10": {
+    "picked": "s10_s1.wav",
+    "sim": 1.0,
+    "dur_s": 3.18,
+    "candidates": [
+      {
+        "file": "s10_s1.wav",
+        "sim": 1.0,
+        "dur_s": 3.18,
+        "heard": ""
+      },
+      {
+        "file": "s10_s2.wav",
+        "sim": 1.0,
+        "dur_s": 3.12,
+        "heard": ""
+      },
+      {
+        "file": "s10_s3.wav",
+        "sim": 1.0,
+        "dur_s": 3.13,
+        "heard": ""
+      }
+    ]
+  },
+  "s11": {
+    "picked": "s11_s3.wav",
+    "sim": 1.0,
+    "dur_s": 4.3,
+    "candidates": [
+      {
+        "file": "s11_s1.wav",
+        "sim": 1.0,
+        "dur_s": 3.92,
+        "heard": ""
+      },
+      {
+        "file": "s11_s2.wav",
+        "sim": 1.0,
+        "dur_s": 4.16,
+        "heard": ""
+      },
+      {
+        "file": "s11_s3.wav",
+        "sim": 1.0,
+        "dur_s": 4.3,
+        "heard": ""
+      }
+    ]
+  },
+  "s12": {
+    "picked": "s12_s1.wav",
+    "sim": 1.0,
+    "dur_s": 4.74,
+    "candidates": [
+      {
+        "file": "s12_s1.wav",
+        "sim": 1.0,
+        "dur_s": 4.74,
+        "heard": ""
+      },
+      {
+        "file": "s12_s2.wav",
+        "sim": 1.0,
+        "dur_s": 4.66,
+        "heard": ""
+      },
+      {
+        "file": "s12_s3.wav",
+        "sim": 1.0,
+        "dur_s": 4.4,
+        "heard": ""
+      }
+    ]
+  },
+  "s13": {
+    "picked": "s13_s2.wav",
+    "sim": 1.0,
+    "dur_s": 4.44,
+    "candidates": [
+      {
+        "file": "s13_s1.wav",
+        "sim": 1.0,
+        "dur_s": 4.14,
+        "heard": ""
+      },
+      {
+        "file": "s13_s2.wav",
+        "sim": 1.0,
+        "dur_s": 4.44,
+        "heard": ""
+      },
+      {
+        "file": "s13_s3.wav",
+        "sim": 1.0,
+        "dur_s": 3.99,
+        "heard": ""
+      }
+    ]
+  },
+  "s14": {
+    "picked": "s14_s3.wav",
+    "sim": 1.0,
+    "dur_s": 3.29,
+    "candidates": [
+      {
+        "file": "s14_s1.wav",
+        "sim": 1.0,
+        "dur_s": 3.22,
+        "heard": ""
+      },
+      {
+        "file": "s14_s2.wav",
+        "sim": 1.0,
+        "dur_s": 3.26,
+        "heard": ""
+      },
+      {
+        "file": "s14_s3.wav",
+        "sim": 1.0,
+        "dur_s": 3.29,
+        "heard": ""
+      }
+    ]
+  },
+  "s15": {
+    "picked": "s15_s2.wav",
+    "sim": 1.0,
+    "dur_s": 6.5,
+    "candidates": [
+      {
+        "file": "s15_s1.wav",
+        "sim": 1.0,
+        "dur_s": 5.74,
+        "heard": ""
+      },
+      {
+        "file": "s15_s2.wav",
+        "sim": 1.0,
+        "dur_s": 6.5,
+        "heard": ""
+      },
+      {
+        "file": "s15_s3.wav",
+        "sim": 1.0,
+        "dur_s": 5.46,
+        "heard": ""
+      }
+    ]
+  },
+  "s17": {
+    "picked": "s17_s1.wav",
+    "sim": 1.0,
+    "dur_s": 3.56,
+    "candidates": [
+      {
+        "file": "s17_s1.wav",
+        "sim": 1.0,
+        "dur_s": 3.56,
+        "heard": ""
+      },
+      {
+        "file": "s17_s2.wav",
+        "sim": 1.0,
+        "dur_s": 3.48,
+        "heard": ""
+      },
+      {
+        "file": "s17_s3.wav",
+        "sim": 1.0,
+        "dur_s": 3.34,
+        "heard": ""
+      }
+    ]
+  },
+  "s18": {
+    "picked": "s18_s3.wav",
+    "sim": 1.0,
+    "dur_s": 3.68,
+    "candidates": [
+      {
+        "file": "s18_s1.wav",
+        "sim": 1.0,
+        "dur_s": 3.6,
+        "heard": ""
+      },
+      {
+        "file": "s18_s2.wav",
+        "sim": 1.0,
+        "dur_s": 3.52,
+        "heard": ""
+      },
+      {
+        "file": "s18_s3.wav",
+        "sim": 1.0,
+        "dur_s": 3.68,
+        "heard": ""
+      }
+    ]
+  }
+}

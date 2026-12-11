@@ -49,6 +49,41 @@ async function forwardToQcSample(data) {
   }
 }
 
+function normalizeDateYMD(val) {
+  if (!val) return "";
+  const m = String(val).trim().match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+  if (!m) return "";
+  return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+}
+
+function splitDocTokens(docNo) {
+  if (!docNo) return [];
+  return String(docNo)
+    .split(/[,，\s]+/)
+    .map(s => s.trim().toUpperCase())
+    .filter(Boolean);
+}
+
+async function findDuplicateRecord(db, { date, license_plate, doc_no }) {
+  const newDocs = splitDocTokens(doc_no);
+  // 僅針對明確「單號重疊」做伺服器端硬性阻擋；同日同車號允許第二趟（由前端提示＋查詢頁標示）
+  if (newDocs.length === 0) return null;
+
+  const { results } = await db.prepare(
+    "SELECT id, date, license_plate, doc_no, status, sample_time, before_time, requester FROM recycle_records WHERE doc_no IS NOT NULL AND doc_no != '' ORDER BY created_at DESC LIMIT 300"
+  ).all();
+
+  for (const r of (results || [])) {
+    const rDocs = splitDocTokens(r.doc_no);
+    if (rDocs.length === 0) continue;
+    const overlap = newDocs.filter(d => rDocs.includes(d));
+    if (overlap.length > 0) {
+      return { existing: r, reason: `單號重複 (${overlap.join(', ')})` };
+    }
+  }
+  return null;
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -264,7 +299,7 @@ export async function onRequest(context) {
 
       // 0. 取樣建檔 (sample_record)
       if (action === "sample_record") {
-        const { id, date, license_plate, client_sample_time, s_url, sample_note, doc_no, flow_type, grade, product_name, tank_no, quantity, dept, requester } = payload;
+        const { id, date, license_plate, client_sample_time, s_url, sample_note, doc_no, flow_type, grade, product_name, tank_no, quantity, dept, requester, force_duplicate } = payload;
         if (!id || !license_plate) {
           return new Response(JSON.stringify({ success: false, detail: "缺少必要欄位（車號／櫃號）" }), {
             status: 400,
@@ -275,6 +310,21 @@ export async function onRequest(context) {
         const existing = await env.DB.prepare("SELECT id, status FROM recycle_records WHERE id = ?").bind(id).first();
         if (existing) {
           return new Response(JSON.stringify({ success: true, message: "取樣 ID 已存在，略過新增" }), { headers: corsHeaders });
+        }
+
+        if (!force_duplicate) {
+          const dup = await findDuplicateRecord(env.DB, { date, license_plate, doc_no });
+          if (dup) {
+            return new Response(JSON.stringify({
+              success: false,
+              isDuplicate: true,
+              existing: dup.existing,
+              detail: `${dup.reason}，雲端已有紀錄（時間：${dup.existing.sample_time || dup.existing.before_time || dup.existing.date || '未知'}），已阻擋重複建檔`
+            }), {
+              status: 409,
+              headers: corsHeaders
+            });
+          }
         }
 
         const sTime = client_sample_time || new Date().toLocaleString('zh-TW', { hour12: false });
@@ -360,6 +410,20 @@ export async function onRequest(context) {
             return new Response(JSON.stringify({ success: true, message: "紀錄已完成，略過更新" }), { headers: corsHeaders });
           }
         } else {
+          if (!payload.force_duplicate) {
+            const dup = await findDuplicateRecord(env.DB, { date, license_plate, doc_no: payload.doc_no });
+            if (dup) {
+              return new Response(JSON.stringify({
+                success: false,
+                isDuplicate: true,
+                existing: dup.existing,
+                detail: `${dup.reason}，雲端已有紀錄，已阻擋重複新增`
+              }), {
+                status: 409,
+                headers: corsHeaders
+              });
+            }
+          }
           await env.DB.prepare(`
             INSERT INTO recycle_records (id, date, license_plate, status, sample_photo_url, sample_time, sample_note, t_before_url, v_photo_url, before_time)
             VALUES (?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)
