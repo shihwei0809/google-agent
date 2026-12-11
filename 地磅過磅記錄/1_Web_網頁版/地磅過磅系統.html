@@ -676,30 +676,30 @@
               </select>
             </div>
           </div>
-          <div class="grid-3">
+          <div class="grid-3" style="align-items:end;">
             <div>
               <label class="lbl">單重／淨重 (kg)</label>
-              <input id="pm-weight" type="number" step="0.1" placeholder="例：209 或 20" />
+              <input id="pm-weight" type="number" step="0.1" placeholder="例：209" />
             </div>
             <div>
-              <label class="lbl">空桶／容器重 (kg，棧板填 0)</label>
+              <label class="lbl">空桶重 (kg，棧板 0)</label>
               <input id="pm-tare" type="number" step="0.1" value="0" placeholder="例：10" />
             </div>
             <div>
-              <label class="lbl">規格備註（選填）</label>
-              <input id="pm-note" type="text" placeholder="例：PENE6 淨209+桶10" />
+              <label class="lbl">規格備註 (選填)</label>
+              <input id="pm-note" type="text" placeholder="例：PENE6 桶裝" />
             </div>
           </div>
-          <div id="pm-combo-box" class="grid-2" style="padding:8px; border-radius:8px; background:var(--bg); border:1px dashed var(--border);">
+          <div id="pm-combo-box" class="grid-2" style="align-items:end; padding:8px; border-radius:8px; background:var(--bg); border:1px dashed var(--border);">
             <div>
-              <label class="lbl">綁定棧板（選填，出貨整合預估用）</label>
+              <label class="lbl">綁定棧板（選填）</label>
               <select id="pm-pallet-name"></select>
             </div>
             <div>
-              <label class="lbl">每板裝載數（件/板，選填由人員自行填）</label>
-              <input id="pm-per-pallet" type="number" min="0" step="1" placeholder="例：4（留空則不自動估算板數）" />
+              <label class="lbl">每板數量（件/板，選填）</label>
+              <input id="pm-per-pallet" type="number" min="0" step="1" placeholder="例：4（留空不估算）" />
             </div>
-            <div id="pm-combo-preview" class="muted" style="grid-column:1 / -1; font-size:12px;">設定「綁定棧板＋每板裝載數」後，結案時可自動換算預估板數與整車含棧板預估總重。</div>
+            <div id="pm-combo-preview" class="muted" style="grid-column:1 / -1; font-size:12px;">設定「綁定棧板＋每板數量」後，結案時可自動換算預估板數與整車含棧板預估總重。</div>
           </div>
           <div class="row" style="gap:8px;">
             <button id="pm-save-btn" type="button" class="btn btn-primary" style="flex:1;">💾 儲存至包材／棧板主檔</button>
@@ -2685,19 +2685,19 @@
         const combo = calcPalletCombo(p);
         const comboCell = p.kind === '棧板'
           ? '—'
-          : (combo ? `<span class="badge badge-ok">${combo.perPalletQty}/板 + ${escapeHtml(combo.palletName)} = ${combo.comboGross.toLocaleString()} kg</span>` : '<span class="muted">未設定</span>');
+          : (combo ? `<span class="badge badge-ok" style="white-space:nowrap;">${combo.perPalletQty}/板+${escapeHtml(combo.palletName)}=${combo.comboGross.toLocaleString()}kg</span>` : '<span class="muted">未設定</span>');
         return `
         <tr>
-          <td><strong>${escapeHtml(p.name)}</strong></td>
-          <td><span class="badge ${p.kind === '棧板' ? 'badge-warn' : 'badge-info'}">${escapeHtml(p.kind)}</span></td>
+          <td style="white-space:nowrap;"><strong>${escapeHtml(p.name)}</strong></td>
+          <td style="white-space:nowrap;"><span class="badge ${p.kind === '棧板' ? 'badge-warn' : 'badge-info'}" style="white-space:nowrap;">${escapeHtml(p.kind)}</span></td>
           <td class="num">${Number(p.unitWeight).toLocaleString()}</td>
           <td class="num muted">${p.kind === '棧板' ? '—' : tw.toLocaleString()}</td>
           <td class="num"><strong>${gross.toLocaleString()}</strong></td>
-          <td>${comboCell}</td>
+          <td style="white-space:nowrap;">${comboCell}</td>
           <td class="muted">${escapeHtml(p.note || '—')}</td>
-          <td class="muted">${escapeHtml(p.updated || '')}</td>
-          <td class="num">
-            <div class="row" style="justify-content:flex-end; gap:6px;">
+          <td class="muted" style="white-space:nowrap;">${escapeHtml(p.updated || '')}</td>
+          <td class="num" style="white-space:nowrap;">
+            <div class="row" style="justify-content:flex-end; gap:6px; flex-wrap:nowrap;">
               <button type="button" data-pedit="${escapeHtml(p.name)}" class="btn btn-sm">✏️ 編輯</button>
               <button type="button" data-pdel2="${escapeHtml(p.name)}" class="btn btn-sm">刪除</button>
             </div>
