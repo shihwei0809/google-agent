@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS wb_pkg_presets (
   kind TEXT DEFAULT '產品包材',
   unit_weight REAL NOT NULL,
   tare_weight REAL DEFAULT 0,
+  pallet_name TEXT DEFAULT '',
+  per_pallet_qty REAL DEFAULT 0,
   note TEXT DEFAULT '',
   updated TEXT DEFAULT ''
 );

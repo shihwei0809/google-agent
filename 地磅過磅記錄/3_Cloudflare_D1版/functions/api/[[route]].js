@@ -108,6 +108,8 @@ export async function onRequest(context) {
           kind: p.kind || '產品包材',
           unitWeight: Number(p.unit_weight) || 0,
           tareWeight: Number(p.tare_weight) || 0,
+          palletName: p.pallet_name || '',
+          perPalletQty: Number(p.per_pallet_qty) || 0,
           note: p.note || '',
           updated: p.updated || ''
         }))
@@ -265,12 +267,14 @@ export async function onRequest(context) {
       const p = await request.json();
       if (!p || !p.name) return jsonRes({ ok: false, error: 'Missing preset name' }, 400);
       await db.prepare(`
-        INSERT INTO wb_pkg_presets (name, kind, unit_weight, tare_weight, note, updated)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO wb_pkg_presets (name, kind, unit_weight, tare_weight, pallet_name, per_pallet_qty, note, updated)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(name) DO UPDATE SET
           kind = excluded.kind,
           unit_weight = excluded.unit_weight,
           tare_weight = excluded.tare_weight,
+          pallet_name = excluded.pallet_name,
+          per_pallet_qty = excluded.per_pallet_qty,
           note = excluded.note,
           updated = excluded.updated
       `).bind(
@@ -278,6 +282,8 @@ export async function onRequest(context) {
         String(p.kind || '產品包材'),
         Number(p.unitWeight) || 0,
         Number(p.tareWeight) || 0,
+        String(p.palletName || ''),
+        Number(p.perPalletQty) || 0,
         String(p.note || ''),
         String(p.updated || taipeiNowStr().slice(0, 10))
       ).run();

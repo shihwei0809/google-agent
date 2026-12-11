@@ -506,6 +506,7 @@
                   <button id="pkg-ratio-btn" type="button" class="btn btn-sm">📊 依比例分攤尾差</button>
                 </div>
               </div>
+              <div id="pkg-combo-est" class="notice notice-info hidden" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;"></div>
             </div>
 
             <div class="notice row between">
@@ -689,6 +690,17 @@
               <input id="pm-note" type="text" placeholder="例：PENE6 淨209+桶10" />
             </div>
           </div>
+          <div id="pm-combo-box" class="grid-2" style="padding:8px; border-radius:8px; background:var(--bg); border:1px dashed var(--border);">
+            <div>
+              <label class="lbl">綁定棧板（選填，出貨整合預估用）</label>
+              <select id="pm-pallet-name"></select>
+            </div>
+            <div>
+              <label class="lbl">每板裝載數（件/板，選填由人員自行填）</label>
+              <input id="pm-per-pallet" type="number" min="0" step="1" placeholder="例：4（留空則不自動估算板數）" />
+            </div>
+            <div id="pm-combo-preview" class="muted" style="grid-column:1 / -1; font-size:12px;">設定「綁定棧板＋每板裝載數」後，結案時可自動換算預估板數與整車含棧板預估總重。</div>
+          </div>
           <div class="row" style="gap:8px;">
             <button id="pm-save-btn" type="button" class="btn btn-primary" style="flex:1;">💾 儲存至包材／棧板主檔</button>
             <button id="pm-cancel-btn" type="button" class="btn hidden">取消編輯</button>
@@ -706,6 +718,7 @@
                   <th class="num">淨重/單重</th>
                   <th class="num">空桶重</th>
                   <th class="num">含桶毛重</th>
+                  <th>整板整合預估</th>
                   <th>規格備註</th>
                   <th>更新時間</th>
                   <th class="num">操作</th>
@@ -759,7 +772,7 @@
   </div>
 
   <!-- 署名與環境版本 -->
-  <div id="footer-sign" class="footer-sign">v1.1.2 ｜ 製作人 shihwei0809 ｜ 純本機離線版</div>
+  <div id="footer-sign" class="footer-sign">v1.1.3 ｜ 製作人 shihwei0809 ｜ 純本機離線版</div>
 
   <script>
     const APP_VERSION = 'v1.1.2';
@@ -1952,6 +1965,19 @@
       return tw > 0 ? `(${p.unitWeight}+${tw})*${qty}` : `${p.unitWeight}*${qty}`;
     }
 
+    function calcPalletCombo(p) {
+      if (!p || p.kind !== '產品包材') return null;
+      const pName = (p.palletName || '').trim();
+      const perQty = Number(p.perPalletQty) || 0;
+      if (!pName || perQty <= 0) return null;
+      const pal = pkgPresets.find(x => x.kind === '棧板' && x.name === pName);
+      if (!pal) return null;
+      const unitGross = Number(p.unitWeight) + (Number(p.tareWeight) || 0);
+      const palW = Number(pal.unitWeight) || 0;
+      const comboGross = Math.round((unitGross * perQty + palW) * 10) / 10;
+      return { palletName: pName, palletWeight: palW, perPalletQty: perQty, comboGross };
+    }
+
     function updatePalletCalc() {
       const sel = document.getElementById('pkg-pallet-select');
       const qty = Number(document.getElementById('pkg-pallet-qty').value) || 0;
@@ -1970,7 +1996,9 @@
       const prods = pkgPresets.filter(p => p.kind === '產品包材');
       document.getElementById('pkg-preset-chips').innerHTML = prods.map(p => {
         const gross = Number(p.unitWeight) + (Number(p.tareWeight) || 0);
-        const lbl = Number(p.tareWeight) > 0 ? `含桶${gross}kg` : `${gross}kg`;
+        const combo = calcPalletCombo(p);
+        const baseLbl = Number(p.tareWeight) > 0 ? `含桶${gross}kg` : `${gross}kg`;
+        const lbl = combo ? `${baseLbl}｜${combo.perPalletQty}/板=${combo.comboGross}kg` : baseLbl;
         return `<button type="button" data-ppchip="${escapeHtml(p.name)}" class="chip">${escapeHtml(p.name)} (${lbl})</button>`;
       }).join('');
       document.querySelectorAll('[data-ppchip]').forEach(btn => {
@@ -2081,6 +2109,45 @@
         el.innerHTML = `<span style="color:var(--success); font-weight:700;">✅ 完美平帳！各單加總 = 整車實秤 ${actualNet.toLocaleString()} kg</span>`;
       } else {
         el.innerHTML = `整車 <b>${actualNet.toLocaleString()}</b> vs 各單加總 <b>${sum.toLocaleString()}</b> → <span style="color:var(--warning); font-weight:700;">尾差 ${diff > 0 ? '+' + diff : diff} kg</span>`;
+      }
+
+      const estBox = document.getElementById('pkg-combo-est');
+      if (estBox) {
+        let estPallets = 0;
+        let estPalletW = 0;
+        const details = [];
+        pkgRows.forEach(row => {
+          const hit = findPkgPreset(row.prod);
+          const combo = calcPalletCombo(hit);
+          const q = Number(row.qty) || 0;
+          if (combo && q > 0) {
+            const cnt = Math.ceil(q / combo.perPalletQty);
+            const pw = Math.round(cnt * combo.palletWeight);
+            estPallets += cnt;
+            estPalletW += pw;
+            details.push(`${hit.name} ${q}件 ≈ ${cnt}板(${combo.palletName} ${pw}kg)`);
+          }
+        });
+        if (estPallets > 0) {
+          const estTotal = Math.round(sum + estPalletW);
+          estBox.classList.remove('hidden');
+          estBox.innerHTML = `
+            <div>
+              <strong>🪵 整板整合預估：</strong>
+              共約 <b>${estPallets} 板</b>（棧板重 <b>${estPalletW.toLocaleString()} kg</b>）｜
+              預估整車貨重（含桶＋棧板）<b style="color:var(--primary);">${estTotal.toLocaleString()} kg</b>
+              <span class="muted" style="font-size:11px;">（${escapeHtml(details.join('、'))}）</span>
+            </div>
+            <button id="pkg-apply-combo-deduct-btn" type="button" class="btn btn-sm btn-primary">⚡ 一鍵帶入預估棧板扣重 (${estPalletW} kg)</button>
+          `;
+          document.getElementById('pkg-apply-combo-deduct-btn').addEventListener('click', () => {
+            coDeduct.value = estPalletW;
+            updateCoPreview();
+          });
+        } else {
+          estBox.classList.add('hidden');
+          estBox.innerHTML = '';
+        }
       }
     }
 
@@ -2546,10 +2613,20 @@
       resetTankEdit();
     });
 
-    function upsertPkgPreset(name, kind, unitWeight, tareWeight, note) {
+    function upsertPkgPreset(name, kind, unitWeight, tareWeight, note, palletName = '', perPalletQty = 0) {
       const n = (name || '').trim();
       if (!n || !unitWeight) return;
-      const item = { name: n, kind: kind || '產品包材', unitWeight: Number(unitWeight), tareWeight: kind === '棧板' ? 0 : (Number(tareWeight) || 0), note: (note || '').trim(), updated: taipeiNowStr().slice(0, 10) };
+      const isPallet = kind === '棧板';
+      const item = {
+        name: n,
+        kind: kind || '產品包材',
+        unitWeight: Number(unitWeight),
+        tareWeight: isPallet ? 0 : (Number(tareWeight) || 0),
+        palletName: isPallet ? '' : (palletName || '').trim(),
+        perPalletQty: isPallet ? 0 : (Number(perPalletQty) || 0),
+        note: (note || '').trim(),
+        updated: taipeiNowStr().slice(0, 10)
+      };
       const idx = pkgPresets.findIndex(x => x.name === n);
       if (idx >= 0) pkgPresets[idx] = item;
       else pkgPresets.unshift(item);
@@ -2558,17 +2635,57 @@
       renderPkgPresets();
     }
 
+    function updatePmComboPreview() {
+      const kind = document.getElementById('pm-kind').value;
+      const box = document.getElementById('pm-combo-box');
+      if (kind === '棧板') {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      const w = Number(document.getElementById('pm-weight').value) || 0;
+      const tw = Number(document.getElementById('pm-tare').value) || 0;
+      const pName = document.getElementById('pm-pallet-name').value;
+      const perQty = Number(document.getElementById('pm-per-pallet').value) || 0;
+      const prevEl = document.getElementById('pm-combo-preview');
+      if (!pName || perQty <= 0 || w <= 0) {
+        prevEl.textContent = '設定「綁定棧板＋每板裝載數」後，結案時可自動換算預估板數與整車含棧板預估總重。';
+        return;
+      }
+      const pal = pkgPresets.find(x => x.kind === '棧板' && x.name === pName);
+      const palW = pal ? Number(pal.unitWeight) || 0 : 0;
+      const unitGross = w + tw;
+      const comboGross = Math.round((unitGross * perQty + palW) * 10) / 10;
+      prevEl.innerHTML = `✅ 整板預估總重：<b>(${w}+${tw}) × ${perQty} + ${palW} = <span style="color:var(--primary);">${comboGross.toLocaleString()} kg/板</span></b>（${escapeHtml(pName)}）`;
+    }
+
     function renderPkgPresets() {
+      const pallets = pkgPresets.filter(p => p.kind === '棧板');
+      const pmPalSel = document.getElementById('pm-pallet-name');
+      if (pmPalSel) {
+        const cur = pmPalSel.value;
+        pmPalSel.innerHTML = '<option value="">不綁定（手動計算）</option>' +
+          pallets.map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)} (${p.unitWeight} kg)</option>`).join('');
+        if (cur && pallets.some(p => p.name === cur)) pmPalSel.value = cur;
+      }
+      updatePmComboPreview();
+
       const prods = pkgPresets.filter(p => p.kind === '產品包材');
       document.getElementById('pkg-prod-list').innerHTML = prods.map(p => {
         const tw = Number(p.tareWeight) || 0;
         const gross = Number(p.unitWeight) + tw;
+        const combo = calcPalletCombo(p);
         const desc = tw > 0 ? `淨${p.unitWeight}+桶${tw}=${gross} kg/件` : `${p.unitWeight} kg/件`;
-        return `<option value="${escapeHtml(p.name)}">${desc} · ${escapeHtml(p.note)}</option>`;
+        const cDesc = combo ? `｜${combo.perPalletQty}/板=${combo.comboGross}kg` : '';
+        return `<option value="${escapeHtml(p.name)}">${desc}${cDesc} · ${escapeHtml(p.note)}</option>`;
       }).join('');
       document.getElementById('pm-tbody').innerHTML = pkgPresets.map(p => {
         const tw = Number(p.tareWeight) || 0;
         const gross = Number(p.unitWeight) + tw;
+        const combo = calcPalletCombo(p);
+        const comboCell = p.kind === '棧板'
+          ? '—'
+          : (combo ? `<span class="badge badge-ok">${combo.perPalletQty}/板 + ${escapeHtml(combo.palletName)} = ${combo.comboGross.toLocaleString()} kg</span>` : '<span class="muted">未設定</span>');
         return `
         <tr>
           <td><strong>${escapeHtml(p.name)}</strong></td>
@@ -2576,6 +2693,7 @@
           <td class="num">${Number(p.unitWeight).toLocaleString()}</td>
           <td class="num muted">${p.kind === '棧板' ? '—' : tw.toLocaleString()}</td>
           <td class="num"><strong>${gross.toLocaleString()}</strong></td>
+          <td>${comboCell}</td>
           <td class="muted">${escapeHtml(p.note || '—')}</td>
           <td class="muted">${escapeHtml(p.updated || '')}</td>
           <td class="num">
@@ -2597,6 +2715,9 @@
           document.getElementById('pm-weight').value = p.unitWeight;
           document.getElementById('pm-tare').value = p.tareWeight || 0;
           document.getElementById('pm-note').value = p.note || '';
+          document.getElementById('pm-pallet-name').value = p.palletName || '';
+          document.getElementById('pm-per-pallet').value = p.perPalletQty > 0 ? p.perPalletQty : '';
+          updatePmComboPreview();
           document.getElementById('pm-save-btn').textContent = '💾 更新包材／棧板';
           document.getElementById('pm-cancel-btn').classList.remove('hidden');
           document.getElementById('pm-name').focus();
@@ -2623,10 +2744,17 @@
       document.getElementById('pm-weight').value = '';
       document.getElementById('pm-tare').value = '0';
       document.getElementById('pm-note').value = '';
+      document.getElementById('pm-pallet-name').value = '';
+      document.getElementById('pm-per-pallet').value = '';
+      updatePmComboPreview();
       document.getElementById('pm-save-btn').textContent = '💾 儲存至包材／棧板主檔';
       document.getElementById('pm-cancel-btn').classList.add('hidden');
     }
 
+    ['pm-kind', 'pm-weight', 'pm-tare', 'pm-pallet-name', 'pm-per-pallet'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', updatePmComboPreview);
+    });
     document.getElementById('pm-cancel-btn').addEventListener('click', resetPkgPresetEdit);
     document.getElementById('pm-save-btn').addEventListener('click', () => {
       const name = document.getElementById('pm-name').value.trim();
@@ -2634,12 +2762,14 @@
       const w = document.getElementById('pm-weight').value;
       const tare = document.getElementById('pm-tare').value;
       const note = document.getElementById('pm-note').value;
+      const palletName = document.getElementById('pm-pallet-name').value;
+      const perPalletQty = document.getElementById('pm-per-pallet').value;
       if (!name || !w) { alert('請填寫名稱與單重'); return; }
       if (editingPkgOrigName && editingPkgOrigName !== name) {
         pkgPresets = pkgPresets.filter(x => x.name !== editingPkgOrigName);
         enqueueSync('deletePkgPreset', { name: editingPkgOrigName });
       }
-      upsertPkgPreset(name, kind, w, tare, note);
+      upsertPkgPreset(name, kind, w, tare, note, palletName, perPalletQty);
       resetPkgPresetEdit();
     });
 

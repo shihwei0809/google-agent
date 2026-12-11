@@ -259,7 +259,7 @@ def build_docx(assets_dir: Path, out_docx: Path):
         run.font.color.rgb = RGBColor(0x0F, 0x17, 0x2A)
         run.font.size = Pt(20)
 
-    sub = doc.add_paragraph("版本：v1.1.2（純本機離線・完全獨立不連 QC）｜ 適用對象：地磅室現場人員、倉管、生管")
+    sub = doc.add_paragraph("版本：v1.1.3（純本機離線・完全獨立不連 QC）｜ 適用對象：地磅室現場人員、倉管、生管")
     sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
     sub.runs[0].font.color.rgb = RGBColor(0x47, 0x55, 0x69)
 
@@ -348,7 +348,7 @@ def build_docx(assets_dir: Path, out_docx: Path):
     for step in [
         "1. 【進廠】作業模式選「小包材（一車多單拆算）」，客戶可填主客戶或點快選（如「興」），輸入整車進廠總重後存檔。",
         "2. 【出廠與棧板扣重快算】點「🚚 出廠結案」，輸入整車「出廠總重」；扣重可使用新增的「棧板扣重快算」（選棧板規格＋輸入板數，點「⚡ 套用至扣重」或「➕ 累加扣重」），快速算出整車實秤淨重。",
-        "3. 【帶入多張單號與常用包材快選】可點擊「📋 從排程勾選包材單」一次勾選多張 T100 包材出貨單，自動帶入單號、品名、數量與算式（如 `209*8`）；亦可直接點擊「常用成品包材快選」標籤（如 `NSE-115A`、`CPN 桶裝`、`ACTIF`）一鍵帶入單重與皮重，或按「➕ 新增一筆單號」手動輸入四則算式。",
+        "3. 【帶入多張單號與整板整合預估】可點擊「📋 從排程勾選包材單」一次勾選多張 T100 包材出貨單，自動帶入單號、品名、數量與算式（如 `209*8`）；亦可直接點擊「常用成品包材快選」標籤（如 `NSE-115A`、`CPN 桶裝`、`ACTIF`）一鍵帶入單重與皮重。若該品名於主檔已設定「綁定棧板＋每板裝載數」，下方會自動顯示「🪵 整板整合預估（板數、棧板重與含桶＋棧板整車預估貨重）」並支援「⚡ 一鍵帶入預估棧板扣重」。",
         "4. 【一鍵平帳】系統會即時顯示整車實秤與各單加總的尾差，點選「⚡ 餘數歸入最後一單」或「📊 依比例分攤尾差」即可完美平帳；匯出 Excel 時會自動展開為每張子單號一列。",
     ]:
         doc.add_paragraph(step)
@@ -412,7 +412,7 @@ def build_html_manual(assets_dir: Path, out_html: Path):
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>鴻勝地磅過磅記錄系統 — 現場圖文操作手冊 (v1.1.2)</title>
+  <title>鴻勝地磅過磅記錄系統 — 現場圖文操作手冊 (v1.1.3)</title>
   <style>
     * {{ box-sizing: border-box; }}
     body {{
@@ -472,12 +472,12 @@ def build_html_manual(assets_dir: Path, out_html: Path):
 </head>
 <body>
   <div class="topbar">
-    <div><strong>⚖️ 鴻勝地磅過磅記錄系統 — 現場圖文操作手冊 (v1.1.2)</strong></div>
+    <div><strong>⚖️ 鴻勝地磅過磅記錄系統 — 現場圖文操作手冊 (v1.1.3)</strong></div>
     <button class="btn" onclick="window.print()">🖨️ 列印 / 另存 PDF</button>
   </div>
   <div class="page">
     <h1>鴻勝地磅過磅記錄系統 — 現場圖文操作手冊</h1>
-    <div class="subtitle">版本：v1.1.2（純本機離線・完全獨立不連 QC）｜ 適用對象：地磅室現場人員、倉管、生管</div>
+    <div class="subtitle">版本：v1.1.3（純本機離線・完全獨立不連 QC）｜ 適用對象：地磅室現場人員、倉管、生管</div>
 
     <div class="callout">
       <strong>🚀 免安裝啟動與自動備份設定（無需安裝 Python 或任何程式）</strong>

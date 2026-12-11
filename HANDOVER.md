@@ -1,6 +1,6 @@
 # 跨電腦交接日誌 (HANDOVER)
 
-## 今日進度與交接事項 (2026-12-11 Vertex AI 抵用金總帳整合、地磅過磅記錄系統 v1.1.2 雙軌混剪教學片＋F25 全自動 Colab T4 配音)
+## 今日進度與交接事項 (2026-12-11 Vertex AI 抵用金總帳整合、地磅過磅記錄系統 v1.1.3 成品＋棧板整合預估上雲、雙軌教學片與手冊)
 * **專案位置**：`blender_3d_demo\vertex_ledger.py`、`blender_3d_demo\weighbridge_sop_cinema\`、`地磅過磅記錄\`
 * **已完成開發與驗證**：
   1. **Vertex AI / GCP 抵用金共用總帳整合**：
@@ -10,6 +10,10 @@
      - 依現場實景照（甩櫃半拖車板架＋支撐腳架、鷗翼貨車藍色包膜棧板桶＋黃色輪檔）於 Google Flow（Nano Banana 3，0 點）生成 4 顆實景關鍵幀，再以 Veo 3.1 `--draft` → `--prod` (`veo-3.1-fast-generate-001`) 產出 4 支實景動態（修正 `s09` Prompt 鎖死貨車與輪檔 100% 靜止不移動）。
      - 撰寫 `capture_ui_burst.py` 與 `build_ui_segments.py`，針對地磅 `v1.1.2`（含棧板扣重快算、常用成品包材快選、包材／棧板重量主檔）連拍 21 張高畫質 UI 操作圖，合成 14 支含鼠標波紋與圓角卡片運鏡之短片。
      - 透過 `auto_colab_patch_and_build.py`（Chrome CDP Port 9222 全自動連線 Colab T4 BreezyVoice）完成全 18 鏡 F25 台灣國語配音，並由 `build_final_video.py` 壓出 1080p 正式成片 `weighbridge_sop_cinema\鴻勝地磅過磅記錄系統_操作教學正式版.mp4`（85.17s、49.0 MB，含膠囊字幕與 `auto_bgm.wav` 自動閃避混音）。
+  3. **鴻勝地磅過磅記錄系統 `v1.1.3`（成品＋棧板整合預估）＋ Cloudflare Pages & D1 部署**：
+     - 三軌同步升級至 `v1.1.3`：產品包材主檔新增選填「綁定棧板」與「每板裝載數」（由人員自行填入），即時預覽整板總重；小包材結案抽屜自動顯示 `🪵 整板整合預估`（預估板數、棧板重、含桶＋棧板整車預估貨重）與 `⚡ 一鍵帶入預估棧板扣重`。
+     - 同步更新 `build_manual_doc.py` 重新產生 `v1.1.3` Word 與 HTML 圖文操作手冊，並通過 Playwright Edge 實機驗證。
+     - 完成遠端 D1 `hs-material-report-db` `wb_pkg_presets` 欄位擴充（`pallet_name`, `per_pallet_qty`）與 `weighbridge-log-system` Cloudflare Pages 上線部署（`https://weighbridge-log-system.pages.dev`）。
 * **避坑指南**：
   - Veo 3.1 圖生影若寫「lateral dolly along truck」容易被模型誤解為整台貨車往前開；拍攝靜止裝卸車輛時，Prompt 務必明確寫死車身、輪胎與輪檔 `100% stationary`。
   - Google Colab 透過本機 Chrome CDP (`auto_upload_flow.ensure_chrome_running`) 與 Shadow DOM 穿透可零人工介入上傳 JSON/WAV 並攔截下載 `cloned_audio_ready.zip`。

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'weighbridge-d1-v1.1.2';
+const CACHE_NAME = 'weighbridge-d1-v1.1.3';
 const ASSETS = ['./', './index.html', './manifest.json', './xlsx.full.min.js', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
