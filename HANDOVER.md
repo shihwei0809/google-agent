@@ -1,14 +1,15 @@
 # 跨電腦交接日誌 (HANDOVER)
 
-## 今日進度與交接事項 (2026-12-12 地磅教學片升級 v1.1.4：新增整板整合預估 2 鏡 + F25 補錄)
-* **專案位置**：`blender_3d_demo\weighbridge_sop_cinema\`
+## 今日進度與交接事項 (2026-12-12 地磅教學片升級 v1.1.4 20 鏡、地磅系統升級 v1.1.5 依客戶篩選槽號並上雲)
+* **專案位置**：`blender_3d_demo\weighbridge_sop_cinema\`、`地磅過磅記錄\`
 * **已完成**：
-  1. 依系統實際版本 **v1.1.4**（12-11 晚間 commit 26dfb1c：空櫃差警告門檻可自訂）升級教學片，18 鏡 → **20 鏡**：
+  1. 依系統版本 **v1.1.4** 升級教學片，18 鏡 → **20 鏡**：
      - 新增 `s12b`（成品綁定棧板＋每板裝載數 → 整板總重即時預覽 → 列表綠色整板徽章）、`s12c`（結案 🪵 整板整合預估 → ⚡ 一鍵帶入預估棧板扣重）。
      - `s07` 字幕改「空櫃差警告門檻可自訂」；片尾改 v1.1.4。
-  2. `capture_ui_burst.py` 新增 s12b/s12c 連拍；`build_ui_segments.py` 支援 `python build_ui_segments.py <seg_id...>` 只重建指定片段。
-  3. `auto_colab_patch_and_build.py` 泛化為讀 JSON 清單：`python auto_colab_patch_and_build.py weighbridge_v114_patch_jobs.json`，自動依 jobs 名稱覆蓋音檔並重組成片。
-  4. 成片：`鴻勝地磅過磅記錄系統_操作教學正式版.mp4`（95.84s、54.5 MB，F25 BreezyVoice 全 20 鏡）。
+  2. `capture_ui_burst.py` 新增 s12b/s12c 連拍；`build_ui_segments.py` 支援 `python build_ui_segments.py <seg_id...>` 只重建指定片段；`auto_colab_patch_and_build.py` 泛化為讀 JSON 清單（`weighbridge_v114_patch_jobs.json`）。
+  3. 成片：`鴻勝地磅過磅記錄系統_操作教學正式版.mp4`（95.84s、54.5 MB，F25 BreezyVoice 全 20 鏡）。
+  4. **地磅系統 v1.1.5（三軌同步＋Cloudflare Pages 上線）**：
+     - 修正三軌 `APP_VERSION` 與 footer 同步，並新增 `renderTankDatalist(listId, custName)`：進廠 `#in-tank` 與結案抽屜 `#co-tank` 依客戶名稱動態過濾槽號／完整櫃號（精準符合 → 包含符合 → 空值/無紀錄回退全部），`sw.js` 升至 `v1.1.5` 並部署至 `https://weighbridge-log-system.pages.dev`。
 * **避坑指南**：
   - Colab 下載時 Playwright `download.save_as` 與 CDP `setDownloadBehavior` 會搶同一暫存檔 → ENOENT 讓程序 exit 1（實際 zip 已到手）；已加 try/except 改由 DL_DIR 掃描接手。
   - PowerShell 用 `| Select-String` 管線接 Python 輸出會觸發 OSError Errno 22，改用 `*> file.log` 再讀檔。
