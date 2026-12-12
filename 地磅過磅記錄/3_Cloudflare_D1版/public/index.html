@@ -217,6 +217,7 @@
       <option value="包材"></option>
     </datalist>
     <datalist id="tank-list"></datalist>
+  <datalist id="co-tank-list"></datalist>
     <datalist id="pkg-prod-list"></datalist>
 
     <!-- ==================== 頁籤 1：現場過磅作業 ==================== -->
@@ -402,7 +403,7 @@
               </div>
               <div>
                 <label class="lbl">槽號 / 完整櫃號</label>
-                <input id="co-tank" list="tank-list" type="text" class="mono" />
+                <input id="co-tank" list="co-tank-list" type="text" class="mono" />
               </div>
               <div>
                 <label class="lbl">進廠車號</label>
@@ -781,10 +782,10 @@
   </div>
 
   <!-- 署名與環境版本 -->
-  <div id="footer-sign" class="footer-sign">v1.1.4 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端版</div>
+  <div id="footer-sign" class="footer-sign">v1.1.5 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端版</div>
 
   <script>
-    const APP_VERSION = 'v1.1.4';
+    const APP_VERSION = 'v1.1.5';
     const STORAGE_T100_KEY = 'wb_t100_orders_v1';
     const STORAGE_RECORDS_KEY = 'wb_records_v1';
     const STORAGE_TANKS_KEY = 'wb_tanks_v1';
@@ -1354,7 +1355,14 @@
 
     [inFlow, inMode].forEach(el => el.addEventListener('change', updateInForm));
     [inTank, inHead, inGross].forEach(el => el.addEventListener('input', updateInForm));
-    document.getElementById('in-cust').addEventListener('change', (e) => applyCustomerPreset(e.target.value));
+    document.getElementById('in-cust').addEventListener('change', (e) => {
+      applyCustomerPreset(e.target.value);
+      renderTankDatalist('tank-list', e.target.value);
+    });
+    document.getElementById('in-cust').addEventListener('input', (e) => renderTankDatalist('tank-list', e.target.value));
+    inTank.addEventListener('focus', () => renderTankDatalist('tank-list', document.getElementById('in-cust').value));
+    document.getElementById('co-cust').addEventListener('input', (e) => renderTankDatalist('co-tank-list', e.target.value));
+    document.getElementById('co-tank').addEventListener('focus', () => renderTankDatalist('co-tank-list', document.getElementById('co-cust').value));
 
     // T100 完整排程 Excel 本機解析與載入（完全獨立不連 QC）
     function taipeiOffsetDate(offsetDays) {
@@ -2490,6 +2498,7 @@
         btn.addEventListener('click', () => {
           document.getElementById('in-cust').value = btn.dataset.cchip;
           applyCustomerPreset(btn.dataset.cchip);
+          renderTankDatalist('tank-list', btn.dataset.cchip);
         });
       });
 
@@ -2554,8 +2563,29 @@
       resetCustEdit();
     });
 
+    function renderTankDatalist(listId = 'tank-list', custName = '') {
+      const el = document.getElementById(listId);
+      if (!el) return;
+      const key = String(custName || '').trim().toUpperCase();
+      let list = tanks;
+      if (key) {
+        const exact = tanks.filter(t => String(t.vendor || '').trim().toUpperCase() === key);
+        if (exact.length) {
+          list = exact;
+        } else {
+          const partial = tanks.filter(t => {
+            const v = String(t.vendor || '').trim().toUpperCase();
+            return v && (v.includes(key) || key.includes(v));
+          });
+          if (partial.length) list = partial;
+        }
+      }
+      el.innerHTML = list.map(t => `<option value="${escapeHtml(t.tankNo)}">${escapeHtml(t.vendor)}・${escapeHtml(t.prod)}・空櫃 ${t.emptyWeight.toLocaleString()} kg</option>`).join('');
+    }
+
     function renderTanks() {
-      document.getElementById('tank-list').innerHTML = tanks.map(t => `<option value="${escapeHtml(t.tankNo)}">${escapeHtml(t.vendor)}・${escapeHtml(t.prod)}・空櫃 ${t.emptyWeight.toLocaleString()} kg</option>`).join('');
+      renderTankDatalist('tank-list', document.getElementById('in-cust')?.value || '');
+      renderTankDatalist('co-tank-list', document.getElementById('co-cust')?.value || '');
       document.getElementById('tm-tbody').innerHTML = tanks.map(t => `
         <tr>
           <td class="mono"><strong>${escapeHtml(t.tankNo)}</strong></td>
