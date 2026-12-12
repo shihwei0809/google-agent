@@ -193,13 +193,21 @@ def main() -> None:
         ("s10_pkg_pick", "s10_01_pkg_drawer_open.png", "s10_02_pkg_pick_drawer.png", 2.0, (700, 520), (960, 560), 0.40, 0.96, 1.02),
         ("s11_pkg_expr", "s10_02_pkg_pick_drawer.png", "s11_01_pkg_expr_balanced.png", 2.5, (960, 560), (1080, 700), 0.42, 0.97, 1.03),
         ("s12_masters", "s12_01_masters_tanks.png", "s12_02_pkg_pallet_masters.png", 2.4, (540, 320), (960, 560), 0.45, 0.97, 1.02),
+        # v1.1.3+：成品綁定棧板＋每板裝載數（輸入框 → 儲存 → 列表亮綠色整板徽章）
+        ("s12b_pallet_bind", "s12b_01_pm_bind_preview.png", "s12b_02_pm_bind_saved.png", 2.6, (488, 411), (349, 548), 0.50, 0.97, 1.02),
+        # v1.1.3+：結案抽屜整板整合預估 → 一鍵帶入預估棧板扣重
+        ("s12c_combo_est", "s12c_01_combo_est.png", "s12c_02_combo_applied.png", 2.6, (1100, 860), (1623, 904), 0.55, 0.97, 1.02),
         ("s13_done_filter", "s13_01_done_date_filter.png", None, 2.0, (560, 300), (1160, 360), 0.50, 0.97, 1.03),
         ("s14_excel_erp", "s14_01_excel_export_tab.png", None, 2.5, (620, 360), (1080, 560), 0.45, 0.96, 1.03),
         ("s15_backup_warn", "s15_01_backup_warn_top.png", "s16_01_backup_banner_zoom.png", 2.2, (760, 260), (1140, 200), 0.45, 0.97, 1.02),
         ("s18_outro", "s02_01_overview_top.png", None, 2.5, (960, 540), (960, 540), 0.99, 1.02, 0.95),
     ]
 
+    import sys as _sys
+    only = set(_sys.argv[1:])  # 可指定只重建部分片段，例：python build_ui_segments.py s12b_pallet_bind s12c_combo_est
     for seg_id, b_name, a_name, dur, c_from, c_to, clk, zs, ze in specs:
+        if only and seg_id not in only:
+            continue
         b_path = BURST_DIR / b_name
         a_path = (BURST_DIR / a_name) if a_name else None
         render_transition_clip(seg_id, b_path, a_path, dur, c_from, c_to, clk, zs, ze)

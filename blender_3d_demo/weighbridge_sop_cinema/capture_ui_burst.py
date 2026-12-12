@@ -168,6 +168,52 @@ def main() -> None:
             page.wait_for_timeout(150)
             snap(page, "s12_02_pkg_pallet_masters.png", pkg_master)
 
+        # S12b (v1.1.3+): 成品綁定棧板＋每板裝載數 → 即時預覽整板總重
+        pm_card = page.locator("#pkg-master-section")
+        pm_card.scroll_into_view_if_needed()
+        page.fill("#pm-name", "NSE-115A")
+        page.select_option("#pm-kind", "產品包材")
+        page.fill("#pm-weight", "209")
+        page.fill("#pm-tare", "10")
+        page.fill("#pm-note", "PENE6 淨209+桶10")
+        page.locator("#pm-weight").dispatch_event("input")
+        page.select_option("#pm-pallet-name", "塑膠棧板")
+        page.fill("#pm-per-pallet", "4")
+        page.locator("#pm-per-pallet").dispatch_event("input")
+        page.wait_for_timeout(200)
+        snap(page, "s12b_01_pm_bind_preview.png", pm_card)
+        page.click("#pm-save-btn")
+        page.wait_for_timeout(250)
+        snap(page, "s12b_02_pm_bind_saved.png", pm_card)
+
+        # S12c (v1.1.3+): 小包材結案抽屜 → 🪵 整板整合預估 → ⚡ 一鍵帶入預估棧板扣重
+        page.click('[data-tab="ops"]')
+        page.wait_for_selector("#panel-ops:not(.hidden)")
+        page.wait_for_timeout(150)
+        page.locator("#inplant-tbody tr", has_text="小包材").locator("[data-co]").click()
+        page.wait_for_selector("#co-pkg-box:not(.hidden)")
+        page.fill("#co-gross", "10300")
+        page.locator("#co-gross").dispatch_event("input")
+        page.evaluate(
+            """() => {
+              pkgRows = [
+                { orderNo: 'ESXM109-20261209001', prod: 'NSE-115A', qty: '8', expr: '209*8', weight: 1672 },
+                { orderNo: 'ESXM109-20261209003', prod: 'NSE-115A', qty: '4', expr: '209*4', weight: 836 }
+              ];
+              renderPkgRows();
+              updateCoPreview();
+            }"""
+        )
+        page.wait_for_selector("#pkg-combo-est:not(.hidden)")
+        page.locator("#pkg-combo-est").scroll_into_view_if_needed()
+        page.wait_for_timeout(200)
+        snap(page, "s12c_01_combo_est.png", page.locator("#co-drawer"))
+        page.click("#pkg-apply-combo-deduct-btn")
+        page.wait_for_timeout(200)
+        snap(page, "s12c_02_combo_applied.png", page.locator("#co-drawer"))
+        page.click("#co-cancel-btn")
+        page.wait_for_timeout(150)
+
         # S14: Excel 匯出與 ERP 回填頁籤
         page.click('[data-tab="excel"]')
         page.wait_for_selector("#panel-excel:not(.hidden)")

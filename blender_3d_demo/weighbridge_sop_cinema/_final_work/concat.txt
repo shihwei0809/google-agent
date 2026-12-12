@@ -11,6 +11,8 @@ file 'C:/GOOGLE ANGET/blender_3d_demo/weighbridge_sop_cinema/_final_work/s09_fin
 file 'C:/GOOGLE ANGET/blender_3d_demo/weighbridge_sop_cinema/_final_work/s10_final.mp4'
 file 'C:/GOOGLE ANGET/blender_3d_demo/weighbridge_sop_cinema/_final_work/s11_final.mp4'
 file 'C:/GOOGLE ANGET/blender_3d_demo/weighbridge_sop_cinema/_final_work/s12_final.mp4'
+file 'C:/GOOGLE ANGET/blender_3d_demo/weighbridge_sop_cinema/_final_work/s12b_final.mp4'
+file 'C:/GOOGLE ANGET/blender_3d_demo/weighbridge_sop_cinema/_final_work/s12c_final.mp4'
 file 'C:/GOOGLE ANGET/blender_3d_demo/weighbridge_sop_cinema/_final_work/s13_final.mp4'
 file 'C:/GOOGLE ANGET/blender_3d_demo/weighbridge_sop_cinema/_final_work/s14_final.mp4'
 file 'C:/GOOGLE ANGET/blender_3d_demo/weighbridge_sop_cinema/_final_work/s15_final.mp4'

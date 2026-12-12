@@ -1,5 +1,20 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-12 地磅教學片升級 v1.1.4：新增整板整合預估 2 鏡 + F25 補錄)
+* **專案位置**：`blender_3d_demo\weighbridge_sop_cinema\`
+* **已完成**：
+  1. 依系統實際版本 **v1.1.4**（12-11 晚間 commit 26dfb1c：空櫃差警告門檻可自訂）升級教學片，18 鏡 → **20 鏡**：
+     - 新增 `s12b`（成品綁定棧板＋每板裝載數 → 整板總重即時預覽 → 列表綠色整板徽章）、`s12c`（結案 🪵 整板整合預估 → ⚡ 一鍵帶入預估棧板扣重）。
+     - `s07` 字幕改「空櫃差警告門檻可自訂」；片尾改 v1.1.4。
+  2. `capture_ui_burst.py` 新增 s12b/s12c 連拍；`build_ui_segments.py` 支援 `python build_ui_segments.py <seg_id...>` 只重建指定片段。
+  3. `auto_colab_patch_and_build.py` 泛化為讀 JSON 清單：`python auto_colab_patch_and_build.py weighbridge_v114_patch_jobs.json`，自動依 jobs 名稱覆蓋音檔並重組成片。
+  4. 成片：`鴻勝地磅過磅記錄系統_操作教學正式版.mp4`（95.84s、54.5 MB，F25 BreezyVoice 全 20 鏡）。
+* **避坑指南**：
+  - Colab 下載時 Playwright `download.save_as` 與 CDP `setDownloadBehavior` 會搶同一暫存檔 → ENOENT 讓程序 exit 1（實際 zip 已到手）；已加 try/except 改由 DL_DIR 掃描接手。
+  - PowerShell 用 `| Select-String` 管線接 Python 輸出會觸發 OSError Errno 22，改用 `*> file.log` 再讀檔。
+  - **已確認（地磅系統本體）**：三軌 HTML 的 `const APP_VERSION` 已同步修正為 `v1.1.4` 並重推 Cloudflare Pages；`🪵 整板整合預估` 的 `sum + estPalletW` 經核對 `presetGrossExpr`（`(${unitWeight}+${tw})*${qty}`）已內含空桶重，算式本身正確不需重複加計。
+
+---
 ## 今日進度與交接事項 (2026-12-11 Vertex AI 抵用金總帳整合、地磅過磅記錄系統 v1.1.3 成品＋棧板整合預估上雲、雙軌教學片與手冊)
 * **專案位置**：`blender_3d_demo\vertex_ledger.py`、`blender_3d_demo\weighbridge_sop_cinema\`、`地磅過磅記錄\`
 * **已完成開發與驗證**：

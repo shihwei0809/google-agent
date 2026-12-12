@@ -20,6 +20,10 @@
    - **混合雙軌策略（方案 A）**：將 `Shot 01 / 05 / 08` 情境分鏡透過 `auto_upload_flow.py --theme bpm_all` 批次送進 Google Flow（共 90 點）；核心 BPM 表單操作 (`Shot 02, 03, 04, 06, 07`) 由 Python 原圖高清放大＋動態紅框導覽，確保代碼與數字 100% 清晰銳利。
    - **全 Flow 概念動畫版（方案 C）**：由 `build_bpm_plan_c_video.py` 複用上述 3 支 Flow 實片並補齊 `C02 / C03 / C05` 三段 3D 概念分鏡，產出 6 鏡全 Flow 概念總片 (`bpm_sop_plan_c/`)，支援滿版電影字幕、3 秒封面/封底、`0.4s xfade` 轉場與 BGM 自動語音閃避。
    - **路線 B 電影混剪終極版 (`--cinema`) 與免費 Colab T4 語音克隆**：支援整合 `bpm_sop/flow_clips/b01_intro_flow.mp4`、`b02_bridge_flow.mp4`、`b03_outro_flow.mp4` 主角微電影過場，並透過 `一鍵開啟Colab_T4配音工作站.bat` 直接使用免費 Google Colab T4 GPU（可選 **BreezyVoice** 台灣國語或 **VoxCPM2** 48kHz）克隆真人配音。
+5. **⚖️ 鴻勝地磅過磅記錄系統 v1.1.4 路線 B 教學片 (`weighbridge_sop_cinema/`)**：
+   - Veo 3.1 實景 4 鏡 × Playwright 連拍 UI 16 鏡，共 20 鏡 F25 BreezyVoice 台灣國語配音＋膠囊字幕＋BGM 閃避。
+   - v1.1.4 新增 `s12b`（成品綁定棧板＋每板裝載數）、`s12c`（結案整板整合預估＋一鍵帶入棧板扣重），空櫃差警告門檻改為可自訂。
+   - 系統改版補鏡流程：`capture_ui_burst.py` → `build_ui_segments.py [seg_id...]` → `auto_colab_patch_and_build.py <patch_jobs.json>`（自動補錄配音並重組成片）。
 
 ---
 
@@ -44,6 +48,8 @@ blender_3d_demo/
 ├── bpm_storyboard_studio.html                       # BPM 報銷單方案 A / 方案 C 分鏡管理與教學播放工作台
 ├── bpm_sop/                                         # 方案 A & 路線 B 工作目錄（figures / flow_frames / flow_clips / audio / 總片 / BPM_Flow_Agent_電影混剪指令包.md）
 ├── bpm_sop_plan_c/                                  # 方案 C 工作目錄（flow_frames / new_flow_frames / flow_clips / 總片）
+├── weighbridge_sop_cinema/                          # 地磅系統 v1.1.4 路線 B 教學片（capture_ui_burst / build_ui_segments / auto_colab_patch_and_build / build_final_video）
+├── vertex_ledger.py                                 # Vertex AI 抵用金共用記帳模組（寫入 vertex_api_usage_log.json）
 ├── generate_warehouse_3d.py                         # Blender 無頭腳本：生成智慧倉庫 .blend / .glb
 ├── generate_fpv_white_model.py                      # Blender 無頭腳本：算圖輸出 FPV 白模 MP4/首尾幀
 ├── blender_mcp_addon.py                             # Blender MCP 外掛腳本 (Socket localhost:9876)

@@ -1,10 +1,13 @@
 """100% 零人工介入全自動補丁管線：
-透過本機 Chrome CDP (Port 9222) 開啟 Colab T4 BreezyVoice，自動上傳 f25_ref_clean.wav + weighbridge_v112_patch_jobs.json，
-下載後自動覆蓋 voice_f25_breezy/s10.mp3 與 s12.mp3 並重組最終 1080p 成片。
+透過本機 Chrome CDP (Port 9222) 開啟 Colab T4 BreezyVoice，自動上傳 f25_ref_clean.wav + 補丁 jobs JSON，
+下載後自動覆蓋 voice_f25_breezy/<name>.mp3（依 JSON jobs 清單）並重組最終 1080p 成片。
+
+用法：python auto_colab_patch_and_build.py [jobs.json]（預設 weighbridge_v114_patch_jobs.json）
 """
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import time
@@ -26,7 +29,8 @@ WORK_DIR = BASE_DIR / "_colab_patch_work"
 DL_DIR = WORK_DIR / "dl"
 F25_DIR = BASE_DIR / "voice_f25_breezy"
 REF_WAV = BASE_DIR / "f25_ref_clean.wav"
-JOBS_JSON = BASE_DIR / "weighbridge_v112_patch_jobs.json"
+JOBS_JSON = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else BASE_DIR / "weighbridge_v114_patch_jobs.json"
+EXPECTED = [f"{j['name']}.mp3" for j in json.loads(JOBS_JSON.read_text(encoding="utf-8"))["jobs"]] if JOBS_JSON.exists() else []
 
 COLAB_URL = "https://colab.research.google.com/github/shihwei0809/google-agent/blob/main/.agents/skills/sop-cinema-video/templates/colab_t4_voice_clone.ipynb"
 
@@ -134,8 +138,11 @@ def main() -> None:
         def _on_download(dl):
             dst = DL_DIR / dl.suggested_filename
             print(f"[Download] 攔截下載：{dl.suggested_filename} -> {dst}", flush=True)
-            dl.save_as(str(dst))
-            dl_holder.append(dst)
+            try:
+                dl.save_as(str(dst))
+                dl_holder.append(dst)
+            except Exception as e:  # CDP setDownloadBehavior 已同時寫入 DL_DIR，暫存檔被搬走時 save_as 會 ENOENT，交由 find_downloaded_zip 接手
+                print(f"[Download] save_as 略過（{e.__class__.__name__}），改由 DL_DIR 掃描接手", flush=True)
 
         pg.on("download", _on_download)
 
@@ -160,7 +167,7 @@ def main() -> None:
                     try:
                         finp = fr.locator('input[type="file"]')
                         if finp.count() > 0:
-                            print("[Upload] 偵測到 Cell 3 上傳元件，自動送入 f25_ref_clean.wav + weighbridge_v112_patch_jobs.json ...", flush=True)
+                            print(f"[Upload] 偵測到 Cell 3 上傳元件，自動送入 f25_ref_clean.wav + {JOBS_JSON.name} ...", flush=True)
                             finp.first.set_input_files([str(REF_WAV), str(JOBS_JSON)])
                             uploaded_done = True
                             print("[Upload] 上傳完成！", flush=True)
@@ -182,7 +189,7 @@ def main() -> None:
 
             if time.time() - last_log >= 25:
                 last_log = time.time()
-                st = "已自動上傳 2 句補丁，T4 正在跑 BreezyVoice + Whisper 挑音..." if uploaded_done else "T4 正在初始化環境，等待 Cell 3 上傳框..."
+                st = f"已自動上傳 {len(EXPECTED)} 句補丁，T4 正在跑 BreezyVoice + Whisper 挑音..." if uploaded_done else "T4 正在初始化環境，等待 Cell 3 上傳框..."
                 print(f"[Progress] {int(time.time() - start_ts)}s | {st}", flush=True)
 
             time.sleep(2.5)
@@ -196,16 +203,17 @@ def main() -> None:
     with zipfile.ZipFile(zip_path, "r") as zf:
         for member in zf.namelist():
             name = Path(member).name
-            if name in ("s10.mp3", "s12.mp3"):
+            if name in EXPECTED:
                 target = F25_DIR / name
                 target.write_bytes(zf.read(member))
                 updated.append(name)
                 print(f"  -> 覆蓋補丁音檔：{target.name}", flush=True)
 
-    if len(updated) < 2:
-        raise RuntimeError(f"補丁 ZIP 內缺少 s10.mp3 / s12.mp3，僅找到：{updated}")
+    missing = sorted(set(EXPECTED) - set(updated))
+    if missing:
+        raise RuntimeError(f"補丁 ZIP 內缺少 {missing}，僅找到：{updated}")
 
-    print("\n[VideoBuild] 重新合成 v1.1.2 + F25 完整補丁正式版 ...", flush=True)
+    print("\n[VideoBuild] 重新合成 F25 完整補丁正式版 ...", flush=True)
     subprocess.run([sys.executable, str(BASE_DIR / "build_final_video.py")], check=True)
 
 
