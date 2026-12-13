@@ -1,0 +1,13 @@
+{
+  "name": "鴻勝數位作業啟動台",
+  "short_name": "鴻勝啟動台",
+  "description": "全廠數位作業系統單一共用入口（支援個人釘選、角色分組與機密系統密碼鎖定）",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#2563eb",
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

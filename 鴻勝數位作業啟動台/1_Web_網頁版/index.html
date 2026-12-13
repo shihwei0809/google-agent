@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#2563eb" />
+  <title>鴻勝數位作業啟動台</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-2: #1e293b;
+      --border: #263248;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --primary-fg: #ffffff;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --success: #10b981;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+    html[data-theme="light"] {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --card-2: #f8fafc;
+      --border: #cbd5e1;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-fg: #ffffff;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --success: #059669;
+      --shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    button, input, select { font-family: inherit; font-size: inherit; color: var(--fg); }
+    .hidden { display: none !important; }
+    .container { max-width: 1140px; margin: 0 auto; padding: 18px 16px 64px; }
+
+    /* PWA Install & Update Banners */
+    .top-banner {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 16px; font-size: 13px; border-bottom: 1px solid var(--border);
+    }
+    #pwa-install-banner { background: linear-gradient(90deg, #1d4ed8, #2563eb); color: #fff; }
+    #updateBanner { background: var(--success); color: #fff; cursor: pointer; justify-content: center; font-weight: 600; }
+
+    /* Header */
+    .header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-logo {
+      width: 42px; height: 42px; border-radius: 12px; background: var(--primary); color: var(--primary-fg);
+      display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; flex-shrink: 0;
+    }
+    .brand-title { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+    .brand-sub { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    /* Buttons & Inputs */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 7px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--card); color: var(--fg); font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .btn:hover { border-color: var(--primary); }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-warn { border-color: var(--warning); color: var(--warning); background: var(--card); }
+    .btn-danger { border-color: var(--danger); color: var(--danger); background: transparent; }
+    .btn-sm { padding: 5px 9px; border-radius: 8px; font-size: 12px; }
+    .input, .select {
+      width: 100%; padding: 9px 12px; border-radius: 10px;
+      background: var(--card); border: 1px solid var(--border); color: var(--fg); outline: none;
+    }
+    .input:focus, .select:focus { border-color: var(--primary); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+    /* Notice Bar */
+    .notice-bar {
+      margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); font-size: 13px;
+    }
+    .notice-tag {
+      padding: 2px 7px; border-radius: 6px; background: var(--primary); color: var(--primary-fg);
+      font-size: 11px; font-weight: 700; flex-shrink: 0;
+    }
+
+    /* Controls & Role Tabs */
+    .controls { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .role-tabs { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding-bottom: 4px; white-space: nowrap; }
+    .pill {
+      padding: 6px 13px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card); color: var(--fg); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .pill:hover { border-color: var(--primary); }
+    .pill.active { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); }
+
+    /* Sections & Grids */
+    .section { margin-top: 20px; }
+    .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .section-title { margin: 0; font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+    .section-meta { font-size: 12px; color: var(--muted); }
+
+    .pinned-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 10px; }
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+    .dock-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+
+    /* Cards */
+    .app-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 15px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+      transition: transform .15s, border-color .15s, box-shadow .15s;
+    }
+    .app-card:hover { transform: translateY(-2px); border-color: var(--primary); box-shadow: var(--shadow); }
+    .app-card.locked-card { border-style: dashed; border-color: var(--warning); }
+    .pin-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px;
+      display: flex; align-items: center; gap: 10px; cursor: pointer; transition: border-color .15s, transform .15s;
+    }
+    .pin-card:hover { border-color: var(--primary); transform: translateY(-1px); }
+    .icon-box {
+      width: 44px; height: 44px; border-radius: 12px; background: var(--card-2);
+      display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0;
+    }
+    .icon-box-sm { width: 36px; height: 36px; border-radius: 10px; font-size: 18px; }
+    .icon-box-lg { width: 58px; height: 58px; border-radius: 16px; font-size: 28px; }
+    .app-name { margin: 0; font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .app-desc { margin: 4px 0 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .card-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding-top: 10px; border-top: 1px solid var(--border);
+    }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 6px;
+      background: var(--card-2); color: var(--muted); font-size: 11px; font-weight: 600;
+    }
+    .badge-warn { color: var(--warning); }
+    .star-btn {
+      background: none; border: none; font-size: 16px; cursor: pointer; padding: 2px 4px; color: var(--muted); line-height: 1;
+    }
+    .star-btn.pinned { color: var(--warning); }
+
+    /* Dock Card */
+    .dock-card {
+      position: relative; background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px 12px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px;
+      transition: transform .15s, border-color .15s;
+    }
+    .dock-card:hover { transform: translateY(-2px); border-color: var(--primary); }
+    .dock-card.locked-card { border-style: dashed; border-color: var(--warning); }
+    .dock-card .star-btn { position: absolute; top: 8px; right: 8px; }
+
+    /* Modals */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); z-index: 60;
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal {
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+      width: 100%; max-width: 420px; padding: 20px; box-shadow: var(--shadow);
+    }
+    .modal-lg { max-width: 720px; max-height: 88vh; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 14px 18px; border-bottom: 1px solid var(--border);
+    }
+    .modal-body { padding: 16px 18px; overflow-y: auto; flex: 1; }
+    .modal-foot {
+      padding: 12px 18px; border-top: 1px solid var(--border); background: var(--card-2);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; font-size: 12px; }
+    .field label { color: var(--muted); font-weight: 600; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .admin-row {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 12px;
+    }
+    .admin-row:last-child { border-bottom: none; }
+    .chk-chip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px;
+      border-radius: 8px; border: 1px solid var(--border); cursor: pointer;
+    }
+    .chk-chip.warn { border-color: var(--warning); color: var(--warning); }
+
+    /* Footer signature */
+    .footer-sign {
+      position: fixed; right: 12px; bottom: 8px; z-index: 20;
+      padding: 4px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--border);
+      font-size: 11px; color: var(--muted); opacity: 0.9;
+    }
+    #toast {
+      position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 80;
+      padding: 9px 16px; border-radius: 12px; background: var(--primary); color: #fff;
+      font-size: 13px; font-weight: 600; box-shadow: var(--shadow);
+      opacity: 0; pointer-events: none; transition: opacity .2s;
+    }
+  </style>
+</head>
+<body>
+  <!-- PWA 安裝橫幅（強制可關閉） -->
+  <div id="pwa-install-banner" class="top-banner hidden">
+    <span>📱 安裝「鴻勝數位作業啟動台」到桌面，一個圖示直達全部系統</span>
+    <div style="display:flex; gap:8px;">
+      <button id="pwa-install-btn" type="button" class="btn btn-sm" style="background:#fff; color:#1d4ed8; border:none;">立即安裝</button>
+      <button id="pwa-dismiss-btn" type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.18); color:#fff; border-color:rgba(255,255,255,0.35);">稍後</button>
+    </div>
+  </div>
+
+  <!-- PWA 新版本自動更新橫幅 -->
+  <div id="updateBanner" class="top-banner hidden">
+    🎉 系統已發布新版本！點擊此處立即更新 🔄
+  </div>
+
+  <div class="container">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-logo">鴻</div>
+        <div style="min-width:0;">
+          <h1 id="hub-title" class="brand-title">鴻勝數位作業啟動台</h1>
+          <p id="hub-subtitle" class="brand-sub">全廠 PWA 單一入口｜點圖示即開、免裝十幾個 App</p>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button id="btn-relock" type="button" class="btn btn-warn hidden">🔒 全部重新上鎖</button>
+        <button id="btn-view" type="button" class="btn">視圖：卡片模式</button>
+        <button id="btn-theme" type="button" class="btn">🌗 主題</button>
+        <button id="btn-qr-hub" type="button" class="btn">📱 分享 QR</button>
+        <button id="btn-admin" type="button" class="btn">⚙️ 管理設定</button>
+      </div>
+    </header>
+
+    <div id="notice-bar" class="notice-bar hidden">
+      <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+        <span class="notice-tag">公告</span>
+        <span id="notice-text" style="overflow:hidden; text-overflow:ellipsis;"></span>
+      </div>
+      <button id="btn-close-notice" type="button" class="star-btn" title="暫時隱藏">✕</button>
+    </div>
+
+    <div class="controls">
+      <input id="search-input" type="text" class="input" placeholder="搜尋系統名稱、關鍵字（例：地磅、QC、儲位、IPA、SOP...）" />
+      <div id="role-tabs" class="role-tabs"></div>
+    </div>
+
+    <section id="pinned-section" class="section hidden">
+      <div class="section-head">
+        <h2 class="section-title">⭐ 我的常用釘選（本機記憶・每人獨立）</h2>
+        <span id="pinned-count" class="section-meta"></span>
+      </div>
+      <div id="pinned-grid" class="pinned-grid"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2 id="main-heading" class="section-title">全部作業系統</h2>
+        <span id="main-count" class="section-meta"></span>
+      </div>
+      <div id="main-grid" class="card-grid"></div>
+    </section>
+  </div>
+
+  <!-- 解鎖機密系統密碼彈窗 -->
+  <div id="unlock-bg" class="modal-bg hidden">
+    <div class="modal">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+        <strong id="unlock-title" style="font-size:15px;">🔒 輸入授權密碼</strong>
+        <button id="unlock-close" type="button" class="star-btn">✕</button>
+      </div>
+      <p style="margin:0 0 12px; font-size:12px; color:var(--muted);">
+        此系統網址由後端受保護，未驗證前不會傳送至瀏覽器。驗證通過後立即開啟。
+      </p>
+      <div class="field">
+        <input id="unlock-pin" type="password" autocomplete="off" class="input" placeholder="請輸入授權密碼" />
+        <div id="unlock-err" class="hidden" style="color:var(--danger); font-size:12px; margin-top:4px;"></div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button id="unlock-cancel" type="button" class="btn" style="flex:1;">取消</button>
+        <button id="unlock-submit" type="button" class="btn btn-primary" style="flex:1;">驗證並開啟 🔓</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 管理者登入彈窗 -->
+  <div id="admin-login-bg" class="modal-bg hidden">
+    <div class="modal">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+        <strong style="font-size:15px;">⚙️ 管理者驗證</strong>
+        <button id="admin-login-close" type="button" class="star-btn">✕</button>
+      </div>
+      <p style="margin:0 0 12px; font-size:12px; color:var(--muted);">請輸入管理者密碼以開啟鎖定設定、系統上下架與公告管理。</p>
+      <div class="field">
+        <input id="admin-pin-input" type="password" autocomplete="off" class="input" placeholder="請輸入管理者密碼" />
+        <div id="admin-login-err" class="hidden" style="color:var(--danger); font-size:12px; margin-top:4px;"></div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button id="admin-login-cancel" type="button" class="btn" style="flex:1;">取消</button>
+        <button id="admin-login-submit" type="button" class="btn btn-primary" style="flex:1;">進入管理設定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 平台管理設定面板 -->
+  <div id="settings-bg" class="modal-bg hidden">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <div>
+          <strong style="font-size:15px;">⚙️ 平台管理設定（Cloudflare D1 即時生效）</strong>
+          <div style="font-size:12px; color:var(--muted);">勾選「鎖定」後，公開 API 立即剝除該系統連結</div>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button id="btn-admin-logout" type="button" class="btn btn-sm btn-danger">登出管理</button>
+          <button id="settings-close" type="button" class="star-btn">✕</button>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:6px; padding:10px 18px; border-bottom:1px solid var(--border); overflow-x:auto;">
+        <button type="button" data-stab="locks" class="pill active">🔒 選擇鎖定與上下架</button>
+        <button type="button" data-stab="add" class="pill">＋ 新增／編輯系統</button>
+        <button type="button" data-stab="security" class="pill">🔑 密碼與公告設定</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Tab 1: 系統鎖定清單 -->
+        <div id="stab-locks">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+            <span id="lock-summary" style="font-size:12px; color:var(--muted);"></span>
+            <input id="settings-search" type="text" class="input" style="max-width:220px; padding:6px 10px; font-size:12px;" placeholder="篩選系統..." />
+          </div>
+          <div id="settings-app-list" style="border:1px solid var(--border); border-radius:12px; overflow:hidden;"></div>
+        </div>
+
+        <!-- Tab 2: 新增 / 編輯系統 -->
+        <div id="stab-add" class="hidden">
+          <input id="edit-app-id" type="hidden" />
+          <div class="grid-2">
+            <div class="field">
+              <label>系統名稱 *</label>
+              <input id="new-name" type="text" class="input" placeholder="例：危物新倉工程進度看板" />
+            </div>
+            <div class="field">
+              <label>系統網址 *</label>
+              <input id="new-url" type="url" class="input mono" placeholder="https://example.pages.dev" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>所屬分組</label>
+              <select id="new-role" class="select">
+                <option value="ops">🚚 現場與倉管</option>
+                <option value="qc">🧪 品管與檢驗</option>
+                <option value="plan">📊 排程與報表</option>
+                <option value="edu">🎓 教育與行政</option>
+              </select>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label>圖示 Emoji</label>
+                <input id="new-icon" type="text" class="input" value="🚀" />
+              </div>
+              <div class="field">
+                <label>標籤</label>
+                <input id="new-badge" type="text" class="input" placeholder="例：v1.0" />
+              </div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>一句話說明</label>
+              <input id="new-desc" type="text" class="input" placeholder="讓同仁一眼看懂這套系統做什麼" />
+            </div>
+            <div class="field">
+              <label>排序權重（越小越前面）</label>
+              <input id="new-sort" type="number" class="input" value="100" />
+            </div>
+          </div>
+          <div class="grid-2" style="margin-bottom:12px;">
+            <label class="chk-chip warn">
+              <input id="new-locked" type="checkbox" />
+              <span>🔒 設為密碼鎖定（未驗證不輸出網址）</span>
+            </label>
+            <input id="new-custom-pin" type="password" autocomplete="new-password" class="input mono" placeholder="個別密碼（留空＝共用解鎖碼）" />
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button id="btn-save-app" type="button" class="btn btn-primary">💾 儲存至雲端啟動台</button>
+            <button id="btn-reset-app-form" type="button" class="btn">清空表單</button>
+          </div>
+        </div>
+
+        <!-- Tab 3: 密碼與公告 -->
+        <div id="stab-security" class="hidden">
+          <div class="grid-2">
+            <div class="field">
+              <label>更新共用解鎖密碼（留空不變更）</label>
+              <input id="cfg-unlock-pin" type="password" autocomplete="new-password" class="input mono" placeholder="輸入新密碼以覆寫" />
+            </div>
+            <div class="field">
+              <label>更新管理者密碼（留空不變更）</label>
+              <input id="cfg-admin-pin" type="password" autocomplete="new-password" class="input mono" placeholder="輸入新密碼以覆寫" />
+            </div>
+          </div>
+          <div class="field">
+            <label>全廠頂部公告列（留空即隱藏）</label>
+            <input id="cfg-notice" type="text" class="input" placeholder="例：地磅系統已升級 v1.1.5..." />
+          </div>
+          <button id="btn-save-security" type="button" class="btn btn-primary">💾 儲存密碼與公告設定</button>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <span style="color:var(--muted);">所有變更皆以單筆原子 SQL 寫入 hs-material-report-db</span>
+        <button id="settings-done" type="button" class="btn btn-primary btn-sm">完成關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR 分享彈窗 -->
+  <div id="qr-bg" class="modal-bg hidden">
+    <div class="modal" style="text-align:center;">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+        <strong id="qr-title" style="font-size:15px;">📱 分享連結</strong>
+        <button id="qr-close" type="button" class="star-btn">✕</button>
+      </div>
+      <div style="background:#fff; padding:12px; border-radius:14px; display:inline-block; margin:6px 0;">
+        <img id="qr-img" alt="QR Code" width="200" height="200" style="display:block;" />
+      </div>
+      <div id="qr-url" class="mono" style="font-size:12px; color:var(--muted); word-break:break-all; margin:8px 0 14px;"></div>
+      <div style="display:flex; gap:8px;">
+        <button id="qr-copy" type="button" class="btn btn-primary" style="flex:1;">📋 複製網址</button>
+        <a id="qr-open" href="#" target="_blank" rel="noopener" class="btn" style="flex:1;">直接開啟 ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="footer-sign" class="footer-sign">v1.0.0 ｜ 製作人 shihwei0809 ｜ Web 網頁版（連線雲端 D1）</div>
+
+  <script>
+    const APP_VERSION = 'v1.0.0';
+    const PIN_STORAGE_KEY = 'hs_hub_pinned_v1';
+    const VIEW_STORAGE_KEY = 'hs_hub_view_v1';
+    const THEME_STORAGE_KEY = 'hs_hub_theme_v1';
+    const UNLOCK_SESSION_KEY = 'hs_hub_unlocked_v1';
+    const ADMIN_TOKEN_KEY = 'hs_hub_admin_token_v1';
+
+    const ROLES = [
+      { id: 'all', label: '全部系統' },
+      { id: 'ops', label: '🚚 現場與倉管' },
+      { id: 'qc', label: '🧪 品管與檢驗' },
+      { id: 'plan', label: '📊 排程與報表' },
+      { id: 'edu', label: '🎓 教育與行政' },
+    ];
+
+    const $ = (id) => document.getElementById(id);
+
+    let state = {
+      apps: [],
+      adminApps: [],
+      role: 'all',
+      q: '',
+      view: localStorage.getItem(VIEW_STORAGE_KEY) || 'card',
+      pinned: JSON.parse(localStorage.getItem(PIN_STORAGE_KEY) || '["wb","recycle","qc","rack","wi"]'),
+      unlocked: JSON.parse(sessionStorage.getItem(UNLOCK_SESSION_KEY) || '{}'),
+      adminToken: sessionStorage.getItem(ADMIN_TOKEN_KEY) || '',
+      notice: '',
+    };
+    let pendingUnlockId = null;
+
+    // 讀取網址 ?role=ops 等分部門入口參數
+    const urlRole = new URLSearchParams(location.search).get('role');
+    if (urlRole && ROLES.some((r) => r.id === urlRole)) state.role = urlRole;
+
+    // 主題初始化
+    const savedTheme = localStorage.getItem(THEME_STORAGE_KEY) || 'dark';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function showToast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.style.opacity = '1';
+      clearTimeout(t._tm);
+      t._tm = setTimeout(() => { t.style.opacity = '0'; }, 2200);
+    }
+
+    function isLockedNow(a) {
+      return Boolean(a.locked && !state.unlocked[a.id]);
+    }
+
+    function resolvedUrl(a) {
+      return a.locked ? (state.unlocked[a.id] || null) : a.url;
+    }
+
+    async function loadHub() {
+      try {
+        const res = await fetch('https://hs-work-hub.pages.dev/api/hub', { cache: 'no-store' });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || '載入失敗');
+        state.apps = data.apps || [];
+        $('hub-title').textContent = data.title || '鴻勝數位作業啟動台';
+        $('hub-subtitle').textContent = data.subtitle || '';
+        state.notice = data.notice || '';
+        if (state.notice) {
+          $('notice-text').textContent = state.notice;
+          $('notice-bar').classList.remove('hidden');
+        } else {
+          $('notice-bar').classList.add('hidden');
+        }
+        render();
+      } catch (err) {
+        showToast('無法連線至雲端資料庫：' + err.message);
+      }
+    }
+
+    function renderRoleTabs() {
+      $('role-tabs').innerHTML = ROLES.map((r) => {
+        const cnt = r.id === 'all' ? state.apps.length : state.apps.filter((a) => a.role === r.id).length;
+        return `<button type="button" data-role="${r.id}" class="pill ${state.role === r.id ? 'active' : ''}">${esc(r.label)} <span style="opacity:.72">${cnt}</span></button>`;
+      }).join('');
+      document.querySelectorAll('[data-role]').forEach((btn) => {
+        btn.onclick = () => { state.role = btn.dataset.role; render(); };
+      });
+    }
+
+    function renderPinned() {
+      const list = state.apps.filter((a) => state.pinned.includes(a.id));
+      const hide = list.length === 0 || state.q.trim().length > 0;
+      $('pinned-section').classList.toggle('hidden', hide);
+      if (hide) return;
+      $('pinned-count').textContent = `${list.length} 個系統`;
+      $('pinned-grid').innerHTML = list.map((a) => {
+        const locked = isLockedNow(a);
+        const url = resolvedUrl(a);
+        return `
+          <div class="pin-card" ${locked ? `data-unlock="${esc(a.id)}"` : `data-open="${esc(url)}"`}>
+            <div class="icon-box icon-box-sm">${locked ? '🔒' : esc(a.icon)}</div>
+            <div style="min-width:0; flex:1;">
+              <div style="font-size:13px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(a.name)}</div>
+              <div style="font-size:11px; color:${locked ? 'var(--warning)' : 'var(--muted)'};">${locked ? '需密碼解鎖' : esc(a.badge || '常用')}</div>
+            </div>
+            <button type="button" data-pin="${esc(a.id)}" class="star-btn pinned" title="取消釘選">★</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMain() {
+      const kw = state.q.trim().toLowerCase();
+      const list = state.apps.filter((a) => {
+        if (state.role !== 'all' && a.role !== state.role) return false;
+        if (kw && !(a.name.toLowerCase().includes(kw) || (a.desc || '').toLowerCase().includes(kw) || (a.badge || '').toLowerCase().includes(kw))) return false;
+        return true;
+      });
+
+      const roleObj = ROLES.find((r) => r.id === state.role) || ROLES[0];
+      $('main-heading').textContent = kw ? `搜尋結果：「${state.q}」` : roleObj.label;
+      $('main-count').textContent = `共 ${list.length} 個系統`;
+
+      const grid = $('main-grid');
+      if (state.view === 'dock') {
+        grid.className = 'dock-grid';
+        grid.innerHTML = list.map((a) => {
+          const isPin = state.pinned.includes(a.id);
+          const locked = isLockedNow(a);
+          const url = resolvedUrl(a);
+          return `
+            <div class="dock-card ${locked ? 'locked-card' : ''}">
+              <button type="button" data-pin="${esc(a.id)}" class="star-btn ${isPin ? 'pinned' : ''}" title="釘選">${isPin ? '★' : '☆'}</button>
+              ${locked
+                ? `<button type="button" data-unlock="${esc(a.id)}" class="icon-box icon-box-lg" style="border:none; cursor:pointer;">🔒</button>
+                   <button type="button" data-unlock="${esc(a.id)}" style="background:none; border:none; font-weight:700; font-size:13px; cursor:pointer;">${esc(a.name)}</button>
+                   <span class="badge badge-warn">需密碼</span>`
+                : `<a href="${esc(url)}" target="_blank" rel="noopener" class="icon-box icon-box-lg">${esc(a.icon)}</a>
+                   <a href="${esc(url)}" target="_blank" rel="noopener" style="font-weight:700; font-size:13px;">${esc(a.name)}</a>
+                   <span class="badge">${a.locked ? '🔓 已解鎖' : esc(a.badge || '作業系統')}</span>`
+              }
+            </div>
+          `;
+        }).join('');
+      } else {
+        grid.className = 'card-grid';
+        grid.innerHTML = list.map((a) => {
+          const isPin = state.pinned.includes(a.id);
+          const locked = isLockedNow(a);
+          const url = resolvedUrl(a);
+          return `
+            <div class="app-card ${locked ? 'locked-card' : ''}">
+              <div style="display:flex; align-items:flex-start; gap:12px;">
+                <div class="icon-box">${locked ? '🔒' : esc(a.icon)}</div>
+                <div style="min-width:0; flex:1;">
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                    <h3 class="app-name">${esc(a.name)}</h3>
+                    <button type="button" data-pin="${esc(a.id)}" class="star-btn ${isPin ? 'pinned' : ''}" title="釘選到常用">${isPin ? '★' : '☆'}</button>
+                  </div>
+                  <p class="app-desc">${esc(a.desc)}</p>
+                </div>
+              </div>
+              <div class="card-foot">
+                <span class="badge ${locked ? 'badge-warn' : ''}">${locked ? '🔒 需密碼' : (a.locked ? '🔓 已解鎖' : esc(a.badge || '系統'))}</span>
+                <div style="display:flex; gap:6px;">
+                  ${locked
+                    ? `<button type="button" data-unlock="${esc(a.id)}" class="btn btn-sm btn-warn">🔑 輸入密碼開啟</button>`
+                    : `<button type="button" data-qr="${esc(a.id)}" class="btn btn-sm" title="QR Code">QR</button>
+                       <a href="${esc(url)}" target="_blank" rel="noopener" class="btn btn-sm btn-primary">開啟 ↗</a>`
+                  }
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.querySelectorAll('[data-pin]').forEach((el) => {
+        el.onclick = (e) => {
+          e.stopPropagation();
+          const id = el.dataset.pin;
+          if (state.pinned.includes(id)) {
+            state.pinned = state.pinned.filter((x) => x !== id);
+            showToast('已從常用釘選移除');
+          } else {
+            state.pinned.push(id);
+            showToast('已釘選到上方常用區');
+          }
+          localStorage.setItem(PIN_STORAGE_KEY, JSON.stringify(state.pinned));
+          render();
+        };
+      });
+
+      document.querySelectorAll('[data-unlock]').forEach((el) => {
+        el.onclick = (e) => { e.stopPropagation(); openUnlockModal(el.dataset.unlock); };
+      });
+
+      document.querySelectorAll('[data-open]').forEach((el) => {
+        el.onclick = () => window.open(el.dataset.open, '_blank', 'noopener');
+      });
+
+      document.querySelectorAll('[data-qr]').forEach((el) => {
+        el.onclick = (e) => {
+          e.stopPropagation();
+          const app = state.apps.find((x) => x.id === el.dataset.qr);
+          const url = app ? resolvedUrl(app) : null;
+          if (app && url) openQr(`${app.icon} ${app.name}`, url);
+        };
+      });
+    }
+
+    function render() {
+      renderRoleTabs();
+      renderPinned();
+      renderMain();
+      $('btn-view').textContent = state.view === 'card' ? '視圖：卡片模式' : '視圖：大圖示模式';
+      $('btn-relock').classList.toggle('hidden', Object.keys(state.unlocked).length === 0);
+    }
+
+    // 解鎖流程
+    function openUnlockModal(id) {
+      const app = state.apps.find((x) => x.id === id);
+      if (!app) return;
+      pendingUnlockId = id;
+      $('unlock-title').textContent = `🔒 解鎖：${app.name}`;
+      $('unlock-pin').value = '';
+      $('unlock-err').classList.add('hidden');
+      $('unlock-bg').classList.remove('hidden');
+      setTimeout(() => $('unlock-pin').focus(), 40);
+    }
+
+    function closeUnlockModal() {
+      pendingUnlockId = null;
+      $('unlock-bg').classList.add('hidden');
+    }
+
+    async function submitUnlock() {
+      const pin = $('unlock-pin').value.trim();
+      if (!pin || !pendingUnlockId) return;
+      $('unlock-submit').disabled = true;
+      $('unlock-err').classList.add('hidden');
+      try {
+        const res = await fetch('https://hs-work-hub.pages.dev/api/unlock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ appId: pendingUnlockId, pin }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          $('unlock-err').textContent = data.error || '授權密碼錯誤';
+          $('unlock-err').classList.remove('hidden');
+          return;
+        }
+        state.unlocked[pendingUnlockId] = data.url;
+        sessionStorage.setItem(UNLOCK_SESSION_KEY, JSON.stringify(state.unlocked));
+        const targetUrl = data.url;
+        closeUnlockModal();
+        render();
+        showToast('🔓 驗證通過，已解鎖連結');
+        window.open(targetUrl, '_blank', 'noopener');
+      } catch (e) {
+        $('unlock-err').textContent = '連線失敗，請稍後再試';
+        $('unlock-err').classList.remove('hidden');
+      } finally {
+        $('unlock-submit').disabled = false;
+      }
+    }
+
+    // QR 彈窗
+    function openQr(title, url) {
+      $('qr-title').textContent = title;
+      $('qr-url').textContent = url;
+      $('qr-open').href = url;
+      $('qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=${encodeURIComponent(url)}`;
+      $('qr-bg').classList.remove('hidden');
+    }
+
+    // 管理者認證與設定面板
+    async function openAdminFlow() {
+      if (state.adminToken) {
+        const ok = await loadAdminApps();
+        if (ok) {
+          $('settings-bg').classList.remove('hidden');
+          return;
+        }
+      }
+      $('admin-pin-input').value = '';
+      $('admin-login-err').classList.add('hidden');
+      $('admin-login-bg').classList.remove('hidden');
+      setTimeout(() => $('admin-pin-input').focus(), 40);
+    }
+
+    async function submitAdminLogin() {
+      const pin = $('admin-pin-input').value.trim();
+      if (!pin) return;
+      $('admin-login-submit').disabled = true;
+      $('admin-login-err').classList.add('hidden');
+      try {
+        const res = await fetch('https://hs-work-hub.pages.dev/api/admin/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          $('admin-login-err').textContent = data.error || '管理者密碼錯誤';
+          $('admin-login-err').classList.remove('hidden');
+          return;
+        }
+        state.adminToken = data.token;
+        sessionStorage.setItem(ADMIN_TOKEN_KEY, data.token);
+        $('admin-login-bg').classList.add('hidden');
+        await loadAdminApps();
+        $('settings-bg').classList.remove('hidden');
+      } catch (e) {
+        $('admin-login-err').textContent = '連線失敗';
+        $('admin-login-err').classList.remove('hidden');
+      } finally {
+        $('admin-login-submit').disabled = false;
+      }
+    }
+
+    async function loadAdminApps() {
+      try {
+        const res = await fetch('https://hs-work-hub.pages.dev/api/admin/apps', {
+          headers: { Authorization: `Bearer ${state.adminToken}` },
+          cache: 'no-store',
+        });
+        if (res.status === 401) {
+          state.adminToken = '';
+          sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+          return false;
+        }
+        const data = await res.json();
+        if (!data.ok) return false;
+        state.adminApps = data.apps || [];
+        $('cfg-notice').value = data.config?.notice || '';
+        $('cfg-unlock-pin').value = '';
+        $('cfg-admin-pin').value = '';
+        renderSettingsList();
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function saveAdminApp(payload) {
+      const res = await fetch('https://hs-work-hub.pages.dev/api/admin/app', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${state.adminToken}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || '儲存失敗');
+      return data;
+    }
+
+    function renderSettingsList() {
+      const kw = ($('settings-search').value || '').trim().toLowerCase();
+      const lockedCnt = state.adminApps.filter((a) => a.locked).length;
+      const hiddenCnt = state.adminApps.filter((a) => a.hidden).length;
+      $('lock-summary').textContent = `共 ${state.adminApps.length} 個系統｜已鎖定 ${lockedCnt} 個｜已隱藏 ${hiddenCnt} 個`;
+
+      const rows = state.adminApps.filter((a) => !kw || a.name.toLowerCase().includes(kw));
+      $('settings-app-list').innerHTML = rows.map((a) => `
+        <div class="admin-row">
+          <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+            <span style="font-size:18px;">${esc(a.icon)}</span>
+            <div style="min-width:0;">
+              <div style="font-weight:700;">${esc(a.name)}</div>
+              <div style="color:var(--muted); font-size:11px;">${a.locked ? '🔒 已鎖定（公開 API 隱藏連結）' : '🌐 公開可開啟'}${a.hidden ? '｜已隱藏' : ''}</div>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <label class="chk-chip ${a.locked ? 'warn' : ''}">
+              <input type="checkbox" data-set-lock="${esc(a.id)}" ${a.locked ? 'checked' : ''} />
+              <span>鎖定</span>
+            </label>
+            <input type="password" autocomplete="new-password" data-set-pin="${esc(a.id)}" class="input mono"
+              style="width:128px; padding:4px 8px; font-size:11px; ${a.locked ? '' : 'opacity:0.4;'}"
+              placeholder="${a.hasCustomPin ? '已設獨立密碼' : '個別密碼(選填)'}" ${a.locked ? '' : 'disabled'} />
+            <label class="chk-chip">
+              <input type="checkbox" data-set-hide="${esc(a.id)}" ${a.hidden ? 'checked' : ''} />
+              <span>隱藏</span>
+            </label>
+            <button type="button" data-edit-app="${esc(a.id)}" class="btn btn-sm">編輯</button>
+            <button type="button" data-del-app="${esc(a.id)}" class="btn btn-sm btn-danger">刪</button>
+          </div>
+        </div>
+      `).join('');
+
+      document.querySelectorAll('[data-set-lock]').forEach((chk) => {
+        chk.onchange = async () => {
+          const app = state.adminApps.find((x) => x.id === chk.dataset.setLock);
+          if (!app) return;
+          try {
+            await saveAdminApp({ ...app, locked: chk.checked });
+            if (chk.checked) {
+              delete state.unlocked[app.id];
+              sessionStorage.setItem(UNLOCK_SESSION_KEY, JSON.stringify(state.unlocked));
+            }
+            await loadAdminApps();
+            await loadHub();
+            showToast(chk.checked ? `🔒 已鎖定「${app.name}」` : `🔓 已開放「${app.name}」`);
+          } catch (e) { showToast(e.message); }
+        };
+      });
+
+      document.querySelectorAll('[data-set-hide]').forEach((chk) => {
+        chk.onchange = async () => {
+          const app = state.adminApps.find((x) => x.id === chk.dataset.setHide);
+          if (!app) return;
+          try {
+            await saveAdminApp({ ...app, hidden: chk.checked });
+            await loadAdminApps();
+            await loadHub();
+            showToast(chk.checked ? `已隱藏「${app.name}」` : `已上架「${app.name}」`);
+          } catch (e) { showToast(e.message); }
+        };
+      });
+
+      document.querySelectorAll('[data-set-pin]').forEach((inp) => {
+        inp.onchange = async () => {
+          const app = state.adminApps.find((x) => x.id === inp.dataset.setPin);
+          if (!app) return;
+          const v = inp.value.trim();
+          try {
+            await saveAdminApp({ ...app, customPin: v, clearCustomPin: v === '' });
+            delete state.unlocked[app.id];
+            sessionStorage.setItem(UNLOCK_SESSION_KEY, JSON.stringify(state.unlocked));
+            await loadAdminApps();
+            showToast(v ? `已為「${app.name}」設定獨立密碼` : `「${app.name}」改用共用解鎖密碼`);
+          } catch (e) { showToast(e.message); }
+        };
+      });
+
+      document.querySelectorAll('[data-edit-app]').forEach((btn) => {
+        btn.onclick = () => {
+          const app = state.adminApps.find((x) => x.id === btn.dataset.editApp);
+          if (!app) return;
+          $('edit-app-id').value = app.id;
+          $('new-name').value = app.name;
+          $('new-url').value = app.url;
+          $('new-role').value = app.role;
+          $('new-icon').value = app.icon;
+          $('new-badge').value = app.badge;
+          $('new-desc').value = app.desc;
+          $('new-sort').value = app.sortOrder;
+          $('new-locked').checked = app.locked;
+          $('new-custom-pin').value = '';
+          switchSettingsTab('add');
+        };
+      });
+
+      document.querySelectorAll('[data-del-app]').forEach((btn) => {
+        btn.onclick = async () => {
+          const app = state.adminApps.find((x) => x.id === btn.dataset.delApp);
+          if (!app || !confirm(`確定要刪除「${app.name}」？`)) return;
+          try {
+            const res = await fetch(`/api/admin/app?id=${encodeURIComponent(app.id)}`, {
+              method: 'DELETE',
+              headers: { Authorization: `Bearer ${state.adminToken}` },
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error(data.error || '刪除失敗');
+            await loadAdminApps();
+            await loadHub();
+            showToast(`已刪除「${app.name}」`);
+          } catch (e) { showToast(e.message); }
+        };
+      });
+    }
+
+    function switchSettingsTab(tab) {
+      document.querySelectorAll('[data-stab]').forEach((b) => b.classList.toggle('active', b.dataset.stab === tab));
+      ['locks', 'add', 'security'].forEach((t) => $('stab-' + t).classList.toggle('hidden', t !== tab));
+    }
+
+    function resetAppForm() {
+      $('edit-app-id').value = '';
+      $('new-name').value = '';
+      $('new-url').value = '';
+      $('new-role').value = 'ops';
+      $('new-icon').value = '🚀';
+      $('new-badge').value = '';
+      $('new-desc').value = '';
+      $('new-sort').value = '100';
+      $('new-locked').checked = false;
+      $('new-custom-pin').value = '';
+    }
+
+    // 事件綁定
+    $('search-input').addEventListener('input', (e) => { state.q = e.target.value; render(); });
+    $('btn-view').onclick = () => {
+      state.view = state.view === 'card' ? 'dock' : 'card';
+      localStorage.setItem(VIEW_STORAGE_KEY, state.view);
+      render();
+    };
+    $('btn-theme').onclick = () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem(THEME_STORAGE_KEY, next);
+    };
+    $('btn-relock').onclick = () => {
+      state.unlocked = {};
+      sessionStorage.removeItem(UNLOCK_SESSION_KEY);
+      render();
+      showToast('已全部重新上鎖');
+    };
+    $('btn-close-notice').onclick = () => $('notice-bar').classList.add('hidden');
+    $('btn-qr-hub').onclick = () => {
+      const shareUrl = state.role === 'all' ? location.origin + location.pathname : `${location.origin}${location.pathname}?role=${state.role}`;
+      const roleLabel = (ROLES.find((r) => r.id === state.role) || ROLES[0]).label;
+      openQr(`📱 鴻勝啟動台（${roleLabel}）`, shareUrl);
+    };
+    $('qr-close').onclick = () => $('qr-bg').classList.add('hidden');
+    $('qr-bg').onclick = (e) => { if (e.target === $('qr-bg')) $('qr-bg').classList.add('hidden'); };
+    $('qr-copy').onclick = () => {
+      navigator.clipboard?.writeText($('qr-url').textContent).then(() => showToast('已複製網址'));
+    };
+
+    $('unlock-close').onclick = closeUnlockModal;
+    $('unlock-cancel').onclick = closeUnlockModal;
+    $('unlock-submit').onclick = submitUnlock;
+    $('unlock-pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitUnlock(); });
+    $('unlock-bg').onclick = (e) => { if (e.target === $('unlock-bg')) closeUnlockModal(); };
+
+    $('btn-admin').onclick = openAdminFlow;
+    $('admin-login-close').onclick = () => $('admin-login-bg').classList.add('hidden');
+    $('admin-login-cancel').onclick = () => $('admin-login-bg').classList.add('hidden');
+    $('admin-login-submit').onclick = submitAdminLogin;
+    $('admin-pin-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitAdminLogin(); });
+    $('admin-login-bg').onclick = (e) => { if (e.target === $('admin-login-bg')) $('admin-login-bg').classList.add('hidden'); };
+
+    $('settings-close').onclick = () => $('settings-bg').classList.add('hidden');
+    $('settings-done').onclick = () => $('settings-bg').classList.add('hidden');
+    $('settings-bg').onclick = (e) => { if (e.target === $('settings-bg')) $('settings-bg').classList.add('hidden'); };
+    $('settings-search').addEventListener('input', renderSettingsList);
+    $('btn-admin-logout').onclick = () => {
+      state.adminToken = '';
+      sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+      $('settings-bg').classList.add('hidden');
+      showToast('已登出管理者模式');
+    };
+    document.querySelectorAll('[data-stab]').forEach((btn) => {
+      btn.onclick = () => switchSettingsTab(btn.dataset.stab);
+    });
+    $('btn-reset-app-form').onclick = resetAppForm;
+    $('btn-save-app').onclick = async () => {
+      const name = $('new-name').value.trim();
+      const url = $('new-url').value.trim();
+      if (!name || !url) { showToast('請填寫系統名稱與網址'); return; }
+      try {
+        await saveAdminApp({
+          id: $('edit-app-id').value.trim() || undefined,
+          name,
+          url,
+          role: $('new-role').value,
+          icon: $('new-icon').value.trim() || '🚀',
+          badge: $('new-badge').value.trim(),
+          desc: $('new-desc').value.trim(),
+          sortOrder: Number($('new-sort').value) || 100,
+          locked: $('new-locked').checked,
+          customPin: $('new-custom-pin').value.trim(),
+        });
+        resetAppForm();
+        await loadAdminApps();
+        await loadHub();
+        switchSettingsTab('locks');
+        showToast(`已儲存「${name}」`);
+      } catch (e) { showToast(e.message); }
+    };
+
+    $('btn-save-security').onclick = async () => {
+      try {
+        const res = await fetch('https://hs-work-hub.pages.dev/api/admin/config', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${state.adminToken}`,
+          },
+          body: JSON.stringify({
+            notice: $('cfg-notice').value.trim(),
+            newUnlockPin: $('cfg-unlock-pin').value.trim(),
+            newAdminPin: $('cfg-admin-pin').value.trim(),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || '更新失敗');
+        $('cfg-unlock-pin').value = '';
+        $('cfg-admin-pin').value = '';
+        await loadHub();
+        showToast('已更新密碼與公告設定');
+      } catch (e) { showToast(e.message); }
+    };
+
+    // PWA 安裝橫幅（強制可關閉，寫入 sessionStorage）
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (!sessionStorage.getItem('hs_hub_pwa_dismissed')) {
+        $('pwa-install-banner').classList.remove('hidden');
+      }
+    });
+    $('pwa-install-btn').onclick = async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      $('pwa-install-banner').classList.add('hidden');
+    };
+    $('pwa-dismiss-btn').onclick = () => {
+      sessionStorage.setItem('hs_hub_pwa_dismissed', '1');
+      $('pwa-install-banner').classList.add('hidden');
+    };
+
+    // Service Worker 註冊＋自動更新橫幅
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        reg.update().catch(() => {});
+        reg.onupdatefound = () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.onstatechange = () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              $('updateBanner').classList.remove('hidden');
+            }
+          };
+        };
+      }).catch(() => {});
+    }
+    $('updateBanner').onclick = () => window.location.reload(true);
+
+    loadHub();
+  </script>
+</body>
+</html>
