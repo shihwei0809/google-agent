@@ -1,5 +1,19 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-13 鴻勝數位作業啟動台 hs-work-hub v1.0.1 建置與上雲)
+* **專案位置**：`鴻勝數位作業啟動台\`（三軌同步：`1_Web_網頁版\`、`2_PWA_App版\`、`3_Cloudflare_D1版\`）
+* **雲端架構**：Cloudflare Pages `https://hs-work-hub.pages.dev` ＋ 共用 D1 `hs-material-report-db`（專屬前綴 `hub_*`：`hub_apps`, `hub_config`，已同步登記於 `D1_資料庫與資料表全域對照總表.md`）
+* **已完成**：
+  1. 建立全廠共用快速連結啟動台（收錄 15 個現役系統，與開發用說明書大廳切分），支援角色分組（`?role=ops|qc|plan|edu`）、個人本機常用釘選、卡片／大圖示雙視圖、深淺主題切換與 QR 分享。
+  2. **後端零外洩密碼鎖定**：預設鎖定「原物料季年報系統」與「產品製程流程圖」；公開 `/api/hub` 對鎖定項目強制剝除網址回傳 `url: null`，需經 `/api/unlock` 比對 SHA-256 隨機加鹽雜湊通過才回傳連結（所有密碼欄位皆 `type="password"` 且絕不寫入 Git）。
+  3. **線上管理設定面板**：管理者透過 `/api/admin/auth`（12 小時 HMAC Token）進入後，可隨時勾選鎖定／隱藏任意系統、設定個別或共用密碼、新增／編輯系統卡片與公告列，單筆原子寫入 D1 即時全廠生效。
+  4. 修正 `v1.0.1` 設定彈窗分頁列 `flex-shrink: 0` 壓扁偏移，並同步更新遠端 D1 副標題為「全廠系統快速入口｜免背網址、一鍵直達各獨立作業系統」；通過零外洩檢查與 20 人併發壓測（20/20 HTTP 200）。
+* **避坑指南**：
+  - `.modal-lg` 若設 `display: flex; flex-direction: column; max-height: 88vh`，內部非捲動區塊（header / tabs / footer）務必加 `flex-shrink: 0`，捲動區加 `min-height: 0`，避免子清單撐開時把上方膠囊按鈕壓扁。
+  - `wrangler pages project create` 偶發 Cloudflare API 8000000 暫時錯誤，直接重試即可。
+
+---
+
 ## 今日進度與交接事項 (2026-12-12 地磅教學片升級 v1.1.4 20 鏡、地磅系統升級 v1.1.5 依客戶篩選槽號並上雲)
 * **專案位置**：`blender_3d_demo\weighbridge_sop_cinema\`、`地磅過磅記錄\`
 * **已完成**：
