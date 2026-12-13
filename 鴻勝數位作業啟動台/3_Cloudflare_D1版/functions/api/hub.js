@@ -31,7 +31,7 @@ export async function onRequestGet({ env }) {
     return jsonResp({
       ok: true,
       title: cfg.hub_title || '鴻勝數位作業啟動台',
-      subtitle: cfg.hub_subtitle || '全廠 PWA 單一入口｜點圖示即開、免裝十幾個 App',
+      subtitle: cfg.hub_subtitle || '全廠系統快速入口｜免背網址、一鍵直達各獨立作業系統',
       notice: cfg.notice_text || '',
       serverTime: taipeiNowStr(),
       serverTimeMs: Date.now(),

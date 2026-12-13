@@ -44,4 +44,4 @@ INSERT OR IGNORE INTO hub_apps (id, name, desc, icon, role, badge, url, video_ur
 INSERT OR IGNORE INTO hub_config (key, value, updated_at) VALUES
 ('notice_text', '地磅過磅系統已升級 v1.1.5（依客戶自動篩選槽號）；平板請點「加到主畫面」安裝單一入口。', '2026-12-13'),
 ('hub_title', '鴻勝數位作業啟動台', '2026-12-13'),
-('hub_subtitle', '全廠 PWA 單一入口｜點圖示即開、免裝十幾個 App', '2026-12-13');
+('hub_subtitle', '全廠系統快速入口｜免背網址、一鍵直達各獨立作業系統', '2026-12-13');
