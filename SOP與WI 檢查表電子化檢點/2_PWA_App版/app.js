@@ -2129,9 +2129,10 @@ async function saveMasterOptions() {
 function renderTemplateTab() {
   renderMasterOptionsEditor();
   const sel = document.getElementById('tpl-select');
-  sel.innerHTML = templates.map(t => `<option value="${t.id}" ${t.id === editingTplId ? 'selected' : ''}>${t.shortCode} ${t.formCode} ${t.isLatest ? '(最新)' : '(舊版)'}</option>`).join('');
-  const tpl = templates.find(t => t.id === editingTplId) || templates[0];
+  const latestTpls = getAllLatestTemplates();
+  const tpl = latestTpls.find(t => t.id === editingTplId) || latestTpls[0] || templates[0];
   editingTplId = tpl.id;
+  sel.innerHTML = latestTpls.map(t => `<option value="${t.id}" ${t.id === editingTplId ? 'selected' : ''}>${t.shortCode} ${t.formCode} (最新正式版)</option>`).join('');
 
   document.getElementById('ed-company').value = tpl.company;
   document.getElementById('ed-title').value = tpl.title;
@@ -2164,6 +2165,54 @@ function renderTemplateTab() {
     </div>
   `;
   }).join('');
+
+  // 歷史版次備份歸檔區（獨立於主下拉選單，僅供後續唯讀查閱）
+  const itemsEl = document.getElementById('ed-items');
+  if (itemsEl && itemsEl.parentElement) {
+    let archBox = document.getElementById('tpl-archive-box');
+    if (!archBox) {
+      archBox = document.createElement('div');
+      archBox.id = 'tpl-archive-box';
+      archBox.className = 'mt-4 pt-3 border-t border-[var(--border)]';
+      itemsEl.parentElement.appendChild(archBox);
+    }
+    const archivedList = templates.filter(t => !t.isLatest);
+    const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    archBox.innerHTML = `
+      <details class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 text-xs">
+        <summary class="cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 font-bold text-[var(--muted-foreground)]">
+          <span>🗄️ 歷史版次備份歸檔區（共 ${archivedList.length} 筆舊版｜改版前自動備份，唯讀查閱）</span>
+          <span class="text-[11px] font-normal">點擊展開查看</span>
+        </summary>
+        <div class="mt-2.5 space-y-2">
+          ${archivedList.length ? archivedList.map(at => `
+            <details class="rounded border border-[var(--border)] bg-[var(--card)] p-2.5">
+              <summary class="cursor-pointer select-none flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="font-mono font-bold">${esc(at.shortCode)} ${esc(at.formCode)}</span>
+                  <span class="ml-1.5 text-[var(--muted-foreground)]">${esc(at.title)}</span>
+                  <span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-500/15 text-slate-400 text-[10px]">${esc(at.wiVersion || '舊版')}</span>
+                </div>
+                <span class="text-[11px] text-[var(--muted-foreground)]">共 ${(at.items || []).length} 項（點擊展開明細）</span>
+              </summary>
+              <div class="mt-2 pt-2 border-t border-[var(--border)] space-y-1 max-h-56 overflow-y-auto text-[11px]">
+                ${(at.items || []).map((it, i) => `
+                  <div class="flex items-center justify-between gap-2 px-2 py-1 rounded bg-[var(--background)]">
+                    <span><span class="font-mono text-[var(--muted-foreground)] mr-1">${i + 1}.</span>${it.section ? `[${esc(it.section)}] ` : ''}${esc(it.name)}</span>
+                    <span class="shrink-0 text-[10px] text-[var(--muted-foreground)]">${it.requirePhoto ? '📷必拍 ' : ''}${it.allowNA ? '＼可不適用' : ''}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </details>
+          `).join('') : `
+            <div class="p-3 rounded border border-dashed border-[var(--border)] text-center text-[11px] text-[var(--muted-foreground)]">
+              尚無歷史舊版備份（未來執行「一鍵改版升版」時，舊版會自動歸檔於此供後續查閱，不影響上方正式版下拉選單）
+            </div>
+          `}
+        </div>
+      </details>
+    `;
+  }
 }
 
 function updateTplField(idx, field, val) {
