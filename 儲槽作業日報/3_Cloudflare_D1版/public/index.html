@@ -148,6 +148,7 @@
       </div>
       <div class="row">
         <button id="btn-add-chart" type="button" class="btn btn-primary">＋ 新增趨勢圖</button>
+        <button id="btn-gas-cfg" type="button" class="btn">☁️ Google 備份</button>
         <button id="btn-refresh" type="button" class="btn">🔄 重新整理</button>
         <button id="btn-theme" type="button" class="btn">🌗 主題</button>
         <button id="btn-csv" type="button" class="btn">📥 匯出明細 CSV</button>
@@ -277,11 +278,36 @@
     </div>
   </div>
 
+  <!-- Google 試算表雙重備份彈窗 -->
+  <div id="gas-modal-bg" class="modal-bg">
+    <div class="modal">
+      <div class="row between" style="margin-bottom:10px;">
+        <div>
+          <strong style="font-size:15px;">☁️ Google 試算表雙重備份</strong>
+          <div style="font-size:12px; color:var(--muted); margin-top:2px;">D1 備援雙寫：線上修正異常點與匯入新 Excel 自動同步至 Google 試算表</div>
+        </div>
+        <button id="gas-close" type="button" class="btn btn-sm">✕</button>
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label>Google Apps Script (GAS) 網頁應用程式網址（部署腳本見專案內 gas_backup.gs）</label>
+        <input id="tt-gas-url" type="url" class="input" placeholder="https://script.google.com/macros/s/.../exec" />
+      </div>
+      <div id="tt-gas-status" style="font-size:12px; color:var(--muted); margin-bottom:12px;">尚未設定 Google 備份網址</div>
+      <div class="row between">
+        <button id="tt-gas-sync-chart" type="button" class="btn" style="border-color:var(--emerald); color:var(--emerald);">☁️ 立即備份目前圖表至 Google</button>
+        <div class="row">
+          <button id="gas-cancel" type="button" class="btn">關閉</button>
+          <button id="tt-gas-save" type="button" class="btn btn-primary">💾 儲存網址</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast"></div>
-  <div id="footer-sign" class="footer-sign">v1.2.0 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端正式版（冷熱分流節省額度）</div>
+  <div id="footer-sign" class="footer-sign">v1.3.0 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端正式版（冷熱分流＋Google 備援）</div>
 
   <script>
-    const APP_VERSION = 'v1.2.0';
+    const APP_VERSION = 'v1.3.0';
     const API_BASE = '';
     const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#f43f5e', '#a855f7', '#06b6d4', '#ec4899', '#84cc16'];
     const YOY_COLORS = { '2020': '#64748b', '2021': '#06b6d4', '2022': '#a855f7', '2023': '#10b981', '2024': '#94a3b8', '2025': '#f59e0b', '2026': '#3b82f6' };
@@ -922,6 +948,8 @@
         edited: keepEditedFlag, editNote: $('ed-note').value.trim(),
       };
       $('ed-save').disabled = true;
+      // 同步雙寫 Google 試算表備份（即使 D1 達上限也不遺失修正）
+      sendTtToGoogle({ action: 'edit', record: payload });
       try {
         const res = await fetch(`${API_BASE}/api/edit`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
@@ -995,6 +1023,7 @@
       let done = 0;
       for (let i = 0; i < parsed.length; i += BATCH) {
         const chunk = parsed.slice(i, i + BATCH);
+        sendTtToGoogle({ action: 'import', rows: chunk });
         $('import-status').textContent = `正在同步至雲端 D1：${done} / ${parsed.length} 筆...`;
         const res = await fetch(`${API_BASE}/api/import`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rows: chunk }),
@@ -1008,6 +1037,58 @@
       await boot();
       showToast(`✅ 已同步 ${done.toLocaleString()} 筆至雲端 D1（已手動修正點受保護）`);
     }
+
+    // Google 試算表雙重備份 (GAS Web App)
+    const TT_GAS_KEY = 'tt_gas_backup_url_v1';
+    function getTtGasUrl() { return (localStorage.getItem(TT_GAS_KEY) || '').trim(); }
+    function sendTtToGoogle(bodyObj) {
+      const u = getTtGasUrl();
+      if (!u || !navigator.onLine) return;
+      fetch(u, {
+        method: 'POST', mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(bodyObj),
+      }).catch(() => {});
+    }
+    $('btn-gas-cfg').onclick = () => {
+      const u = getTtGasUrl();
+      $('tt-gas-url').value = u;
+      $('tt-gas-status').textContent = u ? '✅ 已啟用 Google 試算表自動雙寫備份' : '尚未設定 Google 試算表備份網址（選填）';
+      $('gas-modal-bg').classList.add('open');
+    };
+    $('gas-close').onclick = () => $('gas-modal-bg').classList.remove('open');
+    $('gas-cancel').onclick = () => $('gas-modal-bg').classList.remove('open');
+    $('gas-modal-bg').onclick = (e) => { if (e.target === $('gas-modal-bg')) $('gas-modal-bg').classList.remove('open'); };
+    $('tt-gas-save').onclick = () => {
+      const v = $('tt-gas-url').value.trim();
+      if (v && !v.startsWith('https://script.google.com/')) { showToast('請貼上正確的 Google Apps Script 網址'); return; }
+      if (v) localStorage.setItem(TT_GAS_KEY, v); else localStorage.removeItem(TT_GAS_KEY);
+      $('tt-gas-status').textContent = v ? '✅ 已儲存，後續修正與匯入將自動雙寫 Google' : '已清除 Google 備份網址';
+      showToast(v ? '已啟用 Google 試算表雙寫備份' : '已關閉 Google 備份');
+    };
+    $('tt-gas-sync-chart').onclick = async () => {
+      const u = getTtGasUrl();
+      if (!u) { showToast('請先儲存 Google Apps Script 網址'); return; }
+      const ch = activeChart();
+      if (!ch) return;
+      const recs = getChartRecs(ch).map((r) => ({
+        plant: r.plant, tank: r.tank, date: r.date, prod: prodMap[r.plant]?.[r.tank] || r.prod || '',
+        am_lvl: r.am.lvl, am_kg: r.am.kg, am_temp: r.am.temp,
+        pm_lvl: r.pm.lvl, pm_kg: r.pm.kg, pm_temp: r.pm.temp,
+        edited: r.edited, editNote: r.editNote || '',
+      }));
+      if (!recs.length) { showToast('目前圖表區間無資料'); return; }
+      $('tt-gas-status').textContent = `⏳ 正在同步 ${recs.length} 筆至 Google 試算表...`;
+      for (let i = 0; i < recs.length; i += 300) {
+        await fetch(u, {
+          method: 'POST', mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'syncChart', chartTitle: ch.title, rows: recs.slice(i, i + 300) }),
+        });
+      }
+      $('tt-gas-status').textContent = `✅ 已送出 ${recs.length} 筆（${ch.title}）至 Google 試算表`;
+      showToast(`✅ 已同步 ${recs.length} 筆至 Google 試算表`);
+    };
 
     // 控制事件
     $('btn-add-chart').onclick = async () => {

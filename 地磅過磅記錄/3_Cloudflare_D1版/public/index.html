@@ -778,14 +778,26 @@
           </div>
         </div>
       </div>
+      <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+        <h2>☁️ Google 試算表雙重備份（D1 備援雙寫・手機電腦皆可用）</h2>
+        <div class="muted">
+          填入 Google Apps Script (GAS) 網頁應用程式網址後，每次過磅存檔／結案／改主檔都會<strong>自動同步雙寫至 Google 試算表</strong>（即使 Cloudflare D1 達每日上限也不遺失資料）。部署腳本位於專案內 <code>gas_backup.gs</code>。
+        </div>
+        <div class="row" style="gap:8px; flex-wrap:wrap;">
+          <input id="gas-url-input" type="url" placeholder="貼上 https://script.google.com/macros/s/.../exec" style="flex:1; min-width:260px;" />
+          <button id="gas-save-btn" type="button" class="btn btn-primary">💾 儲存 Google 備份網址</button>
+          <button id="gas-sync-all-btn" type="button" class="btn btn-success">☁️ 立即全量同步至 Google</button>
+        </div>
+        <div id="gas-status" class="muted" style="font-size:12px;">尚未設定 Google 試算表備份網址</div>
+      </div>
     </section>
   </div>
 
   <!-- 署名與環境版本 -->
-  <div id="footer-sign" class="footer-sign">v1.1.5 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端版</div>
+  <div id="footer-sign" class="footer-sign">v1.1.6 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端版</div>
 
   <script>
-    const APP_VERSION = 'v1.1.5';
+    const APP_VERSION = 'v1.1.6';
     const STORAGE_T100_KEY = 'wb_t100_orders_v1';
     const STORAGE_RECORDS_KEY = 'wb_records_v1';
     const STORAGE_TANKS_KEY = 'wb_tanks_v1';
@@ -1143,8 +1155,66 @@
       markBackedUp();
     });
 
+
+    // Google 試算表雙重備份（GAS Web App 雙寫）
+    const STORAGE_GAS_URL_KEY = 'wb_gas_backup_url_v1';
+    function getGasUrl() { return (localStorage.getItem(STORAGE_GAS_URL_KEY) || '').trim(); }
+    function updateGasStatusUI(msg) {
+      const el = document.getElementById('gas-status');
+      const inp = document.getElementById('gas-url-input');
+      const u = getGasUrl();
+      if (inp && !inp.value && u) inp.value = u;
+      if (el) el.textContent = msg || (u ? '✅ 已啟用 Google 試算表自動雙寫備份' : '尚未設定 Google 試算表備份網址（選填）');
+    }
+    function sendToGoogleBackup(action, payload) {
+      const url = getGasUrl();
+      if (!url || !navigator.onLine) return;
+      fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, payload }),
+      }).then(() => {
+        updateGasStatusUI('✅ 已雙寫同步至 Google 試算表（' + new Date().toLocaleTimeString('zh-TW', { hour12: false }) + '）');
+      }).catch(() => {});
+    }
+    const gasSaveBtn = document.getElementById('gas-save-btn');
+    if (gasSaveBtn) {
+      gasSaveBtn.addEventListener('click', () => {
+        const v = (document.getElementById('gas-url-input')?.value || '').trim();
+        if (v && !v.startsWith('https://script.google.com/')) {
+          alert('請貼上正確的 Google Apps Script 網址（https://script.google.com/macros/s/.../exec）');
+          return;
+        }
+        if (v) localStorage.setItem(STORAGE_GAS_URL_KEY, v);
+        else localStorage.removeItem(STORAGE_GAS_URL_KEY);
+        updateGasStatusUI(v ? '✅ 已儲存 Google 備份網址，後續存檔將自動雙寫' : '已清除 Google 備份網址');
+      });
+    }
+    const gasSyncAllBtn = document.getElementById('gas-sync-all-btn');
+    if (gasSyncAllBtn) {
+      gasSyncAllBtn.addEventListener('click', async () => {
+        const url = getGasUrl();
+        if (!url) { alert('請先貼上並儲存 Google Apps Script 網址'); return; }
+        updateGasStatusUI('⏳ 正在全量同步至 Google 試算表...');
+        try {
+          await fetch(url, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'fullSync', records, tanks, customers, pkgPresets }),
+          });
+          updateGasStatusUI('✅ 已送出全量備份（' + records.length + ' 筆過磅紀錄＋主檔）至 Google 試算表（' + new Date().toLocaleTimeString('zh-TW', { hour12: false }) + '）');
+        } catch (e) {
+          updateGasStatusUI('❌ 同步失敗：' + e.message);
+        }
+      });
+    }
+    updateGasStatusUI();
+
     // 雲端 API 同步與離線佇列
     function enqueueSync(action, payload) {
+      sendToGoogleBackup(action, payload);
       if (!cloudAvailable && location.protocol === 'file:') return;
       const q = JSON.parse(localStorage.getItem(STORAGE_QUEUE_KEY) || '[]');
       q.push({ action, payload, ts: Date.now() });
