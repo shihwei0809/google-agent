@@ -481,9 +481,10 @@
       <div class="brand">
         <img src="/icons/icon-192.png" alt="Logo" />
         <span>倉儲儲位 PWA</span>
-        <span id="appVersionBadge" style="font-size:11px;font-weight:700;background:rgba(255,255,255,0.18);color:#e2e8f0;padding:2px 7px;border-radius:999px;letter-spacing:0.3px;">v1.0.31</span>
+        <span id="appVersionBadge" style="font-size:11px;font-weight:700;background:rgba(255,255,255,0.18);color:#e2e8f0;padding:2px 7px;border-radius:999px;letter-spacing:0.3px;">v1.0.32</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
+        <button id="btnRackGas" type="button" style="font-size:12px;background:rgba(255,255,255,0.16);color:#fff;border:1px solid rgba(255,255,255,0.28);padding:4px 9px;border-radius:999px;cursor:pointer;font-weight:600;" title="Google 試算表雙向備份設定">☁️ Google備份</button>
         <span id="userHeaderBadge" style="font-size:12px;background:rgba(255,255,255,0.14);padding:4px 9px;border-radius:999px;cursor:pointer;" title="點擊登出">👤 未登入</span>
         <div id="syncBadge"></div>
       </div>
@@ -499,7 +500,7 @@
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
         <img src="/icons/icon-192.png" alt="Logo" style="width:48px;height:48px;border-radius:12px;" />
         <div>
-          <h3 style="margin:0;font-size:19px;">倉儲儲位系統登入 <span style="font-size:11px;font-weight:700;color:var(--teal-dark);background:#ccfbf1;padding:2px 7px;border-radius:999px;vertical-align:middle;">v1.0.31</span></h3>
+          <h3 style="margin:0;font-size:19px;">倉儲儲位系統登入 <span style="font-size:11px;font-weight:700;color:var(--teal-dark);background:#ccfbf1;padding:2px 7px;border-radius:999px;vertical-align:middle;">v1.0.32</span></h3>
           <div style="font-size:12px;color:var(--muted);">請登入人員帳號以進行儲位作業</div>
         </div>
       </div>
@@ -1168,6 +1169,29 @@
   </nav>
 
   <script src="/pwa_offline_sync.js"></script>
+
+  <!-- Google 試算表雙向備份彈窗 -->
+  <div id="rackGasModal" class="modal-backdrop" style="display:none;z-index:9500;">
+    <div class="modal-card" style="max-width:460px;padding:20px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="margin:0;font-size:16px;">☁️ Google 試算表雙向備份（D1 備援）</h3>
+        <button id="btnRackGasClose" type="button" style="background:none;border:none;font-size:18px;cursor:pointer;">✕</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
+        填入 Google Apps Script 網址後，每次進出庫異動將自動雙寫至 Google 試算表（<code>每日進出異動</code>＋<code>即時儲位快照</code>）；腳本見專案內 <code>gas_backup.gs</code>。
+      </div>
+      <input id="rackGasUrlInput" type="url" placeholder="貼上 https://script.google.com/macros/s/.../exec" style="width:100%;margin-bottom:8px;" />
+      <div id="rackGasStatus" style="font-size:12px;color:var(--muted);margin-bottom:12px;">尚未設定 Google 備份網址</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="btnRackGasSyncAll" type="button" class="btn-sm" style="background:#0d9488;color:#fff;border:none;padding:7px 10px;border-radius:8px;cursor:pointer;font-weight:600;">☁️ 全量備份本倉至 Google</button>
+          <button id="btnRackGasPullD1" type="button" class="btn-sm" style="background:#d97706;color:#fff;border:none;padding:7px 10px;border-radius:8px;cursor:pointer;font-weight:600;">🔄 從 Google 回補至 D1</button>
+        </div>
+        <button id="btnRackGasSave" type="button" class="btn-sm" style="background:#2563eb;color:#fff;border:none;padding:7px 12px;border-radius:8px;cursor:pointer;font-weight:600;">💾 儲存網址</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const state = {
       whId: localStorage.getItem('pwa_wh_id') || 'lunwei',
@@ -2614,10 +2638,12 @@
             renderRackMap();
           }
           document.getElementById('qtyInput').value = '';
+          sendRackToGoogle({ action: 'record', payload, updated_location: state.selectedLoc });
           showToast('🟡 目前無網路，已離線暫存！連網後將自動回寫 Excel', 3500);
         } else {
           const out = res.data || res;
           showToast(`✅ ${out.message || '已回寫 Excel'}`);
+          sendRackToGoogle({ action: 'record', payload, updated_location: out.updated_location || state.selectedLoc });
           if (out.updated_location) {
             const idx = state.whData.locations.findIndex(x => x.location === out.updated_location.location);
             if (idx >= 0) {
@@ -3528,6 +3554,80 @@
         showToast(`✅ ${out.message}`);
       } else {
         showToast(`⚠️ ${out.detail || '新增失敗'}`);
+      }
+    });
+
+
+    // Google 試算表雙向備份 (GAS Web App)
+    const RACK_GAS_KEY = 'rack_gas_backup_url_v1';
+    function getRackGasUrl() { return (localStorage.getItem(RACK_GAS_KEY) || '').trim(); }
+    function sendRackToGoogle(bodyObj) {
+      const u = getRackGasUrl();
+      if (!u || !navigator.onLine) return;
+      fetch(u, {
+        method: 'POST', mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(bodyObj)
+      }).catch(() => {});
+    }
+    const rackGasModal = document.getElementById('rackGasModal');
+    const rackGasStatus = document.getElementById('rackGasStatus');
+    const rackGasInput = document.getElementById('rackGasUrlInput');
+    document.getElementById('btnRackGas')?.addEventListener('click', () => {
+      const u = getRackGasUrl();
+      if (rackGasInput) rackGasInput.value = u;
+      if (rackGasStatus) rackGasStatus.textContent = u ? '✅ 已啟用 Google 試算表自動雙寫備份' : '尚未設定 Google 備份網址（貼上部署後的 GAS 網址即可啟用）';
+      if (rackGasModal) rackGasModal.style.display = 'flex';
+    });
+    document.getElementById('btnRackGasClose')?.addEventListener('click', () => { if (rackGasModal) rackGasModal.style.display = 'none'; });
+    rackGasModal?.addEventListener('click', (e) => { if (e.target === rackGasModal) rackGasModal.style.display = 'none'; });
+    document.getElementById('btnRackGasSave')?.addEventListener('click', () => {
+      const v = (rackGasInput?.value || '').trim();
+      if (v && !v.startsWith('https://script.google.com/')) { showToast('請貼上正確的 Google Apps Script 網址'); return; }
+      if (v) localStorage.setItem(RACK_GAS_KEY, v); else localStorage.removeItem(RACK_GAS_KEY);
+      if (rackGasStatus) rackGasStatus.textContent = v ? '✅ 已儲存，後續出入庫異動將自動雙寫 Google' : '已關閉 Google 備份';
+      showToast(v ? '✅ 已啟用 Google 試算表雙向備份' : '已關閉 Google 備份');
+    });
+    document.getElementById('btnRackGasSyncAll')?.addEventListener('click', async () => {
+      const u = getRackGasUrl();
+      if (!u) return showToast('請先儲存 Google Apps Script 網址');
+      const locs = (state.whData && state.whData.locations) ? state.whData.locations.filter(l => l.occupied || l.qty > 0 || l.item_name || l.lot_no) : [];
+      if (!locs.length) return showToast('目前倉庫尚無有貨儲位可備份');
+      if (rackGasStatus) rackGasStatus.textContent = `⏳ 正在備份 ${locs.length} 格有貨儲位至 Google...`;
+      try {
+        await fetch(u, {
+          method: 'POST', mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'fullSync', wh_id: state.whId, locations: locs })
+        });
+        if (rackGasStatus) rackGasStatus.textContent = `✅ 已送出 ${locs.length} 格有貨儲位（${state.whId}）至 Google 試算表`;
+        showToast(`✅ 已備份 ${locs.length} 格儲位至 Google`);
+      } catch (e) {
+        if (rackGasStatus) rackGasStatus.textContent = '❌ 備份失敗：' + e.message;
+      }
+    });
+    document.getElementById('btnRackGasPullD1')?.addEventListener('click', async () => {
+      const u = getRackGasUrl();
+      if (!u) return showToast('請先儲存 Google Apps Script 網址');
+      if (rackGasStatus) rackGasStatus.textContent = '⏳ 正在從 Google 試算表拉回儲位並回補至 D1...';
+      try {
+        const res = await fetch(`${u}?action=pull&wh_id=${encodeURIComponent(state.whId)}`);
+        const data = await res.json();
+        if (!data.ok || !Array.isArray(data.locations)) throw new Error('無法讀取 Google 備份資料');
+        if (!data.locations.length) {
+          if (rackGasStatus) rackGasStatus.textContent = 'Google 試算表目前無本倉備份紀錄';
+          return;
+        }
+        const impRes = await fetch(`/api/warehouse/${encodeURIComponent(state.whId)}/import`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ locations: data.locations })
+        });
+        if (!impRes.ok) throw new Error('D1 寫入失敗（請確認 D1 額度狀態）');
+        await loadWarehouseData(state.whId);
+        if (rackGasStatus) rackGasStatus.textContent = `✅ 已從 Google 回補 ${data.locations.length} 格儲位至 D1 並刷新畫面！`;
+        showToast(`✅ 已從 Google 回補 ${data.locations.length} 格儲位至 D1`);
+      } catch (e) {
+        if (rackGasStatus) rackGasStatus.textContent = '❌ 回補失敗：' + e.message;
       }
     });
 
