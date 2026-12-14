@@ -158,6 +158,18 @@ let lastCloudSyncAt = 0;
 const AUTO_SYNC_COOLDOWN_MS = 15000;
 const AUTO_SYNC_INTERVAL_MS = 5 * 60 * 1000;
 
+function mergeCloudTemplatesWithDefaults(cloudTpls) {
+  const list = Array.isArray(cloudTpls) ? [...cloudTpls] : [];
+  const existingGroups = new Set(list.map(t => t.groupKey));
+  (window.WI_DEFAULT_TEMPLATES || []).forEach(defTpl => {
+    if (!existingGroups.has(defTpl.groupKey)) {
+      list.push(JSON.parse(JSON.stringify(defTpl)));
+    }
+  });
+  hydrateDefaultPhotoFlags(list);
+  return list;
+}
+
 async function syncCloudData(silent = true, force = false) {
   if (!isCloudEnabled() || !isOnline || isCloudSyncing) return;
   const now = Date.now();
@@ -173,8 +185,7 @@ async function syncCloudData(silent = true, force = false) {
       apiFetch('/api/options').catch(() => null)
     ]);
     if (tRes && tRes.templates && tRes.templates.length) {
-      templates = tRes.templates;
-      hydrateDefaultPhotoFlags(templates);
+      templates = mergeCloudTemplatesWithDefaults(tRes.templates);
     }
     if (rRes && Array.isArray(rRes.records)) {
       const cloudIds = new Set(rRes.records.map(r => r.id));
@@ -275,8 +286,7 @@ async function bootData() {
         apiFetch('/api/options').catch(() => null)
       ]);
       if (tRes && tRes.templates && tRes.templates.length) {
-        templates = tRes.templates;
-        hydrateDefaultPhotoFlags(templates);
+        templates = mergeCloudTemplatesWithDefaults(tRes.templates);
       }
       if (rRes && Array.isArray(rRes.records)) {
         const cloudIds = new Set(rRes.records.map(r => r.id));
@@ -2189,12 +2199,26 @@ async function saveTpl() {
 }
 async function upgradeVersion() {
   const cur = templates.find(t => t.id === editingTplId);
+  if (!cur) return;
+  const nextFormCode = cur.formCode.replace(/\((\d+)\)/, (_, n) => `(${String(parseInt(n, 10) + 1).padStart(2, '0')})`);
+  const nextWiVer = (cur.wiVersion || '').replace(/(\d+)\.(\d+)/, (_, a, b) => `${a}.${parseInt(b, 10) + 1}`);
+  const ok1 = confirm(
+    `⚠️ 確定要將「${cur.shortCode} ${cur.title}」執行升版嗎？\n\n` +
+    `表單編號：${cur.formCode} → ${nextFormCode}\n` +
+    `WI 版別：${cur.wiVersion || '—'} → ${nextWiVer || '—'}\n\n` +
+    `提醒：若只是修改檢點項目，請按「儲存」即可，不需要升版！`
+  );
+  if (!ok1) return showToast('已取消升版操作', '🔒');
+  const confirmWord = prompt('🔒 防誤觸安全鎖定：請輸入「升版」兩個字以確認建立全新版次：', '');
+  if (!confirmWord || confirmWord.trim() !== '升版') {
+    return showToast('輸入不符，已取消升版操作', '🔒');
+  }
   templates.forEach(t => { if (t.groupKey === cur.groupKey) t.isLatest = false; });
   const next = JSON.parse(JSON.stringify(cur));
   next.id = 'tpl-' + Date.now();
   next.isLatest = true;
-  next.formCode = cur.formCode.replace(/\((\d+)\)/, (_, n) => `(${String(parseInt(n, 10) + 1).padStart(2, '0')})`);
-  next.wiVersion = cur.wiVersion.replace(/(\d+)\.(\d+)/, (_, a, b) => `${a}.${parseInt(b, 10) + 1}`);
+  next.formCode = nextFormCode;
+  next.wiVersion = nextWiVer;
   templates.unshift(next);
   editingTplId = next.id;
   saveLocal();

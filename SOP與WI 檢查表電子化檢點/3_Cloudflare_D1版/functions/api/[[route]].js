@@ -76,6 +76,14 @@ export async function onRequest(context) {
       return json({ ok: true, id: tpl.id });
     }
 
+    // 2.5 DELETE /api/templates/:id (移除誤升版次，保護 __MASTER_OPTIONS__)
+    if (route.startsWith('templates/') && method === 'DELETE') {
+      const tplId = decodeURIComponent(route.slice('templates/'.length));
+      if (!tplId || tplId === '__MASTER_OPTIONS__') return json({ error: 'Invalid template id' }, 400);
+      await db.prepare('DELETE FROM wi_templates WHERE id = ?').bind(tplId).run();
+      return json({ ok: true, deletedId: tplId });
+    }
+
     // 3. GET /api/records
     if (route === 'records' && method === 'GET') {
       const { results } = await db.prepare('SELECT * FROM wi_records ORDER BY seq DESC, created_at DESC LIMIT 200').all();
