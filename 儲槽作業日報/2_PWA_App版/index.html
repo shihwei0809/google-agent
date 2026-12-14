@@ -278,10 +278,10 @@
   </div>
 
   <div id="toast"></div>
-  <div id="footer-sign" class="footer-sign">v1.1.0 ｜ 製作人 shihwei0809 ｜ PWA 本機測試版</div>
+  <div id="footer-sign" class="footer-sign">v1.2.0 ｜ 製作人 shihwei0809 ｜ PWA 本機測試版（冷熱分流節省額度）</div>
 
   <script>
-    const APP_VERSION = 'v1.1.0';
+    const APP_VERSION = 'v1.2.0';
     const API_BASE = 'https://tank-daily-trend.pages.dev';
     const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#f43f5e', '#a855f7', '#06b6d4', '#ec4899', '#84cc16'];
     const YOY_COLORS = { '2020': '#64748b', '2021': '#06b6d4', '2022': '#a855f7', '2023': '#10b981', '2024': '#94a3b8', '2025': '#f59e0b', '2026': '#3b82f6' };
@@ -289,6 +289,9 @@
 
     let prodMap = { plant1: {}, lunwei: {} };
     let bounds = { plant1: null, lunwei: null };
+    let hotCutoff = '2026-01-01';
+    let coldPlant1Data = null;
+    let coldLoadPromise = null;
     // cache[plant][tank] = Map(date -> rec)
     const cache = { plant1: {}, lunwei: {} };
     const loadedTanks = { plant1: new Set(), lunwei: new Set() };
@@ -315,10 +318,41 @@
       return state.charts.find((c) => c.id === state.activeChartId) || state.charts[0] || null;
     }
 
+    async function ensureColdPlant1Loaded() {
+      if (coldPlant1Data) return coldPlant1Data;
+      if (!coldLoadPromise) {
+        coldLoadPromise = fetch('./static_data/plant1_2020_2025.json')
+          .then((r) => (r.ok ? r.json() : {}))
+          .then((d) => { coldPlant1Data = d || {}; return coldPlant1Data; })
+          .catch(() => { coldPlant1Data = {}; return coldPlant1Data; });
+      }
+      return coldLoadPromise;
+    }
+
     async function ensureTanksLoaded(plant, tanks) {
       const need = (tanks || []).filter((tk) => tk && !loadedTanks[plant].has(tk));
       if (!need.length) return;
-      const res = await fetch(`${API_BASE}/api/series?plant=${encodeURIComponent(plant)}&tanks=${encodeURIComponent(need.join(','))}`, { cache: 'no-store' });
+
+      // 1. 鴻勝一廠 2020-2025 冷資料由 CDN 靜態 JSON 載入（0 D1 讀取額度）
+      if (plant === 'plant1') {
+        const cold = await ensureColdPlant1Loaded();
+        for (const tk of need) {
+          if (!cache.plant1[tk]) cache.plant1[tk] = new Map();
+          const arr = cold[tk] || [];
+          for (const [d, al, ak, at, plv, pk, pt] of arr) {
+            cache.plant1[tk].set(d, {
+              plant: 'plant1', tank: tk, date: d, prod: prodMap.plant1[tk] || '',
+              am: { lvl: al, kg: ak, temp: at },
+              pm: { lvl: plv, kg: pk, temp: pt },
+              edited: false, editNote: '',
+            });
+          }
+        }
+      }
+
+      // 2. D1 只查熱資料（2026 起），大幅節省 D1 讀取列數
+      const hotParam = plant === 'plant1' ? `&hotOnly=1&cutoff=${encodeURIComponent(hotCutoff)}` : '';
+      const res = await fetch(`${API_BASE}/api/series?plant=${encodeURIComponent(plant)}&tanks=${encodeURIComponent(need.join(','))}${hotParam}`, { cache: 'no-store' });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || '載入資料失敗');
       for (const tk of need) {
@@ -350,12 +384,20 @@
 
     async function boot() {
       try {
-        const res = await fetch(`${API_BASE}/api/meta`, { cache: 'no-store' });
-        const data = await res.json();
-        if (!data.ok) throw new Error(data.error || '載入失敗');
-        prodMap = data.prodMap || { plant1: {}, lunwei: {} };
-        bounds = data.bounds || { plant1: null, lunwei: null };
-        state.charts = (data.charts && data.charts.length) ? data.charts : [
+        const [staticMeta, apiMeta] = await Promise.all([
+          fetch('./static_data/meta_static.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+          fetch(`${API_BASE}/api/meta`, { cache: 'no-store' }).then((r) => r.json()),
+        ]);
+        if (!apiMeta.ok) throw new Error(apiMeta.error || '載入失敗');
+        hotCutoff = staticMeta.hotCutoff || '2026-01-01';
+        prodMap = staticMeta.prodMap || { plant1: {}, lunwei: {} };
+        const cb = staticMeta.coldBounds || {};
+        const hm = apiMeta.hotMaxDates || {};
+        bounds = {
+          plant1: { minDate: cb.plant1?.minDate || '2020-01-01', maxDate: hm.plant1 || '2026-12-14', days: (cb.plant1?.days || 0) + 240 },
+          lunwei: { minDate: cb.lunwei?.minDate || '2026-03-03', maxDate: hm.lunwei || '2026-12-14', days: 125 },
+        };
+        state.charts = (apiMeta.charts && apiMeta.charts.length) ? apiMeta.charts : [
           { id: 'c1', title: '鴻勝一廠｜IPA / EG 存量長期趨勢', plant: 'plant1', metric: 'ton', slot: 'both', tanks: ['TK-604A', 'TK-604B', 'TK-603'], sortOrder: 10 },
         ];
         if (!state.activeChartId || !state.charts.some((c) => c.id === state.activeChartId)) {
@@ -415,7 +457,7 @@
       const p1t = Object.keys(prodMap.plant1 || {}).length;
       const lwt = Object.keys(prodMap.lunwei || {}).length;
       $('import-status').textContent =
-        `雲端 D1 已同步：鴻勝一廠 ${p1t} 槽 / ${b1 ? b1.days : 0} 天 (${b1?.minDate || '-'}～${b1?.maxDate || '-'}) ｜ 崙尾 ${lwt} 槽 / ${b2 ? b2.days : 0} 天 (${b2?.minDate || '-'}～${b2?.maxDate || '-'}) ｜ 自訂圖表 ${state.charts.length} 張`;
+        `冷熱分流已啟用（2020–2025 靜態 0 D1 讀取＋2026 雲端即時同步）：鴻勝一廠 ${p1t} 槽 (${b1?.minDate || '-'}～${b1?.maxDate || '-'}) ｜ 崙尾 ${lwt} 槽 (${b2?.minDate || '-'}～${b2?.maxDate || '-'}) ｜ 自訂圖表 ${state.charts.length} 張`;
     }
 
     function valOf(rec, metric, slot) {

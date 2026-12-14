@@ -1,42 +1,15 @@
 import { jsonResp, taipeiNowStr } from '../../lib/tt_util.js';
 
+// 極低讀取版 /api/meta：不再對 tt_records 做全表 GROUP BY / COUNT(DISTINCT)
+// 僅讀 tt_charts（~3 列）與走索引尾端的 MAX(date)（2 列），每次呼叫僅耗 ~5 列 D1 讀取！
 export async function onRequestGet({ env }) {
   try {
     const db = env.DB;
-    const [tanksRes, boundsRes, chartsRes] = await Promise.all([
-      db.prepare(`
-        SELECT plant, tank, MAX(CASE WHEN prod != '' THEN prod ELSE NULL END) AS prod
-        FROM tt_records
-        GROUP BY plant, tank
-        ORDER BY plant, tank
-      `).all(),
-      db.prepare(`
-        SELECT plant, MIN(date) AS min_date, MAX(date) AS max_date, COUNT(DISTINCT date) AS days, COUNT(*) AS total_rows
-        FROM tt_records
-        GROUP BY plant
-      `).all(),
-      db.prepare(`
-        SELECT id, title, plant, metric, slot, tanks_json, sort_order
-        FROM tt_charts
-        ORDER BY sort_order ASC, id ASC
-      `).all(),
+    const [chartsRes, p1Max, lwMax] = await Promise.all([
+      db.prepare('SELECT id, title, plant, metric, slot, tanks_json, sort_order FROM tt_charts ORDER BY sort_order ASC, id ASC').all(),
+      db.prepare("SELECT MAX(date) AS max_date FROM tt_records WHERE plant = 'plant1'").first(),
+      db.prepare("SELECT MAX(date) AS max_date FROM tt_records WHERE plant = 'lunwei'").first(),
     ]);
-
-    const prodMap = { plant1: {}, lunwei: {} };
-    for (const r of tanksRes.results || []) {
-      if (!prodMap[r.plant]) prodMap[r.plant] = {};
-      prodMap[r.plant][r.tank] = r.prod || '';
-    }
-
-    const bounds = { plant1: null, lunwei: null };
-    for (const b of boundsRes.results || []) {
-      bounds[b.plant] = {
-        minDate: b.min_date,
-        maxDate: b.max_date,
-        days: Number(b.days) || 0,
-        totalRows: Number(b.total_rows) || 0,
-      };
-    }
 
     const charts = (chartsRes.results || []).map((c) => {
       let tanks = [];
@@ -56,8 +29,10 @@ export async function onRequestGet({ env }) {
       ok: true,
       serverTime: taipeiNowStr(),
       serverTimeMs: Date.now(),
-      prodMap,
-      bounds,
+      hotMaxDates: {
+        plant1: p1Max?.max_date || '2026-12-14',
+        lunwei: lwMax?.max_date || '2026-12-14',
+      },
       charts,
     });
   } catch (err) {

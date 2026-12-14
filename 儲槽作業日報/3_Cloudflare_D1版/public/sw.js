@@ -1,5 +1,5 @@
-const CACHE_NAME = 'tank-daily-trend-d1-v1.1.0';
-const ASSETS = ['./', './index.html', './manifest.json', './xlsx.full.min.js', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE_NAME = 'tank-daily-trend-d1-v1.2.0';
+const ASSETS = ['./', './index.html', './manifest.json', './xlsx.full.min.js', './static_data/meta_static.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
