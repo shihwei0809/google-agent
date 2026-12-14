@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>儲槽作業日報長期趨勢分析（2024–2026・自訂多圖版）</title>
+  <script src="./xlsx.full.min.js"></script>
+  <script src="./tank_history_2024_2026.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120; --card: #111827; --card-2: #1e293b; --border: #263248;
+      --fg: #f1f5f9; --muted: #94a3b8; --primary: #3b82f6; --primary-fg: #fff;
+      --amber: #f59e0b; --emerald: #10b981; --rose: #f43f5e; --cyan: #06b6d4;
+    }
+    html[data-theme="light"] {
+      --bg: #f1f5f9; --card: #ffffff; --card-2: #f8fafc; --border: #cbd5e1;
+      --fg: #0f172a; --muted: #64748b; --primary: #2563eb; --primary-fg: #fff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      font-size: 13px; line-height: 1.5;
+    }
+    button, input, select { font-family: inherit; font-size: inherit; color: var(--fg); }
+    .hidden { display: none !important; }
+    .wrap { max-width: 1400px; margin: 0 auto; padding: 14px 16px 40px; display: flex; flex-direction: column; gap: 12px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px 15px; }
+    .chart-card { transition: border-color .15s, box-shadow .15s; }
+    .chart-card.active-chart { border-color: var(--primary); box-shadow: 0 0 0 1px rgba(59,130,246,0.4); }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .between { justify-content: space-between; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 9px;
+      border: 1px solid var(--border); background: var(--card-2); cursor: pointer; font-weight: 600; font-size: 12px;
+    }
+    .btn:hover { border-color: var(--primary); }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-danger { border-color: rgba(244,63,94,0.5); color: var(--rose); background: transparent; }
+    .btn-sm { padding: 4px 8px; border-radius: 7px; font-size: 11px; }
+    .pill {
+      padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card-2); cursor: pointer; font-size: 12px; font-weight: 600; white-space: nowrap;
+    }
+    .pill.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .dropzone {
+      border: 2px dashed var(--border); border-radius: 12px; padding: 10px 14px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--card-2);
+    }
+    .dropzone.drag { border-color: var(--primary); background: rgba(59,130,246,0.12); }
+    .layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 12px; align-items: start; }
+    @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+    .sidebar { position: sticky; top: 12px; }
+    .tank-list {
+      max-height: 520px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;
+      padding-right: 4px; margin-top: 8px;
+    }
+    .tank-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 6px 8px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; font-size: 12px;
+    }
+    .tank-item:hover { background: var(--card-2); }
+    .tank-item.sel { background: rgba(59,130,246,0.14); border-color: rgba(59,130,246,0.45); }
+    .dot { width: 9px; height: 9px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
+    .input, .select {
+      padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--fg); outline: none; font-size: 12px;
+    }
+    .input:focus, .select:focus { border-color: var(--primary); }
+    .select-sm { padding: 4px 8px; font-size: 11px; border-radius: 7px; }
+    .title-input {
+      background: transparent; border: 1px solid transparent; border-radius: 6px;
+      padding: 2px 6px; font-size: 14px; font-weight: 700; color: var(--fg); min-width: 180px;
+    }
+    .title-input:hover, .title-input:focus { border-color: var(--border); background: var(--bg); outline: none; }
+    .chart-box { position: relative; width: 100%; height: 275px; }
+    canvas { width: 100%; height: 100%; display: block; }
+    .tooltip {
+      position: absolute; pointer-events: none; z-index: 20; display: none;
+      background: rgba(15,23,42,0.95); color: #f8fafc; border: 1px solid #334155;
+      border-radius: 10px; padding: 8px 10px; font-size: 12px; min-width: 175px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+    th { color: var(--muted); font-weight: 700; position: sticky; top: 0; background: var(--card); }
+    .tbl-wrap { max-height: 250px; overflow: auto; }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover { background: var(--card-2); }
+    .badge { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--card-2); border: 1px solid var(--border); color: var(--muted); }
+    .badge-primary { border-color: var(--primary); color: #60a5fa; background: rgba(59,130,246,0.14); }
+    .badge-edit { border-color: var(--amber); color: var(--amber); background: rgba(245,158,11,0.12); }
+    .up { color: var(--emerald); } .down { color: var(--rose); }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 60;
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      width: 100%; max-width: 480px; padding: 18px 20px; box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+    .field label { color: var(--muted); font-size: 11px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- 頂部標題 -->
+    <div class="card row between">
+      <div>
+        <div class="row">
+          <h1 style="margin:0; font-size:18px;">📊 儲槽作業日報長期趨勢工作台（2024–2026）</h1>
+          <span class="badge badge-primary">自訂多圖版</span>
+        </div>
+        <div style="font-size:12px; color:var(--muted); margin-top:2px;">
+          自由新增／刪除趨勢圖｜每張圖可獨立指定「廠區、儲槽、指標、上午／下午」｜日粒度點擊任意點直接修正異常
+        </div>
+      </div>
+      <div class="row">
+        <button id="btn-add-chart" type="button" class="btn btn-primary">＋ 新增趨勢圖</button>
+        <button id="btn-reset-charts" type="button" class="btn">↺ 恢復預設 3 圖</button>
+        <button id="btn-theme" type="button" class="btn">🌗 主題</button>
+        <button id="btn-csv" type="button" class="btn">📥 匯出明細 CSV</button>
+      </div>
+    </div>
+
+    <!-- Excel 匯入區 -->
+    <div id="dropzone" class="dropzone">
+      <div>
+        <strong>📂 批次拖曳匯入 Excel 日報（支援多檔、跨年、一廠＋崙尾自動合併）</strong>
+        <div id="import-status" style="font-size:12px; color:var(--muted); margin-top:2px;"></div>
+      </div>
+      <div class="row">
+        <input id="file-input" type="file" accept=".xlsx,.xlsm,.xls" multiple style="display:none;" />
+        <button id="btn-pick" type="button" class="btn btn-primary">＋ 匯入 Excel</button>
+      </div>
+    </div>
+
+    <!-- 全域時間區間與粒度控制 -->
+    <div class="card row between">
+      <div class="row">
+        <span style="font-size:12px; color:var(--muted); font-weight:700;">全域區間：</span>
+        <button type="button" data-range="all" class="pill active">全部 (2024–2026)</button>
+        <button type="button" data-range="2024" class="pill">2024</button>
+        <button type="button" data-range="2025" class="pill">2025</button>
+        <button type="button" data-range="2026" class="pill">2026</button>
+        <button type="button" data-range="90d" class="pill">近 90 天</button>
+        <button type="button" data-range="30d" class="pill">近 30 天</button>
+        <input id="date-from" type="date" class="input" style="width:128px;" />
+        <span>～</span>
+        <input id="date-to" type="date" class="input" style="width:128px;" />
+      </div>
+      <div class="row">
+        <span style="font-size:12px; color:var(--muted); font-weight:700;">粒度：</span>
+        <button type="button" data-gran="day" class="pill active">日 (可點修改)</button>
+        <button type="button" data-gran="week" class="pill">週平均</button>
+        <button type="button" data-gran="month" class="pill">月平均</button>
+      </div>
+    </div>
+
+    <!-- 主區域 -->
+    <div class="layout">
+      <!-- 左側：正在編輯的目標圖表配槽器 -->
+      <div class="card sidebar" style="display:flex; flex-direction:column;">
+        <div style="padding:8px 10px; border-radius:9px; background:rgba(59,130,246,0.12); border:1px solid rgba(59,130,246,0.35); margin-bottom:10px;">
+          <div style="font-size:11px; color:var(--muted);">📌 正在設定此圖表的儲槽：</div>
+          <div id="active-chart-label" style="font-weight:700; font-size:13px; margin-top:2px;"></div>
+        </div>
+        <div class="row between">
+          <div class="row" style="gap:4px;">
+            <button type="button" data-side-plant="plant1" class="pill" style="padding:4px 9px; font-size:11px;">🏭 鴻勝一廠</button>
+            <button type="button" data-side-plant="lunwei" class="pill" style="padding:4px 9px; font-size:11px;">🌊 崙尾</button>
+          </div>
+          <button id="btn-clear-tanks" type="button" class="btn btn-sm">清空</button>
+        </div>
+        <input id="tank-search" type="text" class="input" style="margin-top:8px; width:100%;" placeholder="搜尋槽號或品名..." />
+        <div id="prod-chips" class="row" style="margin-top:7px; gap:4px;"></div>
+        <div id="tank-list" class="tank-list"></div>
+      </div>
+
+      <!-- 右側：動態趨勢圖容器 + 當前圖表明細表 -->
+      <div style="display:flex; flex-direction:column; gap:12px; min-width:0;">
+        <div id="charts-container" style="display:flex; flex-direction:column; gap:12px;"></div>
+
+        <!-- 明細表（跟隨目前作用中圖表） -->
+        <div class="card">
+          <div class="row between" style="margin-bottom:8px;">
+            <strong id="tbl-title" style="font-size:13px;">📋 原始日報明細（點擊任一列即可修正異常）</strong>
+            <span id="tbl-meta" style="font-size:11px; color:var(--muted);"></span>
+          </div>
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>日期</th>
+                  <th>槽別 (品名)</th>
+                  <th>☀️ 上午存量 (噸)</th>
+                  <th>🌇 下午存量 (噸)</th>
+                  <th>☀️/🌇 液位</th>
+                  <th>☀️/🌇 溫度 (℃)</th>
+                  <th>狀態</th>
+                </tr>
+              </thead>
+              <tbody id="detail-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 異常資料點修正彈窗 -->
+  <div id="edit-modal-bg" class="modal-bg">
+    <div class="modal">
+      <div class="row between" style="margin-bottom:10px;">
+        <div>
+          <strong id="edit-title" style="font-size:15px;">✏️ 修改異常資料點</strong>
+          <div id="edit-sub" style="font-size:12px; color:var(--muted); margin-top:2px;"></div>
+        </div>
+        <button id="edit-close" type="button" class="btn btn-sm">✕</button>
+      </div>
+      <div style="padding:10px 12px; border-radius:10px; background:var(--card-2); border:1px solid var(--border); margin-bottom:10px;">
+        <div style="font-weight:700; font-size:12px; margin-bottom:8px;">☀️ 上午 (08:00)</div>
+        <div class="grid-3">
+          <div class="field"><label>數量 (kg)</label><input id="ed-am-kg" type="number" step="0.01" class="input" /></div>
+          <div class="field"><label>液位 (mm/%)</label><input id="ed-am-lvl" type="number" step="0.01" class="input" /></div>
+          <div class="field"><label>溫度 (℃)</label><input id="ed-am-temp" type="number" step="0.1" class="input" /></div>
+        </div>
+      </div>
+      <div style="padding:10px 12px; border-radius:10px; background:var(--card-2); border:1px solid var(--border); margin-bottom:10px;">
+        <div style="font-weight:700; font-size:12px; margin-bottom:8px;">🌇 下午 (16:00)</div>
+        <div class="grid-3">
+          <div class="field"><label>數量 (kg)</label><input id="ed-pm-kg" type="number" step="0.01" class="input" /></div>
+          <div class="field"><label>液位 (mm/%)</label><input id="ed-pm-lvl" type="number" step="0.01" class="input" /></div>
+          <div class="field"><label>溫度 (℃)</label><input id="ed-pm-temp" type="number" step="0.1" class="input" /></div>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:14px;">
+        <label>異常修正備註（選填）</label>
+        <input id="ed-note" type="text" class="input" placeholder="例：液位計異常校正、溫度誤植修正" />
+      </div>
+      <div class="row between">
+        <button id="ed-restore" type="button" class="btn" style="color:var(--amber); border-color:var(--amber);">↩️ 還原原始值</button>
+        <div class="row">
+          <button id="ed-cancel" type="button" class="btn">取消</button>
+          <button id="ed-save" type="button" class="btn btn-primary">💾 套用修正</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#f43f5e', '#a855f7', '#06b6d4', '#ec4899', '#84cc16'];
+    const YOY_COLORS = { '2024': '#94a3b8', '2025': '#f59e0b', '2026': '#3b82f6' };
+    const CHART_CFG_KEY = 'hs_tank_custom_charts_v1';
+    const $ = (id) => document.getElementById(id);
+
+    const prodMap = { plant1: {}, lunwei: {} };
+    const store = { plant1: {}, lunwei: {} };
+    const origBackup = new Map();
+
+    function hydrateHistory(raw) {
+      if (!raw || !raw.data) return;
+      for (const pl of ['plant1', 'lunwei']) {
+        Object.assign(prodMap[pl], raw.prodMap?.[pl] || {});
+        for (const [tk, arr] of Object.entries(raw.data[pl] || {})) {
+          if (!store[pl][tk]) store[pl][tk] = new Map();
+          for (const [d, al, ak, at, plv, pk, pt] of arr) {
+            store[pl][tk].set(d, {
+              plant: pl, tank: tk, date: d,
+              am: { lvl: al, kg: ak, temp: at },
+              pm: { lvl: plv, kg: pk, temp: pt },
+              edited: false, editNote: '',
+            });
+          }
+        }
+      }
+    }
+    hydrateHistory(window.TANK_HISTORY_2024_2026);
+
+    function defaultCharts() {
+      return [
+        { id: 'c1', title: '鴻勝一廠｜IPA / EG 存量長期趨勢', plant: 'plant1', metric: 'ton', slot: 'both', tanks: ['TK-604A', 'TK-604B', 'TK-603'] },
+        { id: 'c2', title: '鴻勝一廠｜儲槽溫度監控 (℃)', plant: 'plant1', metric: 'temp', slot: 'both', tanks: ['TK-604A', 'TK-604B', 'TK-603'] },
+        { id: 'c3', title: '崙尾｜TK617 / TK618 存量趨勢', plant: 'lunwei', metric: 'ton', slot: 'both', tanks: ['TK617', 'TK618', 'TK-605'] },
+      ];
+    }
+
+    function loadSavedCharts() {
+      try {
+        const s = JSON.parse(localStorage.getItem(CHART_CFG_KEY) || 'null');
+        if (Array.isArray(s) && s.length) return s;
+      } catch {}
+      return defaultCharts();
+    }
+
+    let state = {
+      charts: loadSavedCharts(),
+      activeChartId: null,
+      range: 'all',
+      dateFrom: '2023-12-29',
+      dateTo: '2026-12-14',
+      gran: 'day',
+      search: '',
+    };
+    state.activeChartId = state.charts[0]?.id || null;
+
+    let editingRec = null;
+    const chartMetas = {};
+
+    function saveChartsCfg() {
+      localStorage.setItem(CHART_CFG_KEY, JSON.stringify(state.charts));
+    }
+
+    function activeChart() {
+      return state.charts.find((c) => c.id === state.activeChartId) || state.charts[0] || null;
+    }
+
+    function allDatesAcrossPlants() {
+      const s = new Set();
+      for (const pl of ['plant1', 'lunwei']) {
+        for (const m of Object.values(store[pl])) for (const d of m.keys()) s.add(d);
+      }
+      return [...s].sort();
+    }
+
+    function applyRangePreset(range) {
+      state.range = range;
+      const dates = allDatesAcrossPlants();
+      if (!dates.length) return;
+      const minD = dates[0], maxD = dates[dates.length - 1];
+      if (range === 'all') { state.dateFrom = minD; state.dateTo = maxD; }
+      else if (['2024', '2025', '2026'].includes(range)) { state.dateFrom = `${range}-01-01`; state.dateTo = `${range}-12-31`; }
+      else if (range === '90d' || range === '30d') {
+        const dt = new Date(maxD + 'T00:00:00');
+        dt.setDate(dt.getDate() - (range === '90d' ? 90 : 30));
+        state.dateFrom = dt.toISOString().slice(0, 10);
+        state.dateTo = maxD;
+      }
+      $('date-from').value = state.dateFrom;
+      $('date-to').value = state.dateTo;
+    }
+
+    function updateStatus() {
+      const p1d = new Set(), lwd = new Set();
+      for (const m of Object.values(store.plant1)) for (const d of m.keys()) p1d.add(d);
+      for (const m of Object.values(store.lunwei)) for (const d of m.keys()) lwd.add(d);
+      const a1 = [...p1d].sort(), a2 = [...lwd].sort();
+      $('import-status').textContent =
+        `鴻勝一廠：${Object.keys(store.plant1).length} 槽 / ${a1.length} 天 (${a1[0] || '-'}～${a1[a1.length - 1] || '-'}) ｜ 崙尾：${Object.keys(store.lunwei).length} 槽 / ${a2.length} 天 (${a2[0] || '-'}～${a2[a2.length - 1] || '-'}) ｜ 目前共 ${state.charts.length} 張自訂圖表`;
+    }
+
+    function valOf(rec, metric, slot) {
+      if (!rec) return null;
+      const g = (o) => {
+        if (!o) return null;
+        if (metric === 'ton' || metric === 'yoy' || metric === 'delta') return o.kg != null ? +(o.kg / 1000).toFixed(2) : null;
+        if (metric === 'kg') return o.kg;
+        if (metric === 'lvl') return o.lvl;
+        if (metric === 'temp') return o.temp;
+        return null;
+      };
+      if (slot === 'am') return g(rec.am);
+      if (slot === 'pm') return g(rec.pm);
+      const a = g(rec.am), p = g(rec.pm);
+      if (a != null && p != null) return +((a + p) / 2).toFixed(2);
+      return a != null ? a : p;
+    }
+
+    function unitOf(metric) {
+      return { ton: '噸 (T)', kg: 'kg', lvl: 'mm / %', temp: '℃', yoy: '噸 (T)', delta: '噸 Δ' }[metric] || '';
+    }
+
+    function bucketKey(dateStr) {
+      if (state.gran === 'month') return dateStr.slice(0, 7);
+      if (state.gran === 'week') {
+        const d = new Date(dateStr + 'T00:00:00');
+        d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+        return d.toISOString().slice(0, 10);
+      }
+      return dateStr;
+    }
+
+    function renderSidebar() {
+      const ch = activeChart();
+      if (!ch) {
+        $('active-chart-label').textContent = '尚無圖表，請點「＋ 新增趨勢圖」';
+        $('tank-list').innerHTML = '';
+        return;
+      }
+      $('active-chart-label').textContent = ch.title;
+      document.querySelectorAll('[data-side-plant]').forEach((b) => b.classList.toggle('active', b.dataset.sidePlant === ch.plant));
+
+      const pl = ch.plant;
+      const tanks = Object.keys(store[pl]).sort();
+      const prodCount = {};
+      for (const tk of tanks) {
+        const p = prodMap[pl][tk] || '';
+        if (!p || p === '空') continue;
+        const k = p.split('-')[0].replace(/UPS|HW|HQ/g, '') || p;
+        prodCount[k] = (prodCount[k] || 0) + 1;
+      }
+      $('prod-chips').innerHTML = Object.entries(prodCount).sort((a, b) => b[1] - a[1]).slice(0, 6)
+        .map(([k, c]) => `<button type="button" data-prod-pick="${k}" class="badge" style="cursor:pointer;">${k} (${c})</button>`).join('');
+      document.querySelectorAll('[data-prod-pick]').forEach((b) => {
+        b.onclick = () => {
+          const kw = b.dataset.prodPick.toUpperCase();
+          ch.tanks = tanks.filter((t) => (prodMap[pl][t] || '').toUpperCase().includes(kw)).slice(0, 5);
+          saveChartsCfg(); render();
+        };
+      });
+
+      const kw = state.search.trim().toLowerCase();
+      const filtered = tanks.filter((tk) => !kw || tk.toLowerCase().includes(kw) || (prodMap[pl][tk] || '').toLowerCase().includes(kw));
+      $('tank-list').innerHTML = filtered.map((tk) => {
+        const idx = ch.tanks.indexOf(tk);
+        const isSel = idx !== -1;
+        return `
+          <div class="tank-item ${isSel ? 'sel' : ''}" data-tk="${tk}">
+            <div class="row" style="gap:7px; min-width:0; flex:1;">
+              <span class="dot" style="background:${isSel ? COLORS[idx % COLORS.length] : 'var(--border)'};"></span>
+              <strong style="font-family:monospace;">${tk}</strong>
+              <span style="color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${prodMap[pl][tk] || '—'}</span>
+            </div>
+            <span>${isSel ? '✓' : ''}</span>
+          </div>
+        `;
+      }).join('');
+
+      document.querySelectorAll('[data-tk]').forEach((el) => {
+        el.onclick = () => {
+          const tk = el.dataset.tk;
+          if (ch.tanks.includes(tk)) ch.tanks = ch.tanks.filter((x) => x !== tk);
+          else { if (ch.tanks.length >= 6) ch.tanks.shift(); ch.tanks.push(tk); }
+          saveChartsCfg(); render();
+        };
+      });
+    }
+
+    function getChartRecs(ch) {
+      const recs = [];
+      for (const tk of ch.tanks) {
+        const m = store[ch.plant][tk];
+        if (!m) continue;
+        for (const r of m.values()) {
+          if (state.dateFrom && r.date < state.dateFrom) continue;
+          if (state.dateTo && r.date > state.dateTo) continue;
+          recs.push(r);
+        }
+      }
+      return recs;
+    }
+
+    function drawChartOnCanvas(ch, canvas, tip) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const W = Math.max(320, Math.floor(rect.width));
+      const H = Math.max(220, Math.floor(rect.height));
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+      const gridColor = isLight ? '#e2e8f0' : '#1e293b';
+      const textColor = isLight ? '#475569' : '#94a3b8';
+      ctx.clearRect(0, 0, W, H);
+
+      let labels = [], series = [], barMode = false, includeZero = false, allowNeg = false, editable = true;
+      const recs = getChartRecs(ch);
+
+      if (ch.metric === 'yoy') {
+        editable = false;
+        const mainTk = ch.tanks[0];
+        const months = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+        labels = months.map((mo) => `${mo}月`);
+        const m = mainTk ? store[ch.plant][mainTk] : null;
+        const ym = {};
+        if (m) {
+          for (const r of m.values()) {
+            const yr = r.date.slice(0, 4), mo = r.date.slice(5, 7);
+            if (!['2024', '2025', '2026'].includes(yr)) continue;
+            const v = valOf(r, 'ton', ch.slot === 'both' ? 'avg' : ch.slot);
+            if (v == null) continue;
+            ym[yr] = ym[yr] || {};
+            const c = ym[yr][mo] || { sum: 0, cnt: 0 };
+            c.sum += v; c.cnt += 1; ym[yr][mo] = c;
+          }
+        }
+        series = Object.keys(ym).sort().map((yr) => ({
+          name: `${mainTk} ${yr}年`, tank: mainTk, color: YOY_COLORS[yr] || '#3b82f6', dashed: yr === '2024',
+          values: months.map((mo) => ym[yr][mo] ? +(ym[yr][mo].sum / ym[yr][mo].cnt).toFixed(2) : null),
+          dates: months.map((mo) => `${yr}-${mo}`),
+        }));
+      } else if (ch.metric === 'delta') {
+        barMode = true; includeZero = true; allowNeg = true; editable = false;
+        const mainTk = ch.tanks[0];
+        const pts = recs.filter((r) => r.tank === mainTk).map((r) => {
+          const a = valOf(r, 'ton', 'am'), p = valOf(r, 'ton', 'pm');
+          return a != null && p != null ? { d: r.date, v: +(p - a).toFixed(2) } : null;
+        }).filter(Boolean).sort((a, b) => a.d.localeCompare(b.d));
+        labels = pts.map((x) => x.d);
+        series = [{ name: `${mainTk} Δ`, tank: mainTk, color: '#10b981', values: pts.map((x) => x.v), dates: labels }];
+      } else {
+        const bSet = new Set();
+        const agg = new Map();
+        for (const r of recs) {
+          const bk = bucketKey(r.date);
+          bSet.add(bk);
+          for (const sl of ['am', 'pm', 'avg']) {
+            const v = valOf(r, ch.metric, sl);
+            if (v == null) continue;
+            const k = `${r.tank}|${bk}|${sl}`;
+            const cur = agg.get(k) || { sum: 0, cnt: 0, edited: false };
+            cur.sum += v; cur.cnt += 1; if (r.edited) cur.edited = true;
+            agg.set(k, cur);
+          }
+        }
+        labels = [...bSet].sort();
+        ch.tanks.forEach((tk, idx) => {
+          const c = COLORS[idx % COLORS.length];
+          const slots = ch.slot === 'both' ? ['am', 'pm'] : [ch.slot];
+          slots.forEach((sl) => {
+            series.push({
+              name: tk + (ch.slot === 'both' ? (sl === 'am' ? ' 上午' : ' 下午') : ''),
+              tank: tk, color: c, dashed: ch.slot === 'both' && sl === 'pm',
+              values: labels.map((bk) => { const g = agg.get(`${tk}|${bk}|${sl}`); return g ? +(g.sum / g.cnt).toFixed(2) : null; }),
+              editedFlags: labels.map((bk) => Boolean(agg.get(`${tk}|${bk}|${sl}`)?.edited)),
+              dates: labels,
+            });
+          });
+        });
+      }
+
+      const pad = { l: 58, r: 18, t: 14, b: 34 };
+      const cw = W - pad.l - pad.r, chH = H - pad.t - pad.b;
+      const flat = series.flatMap((s) => s.values).filter((v) => v != null && Number.isFinite(v));
+      if (!labels.length || !flat.length) {
+        ctx.fillStyle = textColor; ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('點此卡片並從左側勾選儲槽以繪製趨勢圖', W / 2, H / 2);
+        chartMetas[ch.id] = null;
+        return;
+      }
+
+      let minY = Math.min(...flat), maxY = Math.max(...flat);
+      if (includeZero) { minY = Math.min(0, minY); maxY = Math.max(0, maxY); }
+      if (minY === maxY) { minY -= 1; maxY += 1; }
+      const margin = (maxY - minY) * 0.1;
+      minY = (!allowNeg && minY >= 0) ? Math.max(0, minY - margin) : minY - margin;
+      maxY += margin;
+
+      const xPos = (i) => pad.l + (labels.length === 1 ? cw / 2 : (cw * i) / (labels.length - 1));
+      const yPos = (v) => pad.t + chH - ((v - minY) / (maxY - minY)) * chH;
+
+      ctx.strokeStyle = gridColor; ctx.fillStyle = textColor; ctx.font = '11px monospace'; ctx.textAlign = 'right';
+      for (let i = 0; i <= 4; i++) {
+        const val = minY + ((maxY - minY) * i) / 4;
+        const y = yPos(val);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+        ctx.fillText(Math.abs(val) >= 100 ? Math.round(val).toLocaleString() : val.toFixed(1), pad.l - 7, y + 4);
+      }
+      if (includeZero && minY < 0 && maxY > 0) {
+        const y0 = yPos(0);
+        ctx.strokeStyle = isLight ? '#94a3b8' : '#475569';
+        ctx.beginPath(); ctx.moveTo(pad.l, y0); ctx.lineTo(W - pad.r, y0); ctx.stroke();
+      }
+      ctx.fillStyle = textColor; ctx.textAlign = 'center';
+      let lastX = -999;
+      labels.forEach((lbl, i) => {
+        const x = xPos(i);
+        if (x - lastX >= 74) {
+          ctx.fillText(lbl.length === 10 && labels.length > 90 ? lbl.slice(0, 7) : lbl, x, H - 10);
+          lastX = x;
+        }
+      });
+
+      const drawDots = labels.length <= 75;
+      const hitPoints = [];
+      if (barMode) {
+        const s = series[0], y0 = yPos(0), bw = Math.max(2, Math.min(12, cw / Math.max(1, labels.length) * 0.72));
+        s.values.forEach((v, i) => {
+          if (v == null) return;
+          const x = xPos(i), y = yPos(v);
+          ctx.fillStyle = v >= 0 ? '#10b981' : '#f43f5e';
+          ctx.fillRect(x - bw / 2, Math.min(y, y0), bw, Math.max(1.5, Math.abs(y - y0)));
+        });
+      } else {
+        series.forEach((s) => {
+          ctx.save();
+          ctx.strokeStyle = s.color; ctx.lineWidth = s.dashed ? 1.6 : 2.1;
+          if (s.dashed) ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          let started = false;
+          s.values.forEach((v, i) => {
+            if (v == null) { started = false; return; }
+            const x = xPos(i), y = yPos(v);
+            if (!started) { ctx.moveTo(x, y); started = true; } else { ctx.lineTo(x, y); }
+          });
+          ctx.stroke(); ctx.setLineDash([]);
+          s.values.forEach((v, i) => {
+            if (v == null) return;
+            const x = xPos(i), y = yPos(v);
+            const isEd = s.editedFlags && s.editedFlags[i];
+            if (editable && state.gran === 'day') hitPoints.push({ x, y, tank: s.tank, date: s.dates[i], plant: ch.plant });
+            if (isEd) {
+              ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2);
+              ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.stroke(); ctx.strokeStyle = s.color;
+            }
+            if (drawDots || isEd) {
+              ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2);
+              ctx.fillStyle = s.dashed ? (isLight ? '#fff' : '#0b1120') : s.color;
+              ctx.fill(); ctx.stroke();
+            }
+          });
+          ctx.restore();
+        });
+      }
+      chartMetas[ch.id] = { labels, series, xPos, hitPoints, tip, unit: unitOf(ch.metric), editable, plant: ch.plant };
+    }
+
+    function renderCharts() {
+      const box = $('charts-container');
+      if (!state.charts.length) {
+        box.innerHTML = `<div class="card" style="text-align:center; padding:36px; color:var(--muted);">目前沒有趨勢圖，請點右上角「＋ 新增趨勢圖」建立第一張。</div>`;
+        return;
+      }
+
+      box.innerHTML = state.charts.map((ch, idx) => {
+        const isAct = ch.id === state.activeChartId;
+        const legend = ch.metric === 'yoy'
+          ? ['2024', '2025', '2026'].map((y) => `<span class="row" style="gap:3px;"><span class="dot" style="background:${YOY_COLORS[y]};"></span>${y}</span>`).join('')
+          : ch.tanks.map((tk, i) => `<span class="row" style="gap:3px;"><span class="dot" style="background:${COLORS[i % COLORS.length]};"></span>${tk}</span>`).join('');
+        return `
+          <div class="card chart-card ${isAct ? 'active-chart' : ''}" data-card-id="${ch.id}">
+            <div class="row between" style="margin-bottom:8px; gap:6px;">
+              <div class="row" style="gap:6px;">
+                ${isAct ? '<span class="badge badge-primary">📌 選槽中</span>' : '<button type="button" data-select-chart="' + ch.id + '" class="btn btn-sm">🎯 選此圖配槽</button>'}
+                <input type="text" class="title-input" data-ch-title="${ch.id}" value="${ch.title.replace(/"/g, '&quot;')}" />
+              </div>
+              <div class="row" style="gap:5px;">
+                <select class="select select-sm" data-ch-plant="${ch.id}">
+                  <option value="plant1" ${ch.plant === 'plant1' ? 'selected' : ''}>🏭 鴻勝一廠</option>
+                  <option value="lunwei" ${ch.plant === 'lunwei' ? 'selected' : ''}>🌊 崙尾</option>
+                </select>
+                <select class="select select-sm" data-ch-metric="${ch.id}">
+                  <option value="ton" ${ch.metric === 'ton' ? 'selected' : ''}>⚖️ 數量 (噸 T)</option>
+                  <option value="kg" ${ch.metric === 'kg' ? 'selected' : ''}>⚖️ 數量 (kg)</option>
+                  <option value="lvl" ${ch.metric === 'lvl' ? 'selected' : ''}>📏 液位 (mm/%)</option>
+                  <option value="temp" ${ch.metric === 'temp' ? 'selected' : ''}>🌡️ 溫度 (℃)</option>
+                  <option value="yoy" ${ch.metric === 'yoy' ? 'selected' : ''}>🗓️ 跨年同期對比</option>
+                  <option value="delta" ${ch.metric === 'delta' ? 'selected' : ''}>📊 上下午變動量 Δ</option>
+                </select>
+                <select class="select select-sm" data-ch-slot="${ch.id}" ${ch.metric === 'delta' ? 'disabled' : ''}>
+                  <option value="both" ${ch.slot === 'both' ? 'selected' : ''}>📈 上午＋下午</option>
+                  <option value="am" ${ch.slot === 'am' ? 'selected' : ''}>☀️ 僅上午</option>
+                  <option value="pm" ${ch.slot === 'pm' ? 'selected' : ''}>🌇 僅下午</option>
+                  <option value="avg" ${ch.slot === 'avg' ? 'selected' : ''}>⚖️ 每日平均</option>
+                </select>
+                <button type="button" class="btn btn-sm" data-ch-move="${ch.id}:-1" ${idx === 0 ? 'disabled' : ''} title="上移">↑</button>
+                <button type="button" class="btn btn-sm" data-ch-move="${ch.id}:1" ${idx === state.charts.length - 1 ? 'disabled' : ''} title="下移">↓</button>
+                <button type="button" class="btn btn-sm btn-danger" data-ch-del="${ch.id}" title="刪除此趨勢圖">🗑️ 刪除</button>
+              </div>
+            </div>
+            <div class="row between" style="margin-bottom:6px; font-size:11px; color:var(--muted);">
+              <div class="row" style="gap:10px;">${legend || '<span>尚未勾選儲槽</span>'}</div>
+              <span>${ch.metric === 'both' ? '' : (ch.slot === 'both' && ch.metric !== 'yoy' && ch.metric !== 'delta' ? '實線＝上午 08:00｜虛線＝下午 16:00' : '')}</span>
+            </div>
+            <div class="chart-box">
+              <canvas id="cv-${ch.id}"></canvas>
+              <div id="tp-${ch.id}" class="tooltip"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 綁定卡片控制與 Canvas 繪製/事件
+      state.charts.forEach((ch) => {
+        const cv = $(`cv-${ch.id}`), tp = $(`tp-${ch.id}`);
+        drawChartOnCanvas(ch, cv, tp);
+
+        cv.addEventListener('mousemove', (e) => {
+          const meta = chartMetas[ch.id];
+          if (!meta) return;
+          const rect = cv.getBoundingClientRect();
+          const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+          let bestIdx = 0, bestDist = Infinity;
+          meta.labels.forEach((_, i) => { const d = Math.abs(mx - meta.xPos(i)); if (d < bestDist) { bestDist = d; bestIdx = i; } });
+          if (bestDist > 36) { tp.style.display = 'none'; cv.style.cursor = 'default'; return; }
+          let nearPt = null;
+          if (meta.editable && state.gran === 'day') {
+            let bd = 24;
+            for (const pt of meta.hitPoints) { const d = Math.hypot(mx - pt.x, my - pt.y); if (d < bd) { bd = d; nearPt = pt; } }
+          }
+          cv.style.cursor = (meta.editable && state.gran === 'day') ? 'pointer' : 'default';
+          const rows = meta.series.map((s) => `<div style="display:flex; justify-content:space-between; gap:12px;"><span><span class="dot" style="background:${s.color}; margin-right:5px;"></span>${s.name}</span><strong>${s.values[bestIdx] != null ? s.values[bestIdx].toLocaleString() : '—'}</strong></div>`).join('');
+          const hint = (meta.editable && state.gran === 'day') ? `<div style="margin-top:4px; padding-top:4px; border-top:1px solid #334155; color:#fbbf24; font-size:11px;">👆 點擊可修改 ${nearPt ? nearPt.tank : meta.series[0].tank} (${meta.labels[bestIdx]})</div>` : '';
+          tp.innerHTML = `<div style="font-weight:700; margin-bottom:4px; border-bottom:1px solid #334155; padding-bottom:3px;">${meta.labels[bestIdx]} (${meta.unit})</div>${rows}${hint}`;
+          tp.style.display = 'block';
+          tp.style.left = Math.min(rect.width - tp.offsetWidth - 10, Math.max(10, mx + 14)) + 'px';
+          tp.style.top = '12px';
+        });
+        cv.addEventListener('click', (e) => {
+          const meta = chartMetas[ch.id];
+          if (!meta || !meta.editable || state.gran !== 'day') return;
+          const rect = cv.getBoundingClientRect();
+          const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+          let nearPt = null, bd = 28;
+          for (const pt of meta.hitPoints) { const d = Math.hypot(mx - pt.x, my - pt.y); if (d < bd) { bd = d; nearPt = pt; } }
+          if (nearPt) { openEditModal(nearPt.plant, nearPt.tank, nearPt.date); return; }
+          let bestIdx = 0, bestDist = Infinity;
+          meta.labels.forEach((_, i) => { const d = Math.abs(mx - meta.xPos(i)); if (d < bestDist) { bestDist = d; bestIdx = i; } });
+          if (bestDist <= 28 && meta.series[0]) openEditModal(meta.plant, meta.series[0].tank, meta.labels[bestIdx]);
+        });
+        cv.addEventListener('mouseleave', () => { tp.style.display = 'none'; cv.style.cursor = 'default'; });
+      });
+
+      document.querySelectorAll('[data-select-chart]').forEach((b) => {
+        b.onclick = () => { state.activeChartId = b.dataset.selectChart; render(); };
+      });
+      document.querySelectorAll('[data-ch-title]').forEach((inp) => {
+        inp.onchange = () => {
+          const c = state.charts.find((x) => x.id === inp.dataset.chTitle);
+          if (c) { c.title = inp.value.trim() || '未命名趨勢圖'; saveChartsCfg(); renderSidebar(); }
+        };
+      });
+      document.querySelectorAll('[data-ch-plant]').forEach((sel) => {
+        sel.onchange = () => {
+          const c = state.charts.find((x) => x.id === sel.dataset.chPlant);
+          if (!c) return;
+          c.plant = sel.value;
+          c.tanks = c.plant === 'plant1' ? ['TK-604A', 'TK-604B'] : ['TK617', 'TK618'];
+          state.activeChartId = c.id;
+          saveChartsCfg(); render();
+        };
+      });
+      document.querySelectorAll('[data-ch-metric]').forEach((sel) => {
+        sel.onchange = () => {
+          const c = state.charts.find((x) => x.id === sel.dataset.chMetric);
+          if (c) { c.metric = sel.value; saveChartsCfg(); render(); }
+        };
+      });
+      document.querySelectorAll('[data-ch-slot]').forEach((sel) => {
+        sel.onchange = () => {
+          const c = state.charts.find((x) => x.id === sel.dataset.chSlot);
+          if (c) { c.slot = sel.value; saveChartsCfg(); render(); }
+        };
+      });
+      document.querySelectorAll('[data-ch-move]').forEach((b) => {
+        b.onclick = () => {
+          const [id, dirStr] = b.dataset.chMove.split(':');
+          const dir = Number(dirStr);
+          const idx = state.charts.findIndex((x) => x.id === id);
+          const ni = idx + dir;
+          if (idx < 0 || ni < 0 || ni >= state.charts.length) return;
+          [state.charts[idx], state.charts[ni]] = [state.charts[ni], state.charts[idx]];
+          saveChartsCfg(); render();
+        };
+      });
+      document.querySelectorAll('[data-ch-del]').forEach((b) => {
+        b.onclick = () => {
+          const id = b.dataset.chDel;
+          state.charts = state.charts.filter((x) => x.id !== id);
+          if (state.activeChartId === id) state.activeChartId = state.charts[0]?.id || null;
+          saveChartsCfg(); render();
+        };
+      });
+    }
+
+    function renderTable() {
+      const ch = activeChart();
+      if (!ch) { $('detail-tbody').innerHTML = ''; $('tbl-meta').textContent = ''; return; }
+      const recs = getChartRecs(ch).sort((a, b) => b.date.localeCompare(a.date) || a.tank.localeCompare(b.tank));
+      const shown = recs.slice(0, 150);
+      $('tbl-title').textContent = `📋 原始明細：${ch.title}`;
+      $('tbl-meta').textContent = `共 ${recs.length.toLocaleString()} 筆（顯示最新 ${shown.length} 筆）`;
+      $('detail-tbody').innerHTML = shown.map((r) => `
+        <tr data-edit-row="${r.plant}|${r.tank}|${r.date}">
+          <td style="font-family:monospace;">${r.date}</td>
+          <td><strong>${r.tank}</strong> <span style="color:var(--muted);">${prodMap[r.plant][r.tank] || ''}</span></td>
+          <td>${r.am.kg != null ? +(r.am.kg / 1000).toFixed(2) : '—'}</td>
+          <td>${r.pm.kg != null ? +(r.pm.kg / 1000).toFixed(2) : '—'}</td>
+          <td>${r.am.lvl ?? '—'} / ${r.pm.lvl ?? '—'}</td>
+          <td>${r.am.temp ?? '—'} / ${r.pm.temp ?? '—'}</td>
+          <td>${r.edited ? `<span class="badge badge-edit" title="${r.editNote || ''}">✏️ 已修正</span>` : '<span style="color:var(--muted); font-size:11px;">點此修改</span>'}</td>
+        </tr>
+      `).join('');
+      document.querySelectorAll('[data-edit-row]').forEach((tr) => {
+        tr.onclick = () => { const [pl, tk, dt] = tr.dataset.editRow.split('|'); openEditModal(pl, tk, dt); };
+      });
+    }
+
+    function render() {
+      document.querySelectorAll('[data-range]').forEach((b) => b.classList.toggle('active', b.dataset.range === state.range));
+      document.querySelectorAll('[data-gran]').forEach((b) => b.classList.toggle('active', b.dataset.gran === state.gran));
+      updateStatus();
+      renderSidebar();
+      renderCharts();
+      renderTable();
+    }
+
+    // 修正彈窗
+    function openEditModal(plant, tank, date) {
+      const rec = store[plant]?.[tank]?.get(date);
+      if (!rec) return;
+      editingRec = rec;
+      const key = `${rec.plant}|${rec.date}|${rec.tank}`;
+      if (!origBackup.has(key)) origBackup.set(key, { am: { ...rec.am }, pm: { ...rec.pm } });
+      $('edit-title').textContent = `✏️ 修改異常資料：${rec.tank} (${prodMap[rec.plant][rec.tank] || ''})`;
+      $('edit-sub').textContent = `${rec.plant === 'plant1' ? '鴻勝一廠' : '崙尾'} ｜ 日期：${rec.date}`;
+      $('ed-am-kg').value = rec.am.kg ?? ''; $('ed-am-lvl').value = rec.am.lvl ?? ''; $('ed-am-temp').value = rec.am.temp ?? '';
+      $('ed-pm-kg').value = rec.pm.kg ?? ''; $('ed-pm-lvl').value = rec.pm.lvl ?? ''; $('ed-pm-temp').value = rec.pm.temp ?? '';
+      $('ed-note').value = rec.editNote || '';
+      $('ed-restore').style.display = rec.edited ? 'inline-flex' : 'none';
+      $('edit-modal-bg').classList.add('open');
+    }
+    function closeEditModal() { editingRec = null; $('edit-modal-bg').classList.remove('open'); }
+    function parseOptNum(v) { const s = String(v ?? '').trim(); if (!s) return null; const n = Number(s); return Number.isFinite(n) ? +n.toFixed(2) : null; }
+    $('ed-save').onclick = () => {
+      if (!editingRec) return;
+      editingRec.am.kg = parseOptNum($('ed-am-kg').value); editingRec.am.lvl = parseOptNum($('ed-am-lvl').value); editingRec.am.temp = parseOptNum($('ed-am-temp').value);
+      editingRec.pm.kg = parseOptNum($('ed-pm-kg').value); editingRec.pm.lvl = parseOptNum($('ed-pm-lvl').value); editingRec.pm.temp = parseOptNum($('ed-pm-temp').value);
+      editingRec.editNote = $('ed-note').value.trim(); editingRec.edited = true;
+      closeEditModal(); render();
+    };
+    $('ed-restore').onclick = () => {
+      if (!editingRec) return;
+      const orig = origBackup.get(`${editingRec.plant}|${editingRec.date}|${editingRec.tank}`);
+      if (orig) { editingRec.am = { ...orig.am }; editingRec.pm = { ...orig.pm }; }
+      editingRec.edited = false; editingRec.editNote = '';
+      closeEditModal(); render();
+    };
+    $('edit-close').onclick = closeEditModal;
+    $('ed-cancel').onclick = closeEditModal;
+    $('edit-modal-bg').onclick = (e) => { if (e.target === $('edit-modal-bg')) closeEditModal(); };
+
+    // Excel 增量匯入
+    function excelSerialToDate(val) {
+      if (typeof val === 'number' && val > 35000 && val < 70000) return new Date(Math.round((val - 25569) * 86400 * 1000)).toISOString().slice(0, 10);
+      return null;
+    }
+    async function handleFiles(files) {
+      let added = 0, skipped = 0;
+      for (const file of files) {
+        const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+        const mYr = file.name.match(/(20\d{2})/);
+        const fileYear = mYr ? Number(mYr[1]) : 2026;
+        let plant = file.name.includes('崙尾') ? 'lunwei' : 'plant1';
+        for (const sname of wb.SheetNames) {
+          const sm = sname.trim().match(/^(\d{1,2})\.(\d{1,2})$/);
+          if (!sm) continue;
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sname], { header: 1, raw: true, defval: null }).slice(0, 36);
+          if (!rows.length) continue;
+          if (rows[1] && rows[1][1] && String(rows[1][1]).includes('崙尾')) plant = 'lunwei';
+          let dateStr = (rows[2] && rows[2][1]) ? excelSerialToDate(rows[2][1]) : null;
+          if (!dateStr || dateStr < '2019-01-01' || dateStr > '2030-01-01') dateStr = `${fileYear}-${String(sm[1]).padStart(2, '0')}-${String(sm[2]).padStart(2, '0')}`;
+          for (let r = 0; r < rows.length; r++) {
+            const c3 = rows[r] && rows[r][2] != null ? String(rows[r][2]).trim() : '';
+            if (!c3.includes('槽') || !c3.includes('別')) continue;
+            const prodRow = rows[r + 1] || [];
+            let amR = null, pmR = null;
+            for (let off = 2; off < 10 && r + off < rows.length; off++) {
+              const tv = rows[r + off] && rows[r + off][1] != null ? String(rows[r + off][1]) : '';
+              if (tv.includes('08:00') || Math.abs(Number(tv) - 8/24) < 0.01) { if (amR === null) amR = r + off; }
+              else if (tv.includes('16:00') || Math.abs(Number(tv) - 16/24) < 0.01) { if (pmR === null) pmR = r + off; }
+            }
+            if (amR === null && pmR === null) continue;
+            const gn = (ri, ci) => { if (ri == null || !rows[ri] || rows[ri][ci] == null || rows[ri][ci] === '') return null; const n = Number(rows[ri][ci]); return Number.isFinite(n) ? +n.toFixed(2) : null; };
+            for (let c = 3; c < Math.min(35, rows[r].length); c++) {
+              const tk = rows[r][c] != null ? String(rows[r][c]).trim() : '';
+              if (!tk || !tk.toUpperCase().startsWith('TK')) continue;
+              const prod = prodRow[c] != null ? String(prodRow[c]).trim() : '';
+              if (prod) prodMap[plant][tk] = prod;
+              if (!store[plant][tk]) store[plant][tk] = new Map();
+              const prev = store[plant][tk].get(dateStr);
+              if (prev && prev.edited) { skipped++; continue; }
+              store[plant][tk].set(dateStr, {
+                plant, tank: tk, date: dateStr,
+                am: { lvl: gn(amR, c), kg: gn(amR != null ? amR + 1 : null, c), temp: gn(amR != null ? amR + 2 : null, c) },
+                pm: { lvl: gn(pmR, c), kg: gn(pmR != null ? pmR + 1 : null, c), temp: gn(pmR != null ? pmR + 2 : null, c) },
+                edited: false, editNote: '',
+              });
+              added++;
+            }
+          }
+        }
+      }
+      applyRangePreset('all'); render();
+      alert(`匯入完成！更新 ${added} 筆紀錄${skipped ? `（自動保護 ${skipped} 筆已修正點）` : ''}。`);
+    }
+
+    // 頂部按鈕
+    $('btn-add-chart').onclick = () => {
+      const id = 'c_' + Date.now();
+      const idx = state.charts.length + 1;
+      state.charts.push({
+        id,
+        title: `自訂趨勢圖 #${idx}`,
+        plant: 'plant1',
+        metric: 'ton',
+        slot: 'both',
+        tanks: ['TK-604A'],
+      });
+      state.activeChartId = id;
+      saveChartsCfg();
+      render();
+      setTimeout(() => $(`cv-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+    };
+    $('btn-reset-charts').onclick = () => {
+      state.charts = defaultCharts();
+      state.activeChartId = state.charts[0].id;
+      saveChartsCfg(); render();
+    };
+    document.querySelectorAll('[data-side-plant]').forEach((b) => {
+      b.onclick = () => {
+        const ch = activeChart();
+        if (!ch) return;
+        ch.plant = b.dataset.sidePlant;
+        ch.tanks = ch.plant === 'plant1' ? ['TK-604A', 'TK-604B'] : ['TK617', 'TK618'];
+        saveChartsCfg(); render();
+      };
+    });
+    document.querySelectorAll('[data-range]').forEach((b) => { b.onclick = () => { applyRangePreset(b.dataset.range); render(); }; });
+    document.querySelectorAll('[data-gran]').forEach((b) => { b.onclick = () => { state.gran = b.dataset.gran; render(); }; });
+    $('date-from').onchange = (e) => { state.range = ''; state.dateFrom = e.target.value; render(); };
+    $('date-to').onchange = (e) => { state.range = ''; state.dateTo = e.target.value; render(); };
+    $('tank-search').addEventListener('input', (e) => { state.search = e.target.value; renderSidebar(); });
+    $('btn-clear-tanks').onclick = () => { const ch = activeChart(); if (ch) { ch.tanks = []; saveChartsCfg(); render(); } };
+    $('btn-theme').onclick = () => {
+      document.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+      render();
+    };
+    $('btn-pick').onclick = () => $('file-input').click();
+    $('file-input').onchange = (e) => { const fs = Array.from(e.target.files || []); e.target.value = ''; if (fs.length) handleFiles(fs); };
+    const dz = $('dropzone');
+    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('drag'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+    dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('drag'); const fs = Array.from(e.dataTransfer.files || []); if (fs.length) handleFiles(fs); });
+
+    $('btn-csv').onclick = () => {
+      const ch = activeChart();
+      if (!ch) return;
+      const recs = getChartRecs(ch).sort((a, b) => a.date.localeCompare(b.date) || a.tank.localeCompare(b.tank));
+      const lines = ['廠區,日期,槽別,品名,上午kg,下午kg,上午液位,下午液位,上午溫度,下午溫度,是否修正,備註'];
+      for (const r of recs) {
+        lines.push([r.plant === 'plant1' ? '鴻勝一廠' : '崙尾', r.date, r.tank, `"${prodMap[r.plant][r.tank] || ''}"`, r.am.kg ?? '', r.pm.kg ?? '', r.am.lvl ?? '', r.pm.lvl ?? '', r.am.temp ?? '', r.pm.temp ?? '', r.edited ? '是' : '否', `"${r.editNote || ''}"`].join(','));
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
+      a.download = `${ch.title}_${state.dateFrom}_${state.dateTo}.csv`;
+      a.click();
+    };
+
+    window.addEventListener('resize', render);
+    applyRangePreset('all');
+    render();
+  </script>
+</body>
+</html>

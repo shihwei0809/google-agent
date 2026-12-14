@@ -1,5 +1,20 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-14 QC 檢驗超時警報防 D1 滿額洗版修正與上線)
+* **專案位置**：`第二類_生產管理與API串接\QC-系統客製化電子化工廠\3_Cloudflare_D1版\`
+* **雲端架構**：Cloudflare Pages `https://qc-samples.pages.dev` ＋ D1 `qc-db`（`a4cbfe74-f067-462b-b70a-be242f9fafb9`）
+* **事件根因**：
+  - 同 Cloudflare 帳號下所有 D1 共用免費方案每日寫入上限（100,000 rows/day），今日滿額導致所有 D1 寫入噴 500 `D1_ERROR: Your account has exceeded D1's free tier daily row write limit`。
+  - 原 `functions/api/index.js` 的 `checkOverdue` 順序為「先呼叫 Teams Webhook 推播 → 再 `UPDATE QC_Samples SET isAlerted`」，導致寫入失敗時 `isAlerted` 永遠卡在 `0`，每 5 分鐘 Cron 觸發即重複洗版 Teams（每 0.1 小時發一張卡）。
+* **已完成**：
+  1. **修正 `checkOverdue` 為先原子搶鎖再推播**：將 `UPDATE QC_Samples SET isAlerted = ? WHERE id = ? AND COALESCE(isAlerted, 0) < ?` 移至 Teams Webhook 之前，僅在 `upd.meta?.changes > 0` 時才發送推播；同時解決 D1 滿額洗版與 Cron／前端多分頁併發重複推播問題。
+  2. **立即部署上線並驗證**：執行 `3_Cloudflare_D1版\setup_env.ps1` 部署至 `https://qc-samples.pages.dev`（`9f58998e`），實測 `checkOverdue` 在 D1 滿額時於 `UPDATE` 階段即中止回 500，不再洗版 Teams。
+* **避坑指南**：
+  - 任何「發通知＋更新狀態旗標」的 API 必須**先原子寫入狀態（搶鎖）成功，再發外部 Webhook**，絕不可先發通知再寫 DB。
+  - 若同帳號系統持續增多，建議升級 Cloudflare Workers Paid（$5/月，寫入額度升至 5,000 萬筆/月）或至 Dashboard 檢視 D1 `Rows written` 排行找出高寫入兇手。
+
+---
+
 ## 今日進度與交接事項 (2026-12-14 SOP與WI檢查表電子化檢點系統 v1.2.4 → v1.2.11 實機上線修正與雲端自動同步)
 * **專案位置**：`SOP與WI 檢查表電子化檢點\`（三軌同步：`1_Web_網頁版\`、`2_PWA_App版\`、`3_Cloudflare_D1版\`）
 * **雲端架構**：Cloudflare Pages `https://wi-checklist-system.pages.dev`（`wi-checklist-system`，最新版 `v1.2.11`）＋ 共用 D1 `hs-material-report-db`

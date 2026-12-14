@@ -9,28 +9,7 @@
  * 4. 複製 https://script.google.com/macros/s/.../exec 網址，貼回儲槽趨勢系統「☁️ Google 備份」設定即可！
  */
 
-function doGet(e) {
-  var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : '';
-  if (action === 'pull') {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sh = ss.getSheetByName('儲槽日報備份');
-    var rows = [];
-    if (sh && sh.getLastRow() > 1) {
-      var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 12).getValues();
-      for (var i = 0; i < vals.length; i++) {
-        var r = vals[i];
-        if (!r[1] || !r[2]) continue;
-        rows.push({
-          plant: String(r[0]) === '崙尾' ? 'lunwei' : 'plant1',
-          tank: String(r[1]), date: String(r[2]), prod: String(r[3] || ''),
-          am_lvl: r[4] === '' ? null : Number(r[4]), am_kg: r[5] === '' ? null : Number(r[5]), am_temp: r[6] === '' ? null : Number(r[6]),
-          pm_lvl: r[7] === '' ? null : Number(r[7]), pm_kg: r[8] === '' ? null : Number(r[8]), pm_temp: r[9] === '' ? null : Number(r[9]),
-          edited: String(r[10]) === '是', editNote: String(r[11] || '')
-        });
-      }
-    }
-    return jsonOut_({ ok: true, action: 'pull', rows: rows });
-  }
+function doGet() {
   return ContentService
     .createTextOutput(JSON.stringify({ ok: true, service: 'tank-trend-gas-backup', time: new Date().toISOString() }))
     .setMimeType(ContentService.MimeType.JSON);

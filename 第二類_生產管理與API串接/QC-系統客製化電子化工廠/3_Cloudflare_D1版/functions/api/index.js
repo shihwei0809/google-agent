@@ -512,6 +512,12 @@ export async function onRequest(context) {
           if (managerWebhook) urls.push(managerWebhook);
           if (s.dept && configMap['TEAMS_WEBHOOK_' + s.dept]) urls.push(configMap['TEAMS_WEBHOOK_' + s.dept]);
 
+          // 先原子更新警告狀態搶鎖：若 D1 寫入失敗/滿額或已被併發搶先更新，直接中止不重複推播
+          const upd = await env.DB.prepare(
+            "UPDATE QC_Samples SET isAlerted = ? WHERE id = ? AND COALESCE(isAlerted, 0) < ?"
+          ).bind(alertLevel, s.id, alertLevel).run();
+          if ((upd.meta?.changes || 0) === 0) continue;
+
           for (const url of urls) {
             if (!url) continue;
             try {
@@ -523,8 +529,6 @@ export async function onRequest(context) {
             } catch(e) { logs.push(`Failed to send to ${s.dept}: ${e.message}`); }
           }
 
-        // 更新警告狀態
-          await env.DB.prepare("UPDATE QC_Samples SET isAlerted = ? WHERE id = ?").bind(alertLevel, s.id).run();
           alertedCount++;
           logs.push(`Alerted level ${alertLevel} for ${s.barcode}`);
         }
