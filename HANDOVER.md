@@ -1,5 +1,22 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-14 SOP與WI檢查表電子化檢點系統 v1.2.4 → v1.2.11 實機上線修正與雲端自動同步)
+* **專案位置**：`SOP與WI 檢查表電子化檢點\`（三軌同步：`1_Web_網頁版\`、`2_PWA_App版\`、`3_Cloudflare_D1版\`）
+* **雲端架構**：Cloudflare Pages `https://wi-checklist-system.pages.dev`（`wi-checklist-system`，最新版 `v1.2.11`）＋ 共用 D1 `hs-material-report-db`
+* **已完成**：
+  1. **袋式過濾器壓力（`d4`）支援「不適用」＋模板白名單開關**：`templates.js` 為 `d4` 加上 `allowNA: true`；模板編輯器新增「`＼ 不適用`」核取方塊，並改為預設關閉（白名單制，僅勾選項目顯示「不適用」）。
+  2. **主管補簽頁「📋 人員檢點內容核對」**：在現場佐證照片上方新增可收合明細區，完整呈現基本資料與全部檢點項目結果、實測數值與異常備註；同步修正「1:1 匯出 PDF / .xlsx」優先鎖定實際檢點紀錄而非模板假資料。
+  3. **緊急修復雲端 D1 寫入 Bug ＋ 本機自動補傳 ＋ 照片壓縮防爆**：將 7 處誤用 `if (CONFIG.apiBase)` 改為 `if (isCloudEnabled())`；於 `bootData()` 加入本機未同步紀錄自動補傳；新增 `ensureRecordFitsD1()` 二次壓縮保護，避免多張現場照片超過 D1 單筆 1MB 限制（已成功救回現場 6.1 入料與 6.2 出貨紀錄）。
+  4. **待簽／已完成簽核分頁＋預設近 7 天查詢**：左側清單拆為「⏳ 待主管補簽」與「✅ 已完成簽核」，已完成簽核預設帶入最近 7 天（含今日，如 `12/08～12/14`），並提供「近7天／全部」快捷切換與自訂起迄日查詢。
+  5. **接地線等 `yn_num` 項目新增獨立「數值不適用」按鈕**：使用接地系統無法測歐姆值時可標記數值不適用，不影響右側 `[是] [否]` 判定與必拍佐證；列印預覽與 `.xlsx` 匯出同步顯示 `＼ (不適用)`。
+  6. **切頁與 5 分鐘自動更新**：切至大廳／主管補簽／匯出分頁、切回瀏覽器分頁（`visibilitychange`，15 秒防抖）及每 5 分鐘背景自動抓取雲端最新資料（`GET` 強制 `cache: 'no-store'`），且不覆寫填表中／編輯中畫面。
+* **避坑指南**：
+  - Cloudflare Pages 同網域架構下 `APP_CONFIG.apiBase` 為空字串 `''`（JS falsy），所有雲端判斷一律必須使用 `isCloudEnabled()`，絕不可用 `if (CONFIG.apiBase)`。
+  - 多張現場照片 base64 寫入 Cloudflare D1 易觸及單筆 1MB 上限，送出與自動補傳前皆須經過 `ensureRecordFitsD1()` 壓縮。
+  - `wrangler 4.x` 於含中文路徑編譯 Pages Functions 會閃退，部署前務必複製至純英文暫存目錄（如 `C:\temp\wi-checklist-deploy`）再執行 `wrangler pages deploy`。
+
+---
+
 ## 今日進度與交接事項 (2026-12-13 鴻勝數位作業啟動台 hs-work-hub v1.0.1 建置與上雲)
 * **專案位置**：`鴻勝數位作業啟動台\`（三軌同步：`1_Web_網頁版\`、`2_PWA_App版\`、`3_Cloudflare_D1版\`）
 * **雲端架構**：Cloudflare Pages `https://hs-work-hub.pages.dev` ＋ 共用 D1 `hs-material-report-db`（專屬前綴 `hub_*`：`hub_apps`, `hub_config`，已同步登記於 `D1_資料庫與資料表全域對照總表.md`）

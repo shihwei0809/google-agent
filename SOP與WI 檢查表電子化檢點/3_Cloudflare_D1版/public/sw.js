@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wi-checklist-pwa-v1.2.1';
+const CACHE_NAME = 'wi-checklist-pwa-v1.2.11';
 const ASSETS = ['./', './index.html', './templates.js', './export_xlsx.js', './app.js', './manifest.json'];
 
 self.addEventListener('install', event => {

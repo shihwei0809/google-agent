@@ -142,7 +142,9 @@ function isCloudEnabled() {
 
 async function apiFetch(path, opts = {}) {
   if (!isCloudEnabled()) return null;
+  const method = (opts.method || 'GET').toUpperCase();
   const res = await fetch((CONFIG.apiBase || '') + path, {
+    ...(method === 'GET' ? { cache: 'no-store' } : {}),
     headers: { 'Content-Type': 'application/json' },
     ...opts
   });
@@ -150,15 +152,89 @@ async function apiFetch(path, opts = {}) {
   return res.json();
 }
 
+let activeTab = 'lobby';
+let isCloudSyncing = false;
+let lastCloudSyncAt = 0;
+const AUTO_SYNC_COOLDOWN_MS = 15000;
+const AUTO_SYNC_INTERVAL_MS = 5 * 60 * 1000;
+
+async function syncCloudData(silent = true, force = false) {
+  if (!isCloudEnabled() || !isOnline || isCloudSyncing) return;
+  const now = Date.now();
+  if (!force && now - lastCloudSyncAt < AUTO_SYNC_COOLDOWN_MS) return;
+  isCloudSyncing = true;
+  lastCloudSyncAt = now;
+  try {
+    const [tRes, rRes, sRes, dRes, oRes] = await Promise.all([
+      apiFetch('/api/templates').catch(() => null),
+      apiFetch('/api/records').catch(() => null),
+      apiFetch('/api/signatures').catch(() => null),
+      apiFetch('/api/drafts').catch(() => null),
+      apiFetch('/api/options').catch(() => null)
+    ]);
+    if (tRes && tRes.templates && tRes.templates.length) {
+      templates = tRes.templates;
+      hydrateDefaultPhotoFlags(templates);
+    }
+    if (rRes && Array.isArray(rRes.records)) {
+      const cloudIds = new Set(rRes.records.map(r => r.id));
+      const localOnly = (records || []).filter(r => r && r.id && r.id !== 'CHK-SAMPLE-01' && !cloudIds.has(r.id));
+      records = [...localOnly, ...rRes.records];
+    }
+    if (sRes && sRes.signatures && Object.keys(sRes.signatures).length) {
+      savedSigs = { ...savedSigs, ...sRes.signatures };
+    }
+    if (dRes && Array.isArray(dRes.drafts)) {
+      drafts = dRes.drafts;
+    }
+    if (oRes && oRes.options) {
+      masterOptions = {
+        tanks: Array.isArray(oRes.options.tanks) ? oRes.options.tanks : masterOptions.tanks,
+        pumps: Array.isArray(oRes.options.pumps) ? oRes.options.pumps : masterOptions.pumps,
+        materials: Array.isArray(oRes.options.materials) ? oRes.options.materials : masterOptions.materials
+      };
+    }
+    saveLocal();
+    updateBadges();
+    // 僅重繪瀏覽類分頁，避免在現場填表或編輯範本時覆寫輸入中資料
+    if (activeTab === 'lobby') renderLobby();
+    else if (activeTab === 'review') renderReviewTab();
+    else if (activeTab === 'export') renderExportTab();
+    if (!silent) showToast('已同步雲端最新資料', '🔄');
+  } catch (e) {
+    console.warn('Auto cloud sync skipped:', e);
+  } finally {
+    isCloudSyncing = false;
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistration().then(reg => { if (reg) reg.update().catch(() => {}); }).catch(() => {});
+    }
+    syncCloudData(true, false);
+  }
+});
+
+setInterval(() => {
+  if (isCloudEnabled() && isOnline) {
+    syncCloudData(true, true);
+  }
+}, AUTO_SYNC_INTERVAL_MS);
+
 function hydrateDefaultPhotoFlags(tplList) {
   const defaults = window.WI_DEFAULT_TEMPLATES || [];
   (tplList || []).forEach(tpl => {
     const defTpl = defaults.find(d => d.id === tpl.id) || defaults.find(d => d.groupKey === tpl.groupKey);
     if (!defTpl) return;
     (tpl.items || []).forEach(it => {
-      if (it.requirePhoto === undefined) {
-        const defIt = (defTpl.items || []).find(d => d.id === it.id);
-        if (defIt && defIt.requirePhoto) it.requirePhoto = true;
+      const defIt = (defTpl.items || []).find(d => d.id === it.id);
+      if (it.requirePhoto === undefined && defIt && defIt.requirePhoto) {
+        it.requirePhoto = true;
+      }
+      if (it.allowNA === undefined && defIt && defIt.allowNA) {
+        it.allowNA = true;
       }
     });
   });
@@ -202,7 +278,29 @@ async function bootData() {
         templates = tRes.templates;
         hydrateDefaultPhotoFlags(templates);
       }
-      if (rRes && rRes.records) records = rRes.records;
+      if (rRes && Array.isArray(rRes.records)) {
+        const cloudIds = new Set(rRes.records.map(r => r.id));
+        const localUnsynced = (records || []).filter(r => r && r.id && r.id !== 'CHK-SAMPLE-01' && !cloudIds.has(r.id));
+        const syncedNow = [];
+        const failedLocal = [];
+        for (const uRec of localUnsynced) {
+          try {
+            await ensureRecordFitsD1(uRec);
+            await apiFetch('/api/records', { method: 'POST', body: JSON.stringify(uRec) });
+            syncedNow.push(uRec);
+          } catch (e) {
+            console.warn('Auto-recover local record failed:', uRec.id, e);
+            failedLocal.push(uRec);
+          }
+        }
+        records = [...failedLocal, ...syncedNow, ...rRes.records];
+        if (syncedNow.length > 0) {
+          showToast(`已自動補傳本機 ${syncedNow.length} 筆檢點紀錄至雲端！`, '☁️');
+        }
+        if (failedLocal.length > 0) {
+          showToast(`尚有 ${failedLocal.length} 筆本機紀錄補傳失敗，已保留於本機`, '⚠️');
+        }
+      }
       if (sRes && sRes.signatures && Object.keys(sRes.signatures).length) savedSigs = { ...savedSigs, ...sRes.signatures };
       if (dRes && Array.isArray(dRes.drafts)) drafts = dRes.drafts;
       if (oRes && oRes.options) {
@@ -253,7 +351,7 @@ async function bootData() {
 async function flushOfflineQueue() {
   if (!isOnline || offlineQueue.length === 0) return;
   const items = [...offlineQueue];
-  if (CONFIG.apiBase) {
+  if (isCloudEnabled()) {
     const remaining = [];
     for (const rec of items) {
       try {
@@ -427,6 +525,7 @@ function switchTab(tab) {
     openAuthModal(tab);
     return;
   }
+  activeTab = tab;
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
   const target = document.getElementById('tab-' + tab);
   if (target) target.classList.remove('hidden');
@@ -441,6 +540,9 @@ function switchTab(tab) {
   if (tab === 'review') renderReviewTab();
   if (tab === 'template') renderTemplateTab();
   if (tab === 'export') renderExportTab();
+  if (tab === 'lobby' || tab === 'review' || tab === 'export') {
+    syncCloudData(true, false);
+  }
 }
 
 // -------------------- TAB 0: LOBBY (表單選擇大廳 + 共享作業中暫存區) --------------------
@@ -670,6 +772,7 @@ function openTemplateEditor(tplId) {
 function isItemFail(tpl, it, a) {
   if (!a) return false;
   if (tpl.layoutType === 'single_stage') {
+    if (a.choice === '＼') return false;
     const normal = it.normalChoice || '是';
     const abnormal = normal === '是' ? '否' : '是';
     if (it.mode !== 'num_only' && a.choice === abnormal) return true;
@@ -959,7 +1062,7 @@ function renderCheckTab() {
 }
 
 // -------------------- PHOTO CAPTURE, COMPRESSION & LIGHTBOX --------------------
-function compressPhotoFile(file, maxDim = 960, quality = 0.72) {
+function compressPhotoFile(file, maxDim = 800, quality = 0.62) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('無法讀取照片'));
@@ -982,6 +1085,41 @@ function compressPhotoFile(file, maxDim = 960, quality = 0.72) {
     };
     reader.readAsDataURL(file);
   });
+}
+
+function recompressDataUrl(dataUrl, maxDim = 640, quality = 0.52) {
+  return new Promise(resolve => {
+    if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return resolve(dataUrl);
+    const img = new Image();
+    img.onerror = () => resolve(dataUrl);
+    img.onload = () => {
+      let w = img.width, h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+        else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+      }
+      const cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      resolve(cv.toDataURL('image/jpeg', quality));
+    };
+    img.src = dataUrl;
+  });
+}
+
+async function ensureRecordFitsD1(rec) {
+  if (!rec || !rec.answers) return rec;
+  if (JSON.stringify(rec).length <= 750000) return rec;
+  const entries = Object.values(rec.answers);
+  for (const ans of entries) {
+    if (ans && ans.photo) ans.photo = await recompressDataUrl(ans.photo, 640, 0.52);
+  }
+  if (JSON.stringify(rec).length > 850000) {
+    for (const ans of entries) {
+      if (ans && ans.photo) ans.photo = await recompressDataUrl(ans.photo, 480, 0.42);
+    }
+  }
+  return rec;
 }
 
 function renderPhotoControlInner(it, a) {
@@ -1095,16 +1233,24 @@ function renderSingleRow(tpl, it, idx) {
   const normal = it.normalChoice || '是';
   const abnormal = normal === '是' ? '否' : '是';
   const fail = isItemFail(tpl, it, a);
+  const isNA = a.choice === '＼';
+  const isNumNA = a.num === '＼';
+  const numDisabled = (it.mode === 'num_only' && isNA) || (it.mode === 'yn_num' && isNumNA);
   const numHtml = (it.mode === 'yn_num' || it.mode === 'num_only') ? `
     <div class="flex items-center gap-1">
-      <input type="number" step="0.1" value="${a.num}" placeholder="實測值"
+      <input id="num-${it.id}" type="number" step="0.1" value="${isNumNA ? '' : a.num}" placeholder="${isNumNA ? '不適用' : '實測值'}"
+        ${numDisabled ? 'disabled' : ''}
         oninput="onSingleNum('${it.id}', this.value)"
-        class="w-20 px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-mono text-xs" />
+        class="w-20 px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-mono text-xs ${numDisabled ? 'opacity-50 cursor-not-allowed' : ''}" />
       <span class="text-[11px] text-[var(--muted-foreground)]">${it.unit || ''}</span>
+      ${it.mode === 'yn_num' ? `<button id="numna-${it.id}" type="button" onclick="onToggleNumNA('${it.id}')" title="如使用接地系統無法測量數值，可點此標記數值不適用（不影響右側是/否判定）" class="px-2 py-1 rounded border text-[11px] font-bold ${isNumNA ? 'border-slate-500 bg-slate-600 text-white' : 'border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]'}">數值不適用</button>` : ''}
     </div>` : '';
-  const btnHtml = it.mode !== 'num_only' ? `
+  const singleOpts = it.mode === 'num_only'
+    ? (it.allowNA ? ['＼'] : [])
+    : (it.allowNA ? ['是', '否', '＼'] : ['是', '否']);
+  const btnHtml = singleOpts.length > 0 ? `
     <div id="btns-${it.id}" class="flex gap-1">
-      ${['是', '否', '＼'].map(opt => {
+      ${singleOpts.map(opt => {
         const act = a.choice === opt;
         let cls = 'border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]';
         if (act && opt === normal) cls = 'border-emerald-500 bg-emerald-600 text-white';
@@ -1135,7 +1281,11 @@ function renderDualRow(tpl, it) {
   if (!currentAnswers[it.id]) currentAnswers[it.id] = { left: '', right: '', num: '', note: '' };
   const a = currentAnswers[it.id];
   const fail = isItemFail(tpl, it, a);
-  const opts = it.mode === 'single_double' ? ['單槽', '雙槽'] : it.mode === 'yn_na' ? ['是', '無此項'] : ['是', '否'];
+  const opts = it.mode === 'single_double'
+    ? ['單槽', '雙槽']
+    : it.mode === 'yn_na'
+      ? ['是', '無此項']
+      : (it.allowNA ? ['是', '否', '無此項'] : ['是', '否']);
 
   const mkSide = (side, disabled) => {
     if (disabled) return '<span class="text-xs text-[var(--muted-foreground)] font-mono">＼ (不適用)</span>';
@@ -1153,7 +1303,7 @@ function renderDualRow(tpl, it) {
         if (act && o === '無此項') cls = 'border-slate-500 bg-slate-600 text-white';
         return `<button type="button" data-opt="${o}" onclick="onDualChoice('${it.id}','${side}','${o}')" class="px-2 py-1 rounded border text-[11px] font-bold ${cls}">${o}</button>`;
       }).join('')}
-      ${side === 'right' && it.mode === 'yn_num' ? `<input type="number" step="0.1" value="${a.num || ''}" placeholder="${it.unit}" oninput="onDualNum('${it.id}', this.value)" class="w-16 px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-xs" />` : ''}
+      ${side === 'right' && it.mode === 'yn_num' ? `<input id="num-${it.id}" type="number" step="0.1" value="${a.num === '＼' ? '' : (a.num || '')}" placeholder="${a.num === '＼' ? '不適用' : it.unit}" ${a.num === '＼' ? 'disabled' : ''} oninput="onDualNum('${it.id}', this.value)" class="w-16 px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-xs ${a.num === '＼' ? 'opacity-50 cursor-not-allowed' : ''}" /><button id="numna-${it.id}" type="button" onclick="onToggleNumNA('${it.id}')" class="px-1.5 py-0.5 rounded border text-[10px] font-bold whitespace-nowrap ${a.num === '＼' ? 'border-slate-500 bg-slate-600 text-white' : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]'}">數值不適用</button>` : ''}
     </div>`;
   };
 
@@ -1230,6 +1380,30 @@ function syncRowState(id) {
       b.className = `px-2.5 py-1 rounded border text-xs font-bold ${cls}`;
     });
   }
+  const numInput = document.getElementById('num-' + id);
+  if (numInput && it.mode === 'num_only') {
+    const isNA = a.choice === '＼';
+    numInput.disabled = isNA;
+    numInput.classList.toggle('opacity-50', isNA);
+    numInput.classList.toggle('cursor-not-allowed', isNA);
+    if (isNA) numInput.value = '';
+  }
+  if (numInput && it.mode === 'yn_num') {
+    const isNumNA = a.num === '＼';
+    numInput.disabled = isNumNA;
+    numInput.placeholder = isNumNA ? '不適用' : (tpl.layoutType === 'dual_compare' ? (it.unit || '') : '實測值');
+    numInput.classList.toggle('opacity-50', isNumNA);
+    numInput.classList.toggle('cursor-not-allowed', isNumNA);
+    if (isNumNA) numInput.value = '';
+  }
+  const numNaBtn = document.getElementById('numna-' + id);
+  if (numNaBtn) {
+    const isNumNA = a.num === '＼';
+    const isDual = tpl.layoutType === 'dual_compare';
+    numNaBtn.className = isDual
+      ? `px-1.5 py-0.5 rounded border text-[10px] font-bold whitespace-nowrap ${isNumNA ? 'border-slate-500 bg-slate-600 text-white' : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]'}`
+      : `px-2 py-1 rounded border text-[11px] font-bold ${isNumNA ? 'border-slate-500 bg-slate-600 text-white' : 'border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]'}`;
+  }
   ['left', 'right', 'before', 'after'].forEach(side => {
     const grp = document.getElementById(`btns-${id}-${side}`);
     if (!grp) return;
@@ -1245,10 +1419,32 @@ function syncRowState(id) {
   validateCheckForm();
 }
 
-function onSingleChoice(id, opt) { currentAnswers[id].choice = opt; syncRowState(id); }
+function onToggleNumNA(id) {
+  if (!currentAnswers[id]) currentAnswers[id] = { choice: '', left: '', right: '', num: '', note: '' };
+  currentAnswers[id].num = currentAnswers[id].num === '＼' ? '' : '＼';
+  syncRowState(id);
+}
+function onSingleChoice(id, opt) {
+  const tpl = getLatestTemplate(activeGroupKey);
+  const it = tpl.items.find(x => x.id === id);
+  if (it && it.mode === 'num_only' && opt === '＼') {
+    if (currentAnswers[id].choice === '＼') {
+      currentAnswers[id].choice = '';
+    } else {
+      currentAnswers[id].choice = '＼';
+      currentAnswers[id].num = '';
+    }
+  } else {
+    currentAnswers[id].choice = opt;
+  }
+  syncRowState(id);
+}
 function onSingleNum(id, val) {
   const tpl = getLatestTemplate(activeGroupKey);
   const it = tpl.items.find(x => x.id === id);
+  if (val !== '' && currentAnswers[id].choice === '＼') {
+    currentAnswers[id].choice = '';
+  }
   currentAnswers[id].num = val;
   if (val !== '' && it.maxOk) {
     const n = parseFloat(val);
@@ -1359,8 +1555,9 @@ async function submitChecklist() {
 
   initMetaForTemplate(tpl);
   if (isOnline) {
+    await ensureRecordFitsD1(rec);
     records.unshift(rec);
-    if (CONFIG.apiBase) {
+    if (isCloudEnabled()) {
       try { await apiFetch('/api/records', { method: 'POST', body: JSON.stringify(rec) }); }
       catch (e) { offlineQueue.push(rec); }
     }
@@ -1381,9 +1578,229 @@ async function submitChecklist() {
 }
 
 // -------------------- TAB 2: MULTI-TIER REVIEW & SAVED SIG VAULT --------------------
+function renderReviewInspectionHtml(rec) {
+  const tpl = rec.templateSnapshot || {};
+  const items = tpl.items || [];
+  const meta = rec.meta || {};
+  const metaLabels = {
+    plant: '廠區', date: '日期', time: '時間', tankNo: '儲槽編號', pumpNo: '泵浦編號',
+    material: '料品名稱', sg: '比重', volA: '最大容積(A)', volB: '目前容積(B)', volC: '可存容積(C)',
+    mtAvail: '可存重量(MT)', trucks: '可入車數', mtPlan: '預計入料(MT)',
+    truckNo: '槽車車號', plateNo: '車號', driver: '司機', carrier: '運輸公司', shipNotice: '出貨通知單號',
+    orderNo: '單號', lotNo: '批號',
+    batchNo: '批號', weight: '重量', qty: '數量', customer: '客戶', supplier: '廠商',
+    isoNo: '櫃號', containerNo: '櫃號', note: '備註', remark: '備註'
+  };
+  const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const metaEntries = Object.entries(meta)
+    .filter(([, v]) => v !== '' && v !== null && v !== undefined)
+    .map(([k, v]) => `
+      <div class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]">
+        <span class="text-[10px] text-[var(--muted-foreground)]">${esc(metaLabels[k] || k)}：</span>
+        <span class="font-semibold font-mono">${esc(v)}</span>
+      </div>
+    `).join('');
+
+  let failCount = 0;
+  let naCount = 0;
+  const rowsHtml = items.map((it, idx) => {
+    const a = (rec.answers && rec.answers[it.id]) || {};
+    const fail = isItemFail(tpl, it, a);
+    if (fail) failCount++;
+
+    let resultHtml = '';
+    if (tpl.layoutType === 'single_stage') {
+      if (it.mode === 'num_only') {
+        if (a.choice === '＼') {
+          naCount++;
+          resultHtml = '<span class="px-2 py-0.5 rounded bg-slate-500/20 text-slate-400 font-bold">＼ 不適用</span>';
+        } else {
+          const valStr = a.num !== '' && a.num !== undefined ? `${esc(a.num)} ${esc(it.unit || '')}` : '未填';
+          const badgeCls = fail ? 'bg-red-500/20 text-red-500' : (a.num !== '' && a.num !== undefined ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-500');
+          resultHtml = `<span class="px-2 py-0.5 rounded font-mono font-bold ${badgeCls}">${valStr}</span>`;
+        }
+      } else {
+        const ch = a.choice || '';
+        const isNA = ch === '＼';
+        if (isNA) naCount++;
+        const label = isNA ? '＼ 不適用' : (ch || '未選');
+        const badgeCls = fail ? 'bg-red-500/20 text-red-500'
+          : isNA ? 'bg-slate-500/20 text-slate-400'
+          : ch ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+          : 'bg-amber-500/15 text-amber-500';
+        const numPart = (it.mode === 'yn_num' && a.num !== '' && a.num !== undefined)
+          ? (a.num === '＼'
+            ? ' <span class="font-mono text-[11px] text-slate-400">(數值：＼ 不適用)</span>'
+            : ` <span class="font-mono text-[11px] text-[var(--muted-foreground)]">(${esc(a.num)} ${esc(it.unit || '')})</span>`)
+          : '';
+        resultHtml = `<span class="px-2 py-0.5 rounded font-bold ${badgeCls}">${esc(label)}</span>${numPart}`;
+      }
+    } else if (tpl.layoutType === 'dual_compare') {
+      const leftStr = it.leftDisabled ? '＼' : (a.left || '—');
+      const rightStr = a.right || '—';
+      if (rightStr === '無此項' || rightStr === '＼') naCount++;
+      const numPart = (it.mode === 'yn_num' && a.num !== '' && a.num !== undefined)
+        ? (a.num === '＼' ? ' <span class="font-mono text-slate-400">(數值：＼ 不適用)</span>' : ` <span class="font-mono">(${esc(a.num)} ${esc(it.unit || '')})</span>`) : '';
+      const badgeCls = fail ? 'bg-red-500/20 text-red-500'
+        : (rightStr === '無此項' || rightStr === '＼') ? 'bg-slate-500/20 text-slate-400'
+        : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+      resultHtml = `<span class="px-2 py-0.5 rounded font-bold ${badgeCls}">左:${esc(leftStr)} ｜ 右:${esc(rightStr)}</span>${numPart}`;
+    } else {
+      const bStr = it.beforeDisabled ? '＼' : (a.before || '—');
+      const aStr = a.after || '—';
+      const badgeCls = fail ? 'bg-red-500/20 text-red-500' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+      resultHtml = `<span class="px-2 py-0.5 rounded font-bold ${badgeCls}">前:${esc(bStr)} ｜ 後:${esc(aStr)}</span>`;
+    }
+
+    const secTag = it.section || it.stateLabel || '';
+    const noteHtml = a.note ? `<div class="mt-1 text-[11px] text-red-500 font-medium">📝 異常備註：${esc(a.note)}</div>` : '';
+    return `
+      <div class="p-2 rounded border ${fail ? 'border-red-500/60 bg-red-500/5' : 'border-[var(--border)] bg-[var(--card)]'}">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            ${secTag ? `<span class="inline-block px-1.5 py-0.5 mr-1 rounded bg-[var(--background)] border border-[var(--border)] text-[10px] text-[var(--muted-foreground)]">${esc(secTag)}</span>` : ''}
+            <span class="font-mono text-[var(--muted-foreground)] mr-1">${idx + 1}.</span>
+            <span class="font-medium">${esc(it.name)}</span>
+            ${fail ? '<span class="ml-1.5 text-red-500 font-bold">⚠️ 異常</span>' : ''}
+          </div>
+          <div class="shrink-0">${resultHtml}</div>
+        </div>
+        ${noteHtml}
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <details open class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 text-xs">
+      <summary class="cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 font-bold text-[var(--primary)]">
+        <span>📋 人員檢點內容核對（共 ${items.length} 項｜${failCount > 0 ? `<span class="text-red-500">異常 ${failCount} 項</span>` : '<span class="text-emerald-500">無異常</span>'}${naCount > 0 ? `｜不適用 ${naCount} 項` : ''}）</span>
+        <span class="text-[11px] font-normal text-[var(--muted-foreground)]">點擊可收合／展開</span>
+      </summary>
+      <div class="mt-2.5 pt-2.5 border-t border-[var(--border)] space-y-2.5">
+        ${metaEntries ? `
+          <div>
+            <div class="text-[11px] font-bold text-[var(--muted-foreground)] mb-1.5">基本資料</div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">${metaEntries}</div>
+          </div>
+        ` : ''}
+        <div>
+          <div class="text-[11px] font-bold text-[var(--muted-foreground)] mb-1.5">檢點項目明細（共 ${items.length} 項）</div>
+          <div class="space-y-1.5 max-h-80 overflow-y-auto pr-1">${rowsHtml}</div>
+        </div>
+      </div>
+    </details>
+  `;
+}
+
+let reviewFilterTab = 'pending';
+let reviewDateInited = false;
+let reviewDateFrom = '';
+let reviewDateTo = '';
+
+function getTaipeiDateOffsetIso(daysOffset) {
+  const [y, m, d] = todayIso().split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + daysOffset));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+function getRecordIsoDate(r) {
+  if (r && r.meta && r.meta.date && /^\d{4}-\d{2}-\d{2}/.test(r.meta.date)) {
+    return r.meta.date.slice(0, 10);
+  }
+  const m = String((r && r.createdAt) || '').match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  return '';
+}
+
+function setReviewFilterTab(tab) {
+  reviewFilterTab = tab;
+  renderReviewTab();
+}
+
+function setReviewDateRange(fromVal, toVal) {
+  reviewDateInited = true;
+  if (fromVal !== undefined) reviewDateFrom = fromVal;
+  if (toVal !== undefined) reviewDateTo = toVal;
+  renderReviewTab();
+}
+
+function resetReviewDateLast7Days() {
+  reviewDateInited = true;
+  reviewDateFrom = getTaipeiDateOffsetIso(-6);
+  reviewDateTo = todayIso();
+  renderReviewTab();
+}
+
+function clearReviewDateRange() {
+  reviewDateInited = true;
+  reviewDateFrom = '';
+  reviewDateTo = '';
+  renderReviewTab();
+}
+
 function renderReviewTab() {
-  document.getElementById('review-list').innerHTML = records.map(r => {
-    const act = r.id === selectedReviewId;
+  if (!reviewDateInited) {
+    reviewDateInited = true;
+    reviewDateFrom = getTaipeiDateOffsetIso(-6);
+    reviewDateTo = todayIso();
+  }
+  const pendingList = records.filter(r => r.status !== 'approved');
+  const approvedAll = records.filter(r => r.status === 'approved');
+  const approvedFiltered = approvedAll.filter(r => {
+    const d = getRecordIsoDate(r);
+    if (reviewDateFrom && (!d || d < reviewDateFrom)) return false;
+    if (reviewDateTo && (!d || d > reviewDateTo)) return false;
+    return true;
+  });
+
+  const visibleList = reviewFilterTab === 'approved' ? approvedFiltered : pendingList;
+
+  const tabsHtml = `
+    <div class="grid grid-cols-2 gap-1.5 mb-2">
+      <button type="button" onclick="setReviewFilterTab('pending')"
+        class="px-2 py-1.5 rounded-md border text-xs font-bold transition ${reviewFilterTab === 'pending' ? 'border-amber-500 bg-amber-500 text-white' : 'border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:opacity-85'}">
+        ⏳ 待主管補簽 (${pendingList.length})
+      </button>
+      <button type="button" onclick="setReviewFilterTab('approved')"
+        class="px-2 py-1.5 rounded-md border text-xs font-bold transition ${reviewFilterTab === 'approved' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:opacity-85'}">
+        ✅ 已完成簽核 (${approvedFiltered.length})
+      </button>
+    </div>
+  `;
+
+  const dateFilterHtml = reviewFilterTab === 'approved' ? `
+    <div class="p-2 mb-2 rounded-lg border border-[var(--border)] bg-[var(--background)] space-y-1.5 text-[11px]">
+      <div class="flex items-center justify-between gap-1">
+        <span class="font-bold text-[var(--muted-foreground)]">📅 查詢日期（預設近7天）</span>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="resetReviewDateLast7Days()" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[10px] font-bold hover:opacity-85">近7天</button>
+          <button type="button" onclick="clearReviewDateRange()" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[10px] font-bold hover:opacity-85">全部</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5">
+        <label class="block">
+          <span class="text-[10px] text-[var(--muted-foreground)]">起日</span>
+          <input type="date" value="${reviewDateFrom}" onchange="setReviewDateRange(this.value, undefined)"
+            class="w-full mt-0.5 px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-[11px]" />
+        </label>
+        <label class="block">
+          <span class="text-[10px] text-[var(--muted-foreground)]">迄日</span>
+          <input type="date" value="${reviewDateTo}" onchange="setReviewDateRange(undefined, this.value)"
+            class="w-full mt-0.5 px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-[11px]" />
+        </label>
+      </div>
+      <div class="text-[10px] text-[var(--muted-foreground)]">顯示：${approvedFiltered.length} / 總計 ${approvedAll.length} 筆</div>
+    </div>
+  ` : '';
+
+  let rec = visibleList.find(r => r.id === selectedReviewId) || visibleList[0] || null;
+  if (rec) selectedReviewId = rec.id;
+
+  const listCardsHtml = visibleList.length ? visibleList.map(r => {
+    const act = rec && r.id === rec.id;
     const done = r.status === 'approved';
     const badge = done
       ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500 text-[11px] font-bold">簽核完成鎖定</span>'
@@ -1398,11 +1815,28 @@ function renderReviewTab() {
         <div class="text-[11px] text-[var(--muted-foreground)] mt-0.5">${r.templateSnapshot.formCode} ｜ ${r.createdAt}</div>
       </button>
     `;
-  }).join('');
+  }).join('') : `
+    <div class="p-4 rounded-lg border border-dashed border-[var(--border)] text-center text-xs text-[var(--muted-foreground)]">
+      ${reviewFilterTab === 'approved'
+        ? ((reviewDateFrom || reviewDateTo) ? '此日期區間無已完成簽核紀錄' : '尚無已完成簽核紀錄')
+        : '目前沒有待主管補簽的紀錄 🎉'}
+    </div>
+  `;
 
-  const rec = records.find(r => r.id === selectedReviewId) || records[0];
+  document.getElementById('review-list').innerHTML = tabsHtml + dateFilterHtml + listCardsHtml;
+
   const pane = document.getElementById('review-detail');
-  if (!rec) return;
+  if (!rec) {
+    pane.innerHTML = `
+      <div class="py-12 text-center text-xs text-[var(--muted-foreground)]">
+        ${reviewFilterTab === 'approved'
+          ? '請調整查詢日期區間，或切換至「⏳ 待主管補簽」查看待簽核紀錄。'
+          : '目前所有檢點表皆已簽核完成！可點左側「✅ 已完成簽核」依日期查詢歷史紀錄。'}
+      </div>
+    `;
+    renderSigVault();
+    return;
+  }
 
   const signers = rec.templateSnapshot.signers || [];
   const photoItems = (rec.templateSnapshot.items || []).filter(it => it.requirePhoto || (rec.answers && rec.answers[it.id] && rec.answers[it.id].photo));
@@ -1457,6 +1891,8 @@ function renderReviewTab() {
         📄 預覽 / 匯出 PDF & .xlsx
       </button>
     </div>
+
+    ${renderReviewInspectionHtml(rec)}
 
     ${photoSectionHtml}
 
@@ -1578,7 +2014,7 @@ function uploadVaultSig(e, role) {
     savedSigs[role].dataUrl = r.result;
     savedSigs[role].updatedAt = nowTaipei();
     saveLocal();
-    if (CONFIG.apiBase && isOnline) apiFetch('/api/signatures', { method: 'POST', body: JSON.stringify({ role, ...savedSigs[role] }) }).catch(() => {});
+    if (isCloudEnabled() && isOnline) apiFetch('/api/signatures', { method: 'POST', body: JSON.stringify({ role, ...savedSigs[role] }) }).catch(() => {});
     renderReviewTab();
     showToast(`已儲存 ${savedSigs[role].roleLabel} 常用簽名圖檔`, '📎');
   };
@@ -1590,7 +2026,7 @@ function savePadToVault(padKey, role) {
   savedSigs[role].dataUrl = pads[padKey].toDataURL();
   savedSigs[role].updatedAt = nowTaipei();
   saveLocal();
-  if (CONFIG.apiBase && isOnline) apiFetch('/api/signatures', { method: 'POST', body: JSON.stringify({ role, ...savedSigs[role] }) }).catch(() => {});
+  if (isCloudEnabled() && isOnline) apiFetch('/api/signatures', { method: 'POST', body: JSON.stringify({ role, ...savedSigs[role] }) }).catch(() => {});
   renderReviewTab();
   showToast(`已存成「${savedSigs[role].name}」常用簽名檔`, '💾');
 }
@@ -1603,7 +2039,7 @@ async function commitSignature(recId, signerKey, name, dataUrl) {
   const allSigned = (rec.templateSnapshot.signers || []).every(s => rec.signatures[s.key]);
   if (allSigned) rec.status = 'approved';
   saveLocal();
-  if (CONFIG.apiBase && isOnline) {
+  if (isCloudEnabled() && isOnline) {
     apiFetch(`/api/records/${encodeURIComponent(recId)}/sign`, {
       method: 'POST',
       body: JSON.stringify({ signerKey, name, dataUrl, status: rec.status })
@@ -1694,21 +2130,30 @@ function renderTemplateTab() {
   document.getElementById('ed-plants').value = (tpl.plants || []).join(', ');
   document.getElementById('ed-plantmode').value = tpl.plantDisplayMode || 'checkbox';
 
-  document.getElementById('ed-items').innerHTML = tpl.items.map((it, idx) => `
+  document.getElementById('ed-items').innerHTML = tpl.items.map((it, idx) => {
+    const naChecked = Boolean(it.allowNA || it.mode === 'yn_na');
+    return `
     <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2 rounded border border-[var(--border)] bg-[var(--background)] text-xs">
       <input value="${it.section || it.stateLabel || ''}" onchange="updateTplField(${idx},'${it.section !== undefined ? 'section' : 'stateLabel'}',this.value)" class="sm:col-span-2 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]" placeholder="分類/狀態" />
-      <input value="${it.name}" onchange="updateTplField(${idx},'name',this.value)" class="sm:col-span-5 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]" />
+      <input value="${it.name}" onchange="updateTplField(${idx},'name',this.value)" class="sm:col-span-4 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]" />
       <select onchange="updateTplField(${idx},'normalChoice',this.value)" class="sm:col-span-2 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]">
         <option value="是" ${(it.normalChoice || '是') === '是' ? 'selected' : ''}>正常=是 / V</option>
         <option value="否" ${it.normalChoice === '否' ? 'selected' : ''}>正常=否 (反向)</option>
       </select>
-      <label class="sm:col-span-2 flex items-center gap-1 cursor-pointer select-none justify-center px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)]">
-        <input type="checkbox" ${it.requirePhoto ? 'checked' : ''} onchange="updateTplField(${idx},'requirePhoto',this.checked)" />
-        <span>📷 必拍</span>
-      </label>
+      <div class="sm:col-span-3 flex items-center gap-1.5">
+        <label class="flex-1 flex items-center gap-1 cursor-pointer select-none justify-center px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] whitespace-nowrap">
+          <input type="checkbox" ${it.requirePhoto ? 'checked' : ''} onchange="updateTplField(${idx},'requirePhoto',this.checked)" />
+          <span>📷 必拍</span>
+        </label>
+        <label class="flex-1 flex items-center gap-1 cursor-pointer select-none justify-center px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] whitespace-nowrap" title="勾選後此檢點項會顯示「不適用」按鈕">
+          <input type="checkbox" ${naChecked ? 'checked' : ''} onchange="updateTplField(${idx},'allowNA',this.checked)" />
+          <span>＼ 不適用</span>
+        </label>
+      </div>
       <button onclick="removeTplItem(${idx})" class="sm:col-span-1 text-red-500 font-bold">✕</button>
     </div>
-  `).join('');
+  `;
+  }).join('');
 }
 
 function updateTplField(idx, field, val) {
@@ -1738,7 +2183,7 @@ async function saveTpl() {
   tpl.plants = document.getElementById('ed-plants').value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
   tpl.plantDisplayMode = document.getElementById('ed-plantmode').value;
   saveLocal();
-  if (CONFIG.apiBase && isOnline) apiFetch('/api/templates', { method: 'POST', body: JSON.stringify(tpl) }).catch(() => {});
+  if (isCloudEnabled() && isOnline) apiFetch('/api/templates', { method: 'POST', body: JSON.stringify(tpl) }).catch(() => {});
   showToast(`已儲存 ${tpl.formCode} 模板設定！可切 Tab 4 即時預覽版面`, '💾');
   renderTemplateTab();
 }
@@ -1753,28 +2198,39 @@ async function upgradeVersion() {
   templates.unshift(next);
   editingTplId = next.id;
   saveLocal();
-  if (CONFIG.apiBase && isOnline) apiFetch('/api/templates', { method: 'POST', body: JSON.stringify(next) }).catch(() => {});
+  if (isCloudEnabled() && isOnline) apiFetch('/api/templates', { method: 'POST', body: JSON.stringify(next) }).catch(() => {});
   renderTemplateTab();
   showToast(`已升版至 ${next.formCode}！舊紀錄永久鎖定 ${cur.formCode} 原版面`, '🚀');
 }
 
 // -------------------- TAB 4: 1:1 A4 & XLSX EXPORT --------------------
+let selectedExportId = null;
+
 function openExport(recId) {
+  selectedExportId = recId;
   switchTab('export');
-  document.getElementById('export-select').value = recId;
-  renderExportPreview(recId);
+  const sel = document.getElementById('export-select');
+  if (sel && recId) sel.value = recId;
+  renderExportPreview();
 }
 
 function renderExportTab() {
   const sel = document.getElementById('export-select');
+  const recOpts = records.map(r =>
+    `<option value="${r.id}">${r.id} ｜ ${r.templateSnapshot.shortCode} ${r.templateSnapshot.formCode} [實際檢點紀錄]</option>`
+  ).join('');
   const latestPreviews = getAllLatestTemplates().map(t =>
     `<option value="__TPL__:${t.id}">📐 [最新模板預覽] ${t.shortCode} ${t.title} (${t.formCode})</option>`
   ).join('');
-  const recOpts = records.map(r =>
-    `<option value="${r.id}">${r.id} ｜ ${r.templateSnapshot.shortCode} ${r.templateSnapshot.formCode} [歷史鎖版]</option>`
-  ).join('');
-  sel.innerHTML = latestPreviews + recOpts;
-  renderExportPreview(sel.value);
+  sel.innerHTML = recOpts + latestPreviews;
+  const preferred = [selectedExportId, selectedReviewId, records[0] && records[0].id].find(
+    id => id && records.some(r => r.id === id)
+  );
+  if (preferred) {
+    sel.value = preferred;
+    selectedExportId = preferred;
+  }
+  renderExportPreview();
 }
 
 function getSelectedExportRecord() {
@@ -1810,19 +2266,112 @@ function renderExportPreview() {
   }).filter(Boolean);
   const fullRemark = [m.remark, ...itemNotes].filter(Boolean).join('；');
 
+  const isWi03 = tpl.formCode === 'C50110-INV-02-01(03)';
+  const isWi01 = tpl.formCode === 'C50110-INV-02-01(01)';
+  const isWi05 = tpl.formCode === 'C50110-INV-02-01(05)' || tpl.layoutType === 'single_stage';
+  const isIso = tpl.layoutType === 'before_after';
+  const renderSigCellContent = (key, maxH = 38) => {
+    const d = rec.signatures && rec.signatures[key];
+    return d
+      ? `<img src="${d.dataUrl}" style="max-height:${maxH}px;margin:0 auto;display:block;" /><div style="font-size:9px;color:#4b5563;">${d.name || ''} ${d.signedAt || ''}</div>`
+      : '<span style="color:#9ca3af;font-size:10px;">(未簽)</span>';
+  };
   let tableHtml = '';
-  if (tpl.layoutType === 'single_stage') {
+  if (isWi03) {
+    const preItems = tpl.items.filter(it => it.section === '裝貨前檢查');
+    const cleanItems = tpl.items.filter(it => it.section === '清潔度檢核項目');
+    const midItems = tpl.items.filter(it => it.section === '裝貨中');
+    const endItems = tpl.items.filter(it => it.section === '裝貨完成檢查');
+    const fmtWi03 = (it, v, isLeft) => {
+      if (isLeft && it.leftDisabled) return '';
+      if (it.mode === 'num_only') return `<u>&nbsp;&nbsp;${v || '________'}&nbsp;&nbsp;</u> ${it.unit || ''}`;
+      if (it.mode === 'single_double') return `單槽 ${v === '單槽' ? '☑' : '□'}　雙槽 ${v === '雙槽' ? '☑' : '□'}`;
+      if (it.mode === 'yn_na') return `是${v === '是' ? '☑' : '□'}　無此項${v === '無此項' ? '☑' : '□'}`;
+      return `是${v === '是' ? '☑' : '□'}　　否${v === '否' ? '☑' : '□'}`;
+    };
+    const renderWi03Row = (it, leftCellHtml, forcePressureHint) => {
+      const a = (rec.answers && rec.answers[it.id]) || {};
+      const itemLabel = forcePressureHint && !/Kg\/cm2/i.test(it.name)
+        ? `${it.name} _____Kg/cm2`
+        : it.name;
+      const rightExtra = it.mode === 'yn_num'
+        ? (a.num === '＼'
+          ? `<div style="margin-top:1px;">＼ (不適用)</div>`
+          : `<div style="margin-top:1px;"><u>&nbsp;${a.num || '________'}&nbsp;</u>${it.unit === 'Kg/cm²' ? 'Kg/cm2' : (it.unit || '')}</div>`)
+        : '';
+      return `<tr>${leftCellHtml}<td>${itemLabel}</td><td style="width:128px;text-align:center;">${fmtWi03(it, a.left, true)}</td><td style="width:138px;text-align:center;">${fmtWi03(it, a.right, false)}${rightExtra}</td></tr>`;
+    };
+    const preTotalRows = 1 + preItems.length + 1 + cleanItems.length;
+    const wi03Rows = [
+      `<tr><td rowspan="${preTotalRows}" class="v-text" style="width:28px;letter-spacing:8px;">裝貨前檢查</td><td style="text-align:center;font-weight:700;letter-spacing:6px;">安檢項目</td><td style="width:128px;text-align:center;font-weight:700;">${tpl.colLeftLabel || '運輸公司檢點'}</td><td style="width:138px;text-align:center;font-weight:700;">${tpl.colRightLabel || '現場人員確認'}</td></tr>`,
+      ...preItems.map(it => renderWi03Row(it, '', false)),
+      `<tr><td style="text-align:center;font-weight:700;letter-spacing:4px;">清潔度檢核項目</td><td style="text-align:center;font-weight:700;">${tpl.colLeftLabel || '運輸公司檢點'}</td><td style="text-align:center;font-weight:700;">${tpl.colRightLabel || '現場人員確認'}</td></tr>`,
+      ...cleanItems.map(it => renderWi03Row(it, '', false)),
+      ...midItems.map((it, i) => renderWi03Row(it, i === 0 ? `<td rowspan="${midItems.length}" class="v-text" style="width:28px;">裝貨中</td>` : '', it.mode === 'yn_num')),
+      ...endItems.map((it, i) => renderWi03Row(it, i === 0 ? `<td rowspan="${endItems.length}" class="v-text" style="width:28px;">裝貨完成檢查</td>` : '', false))
+    ].join('');
+    tableHtml = `
+      <div style="font-size:11.5px;line-height:1.65;margin-bottom:4px;">
+        <div>運輸公司名稱：<u>&nbsp;${m.carrier || '________________________'}&nbsp;</u></div>
+        <div>貨車車牌號碼：<u>&nbsp;${m.plateNo || '________________________'}&nbsp;</u></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;">
+          <div>料品名稱：<u>&nbsp;${m.material || '________________________'}&nbsp;</u></div>
+          <div>檢點日期：<u>&nbsp;${yy}&nbsp;</u> 年 <u>&nbsp;${mm}&nbsp;</u> 月 <u>&nbsp;${dd}&nbsp;</u> 日</div>
+        </div>
+      </div>
+      <table class="wi-outer-table">
+        ${wi03Rows}
+      </table>`;
+  } else if (isWi01) {
+    const preItems = tpl.items.filter(it => it.section === '充填/洩料前檢查');
+    const cleanItems = tpl.items.filter(it => it.section === '充填清潔度檢核項目');
+    const fmtWi01 = (it, v) => {
+      if (it.mode === 'num_only') return `<u>&nbsp;&nbsp;${v || '________'}&nbsp;&nbsp;</u> ${it.unit || ''}`;
+      if (it.mode === 'single_double') return `單槽 ${v === '單槽' ? '☑' : '□'}　雙槽 ${v === '雙槽' ? '☑' : '□'}`;
+      return `是${v === '是' ? '☑' : '□'}　　否${v === '否' ? '☑' : '□'}`;
+    };
+    const renderWi01Row = (it) => {
+      const a = (rec.answers && rec.answers[it.id]) || {};
+      const rightExtra = it.mode === 'yn_num'
+        ? `<div style="margin-top:2px;"><u>&nbsp;${a.num || '________'}&nbsp;</u>${it.unit || '歐姆'}</div>`
+        : '';
+      return `<tr><td>${it.name}</td><td style="width:128px;text-align:center;">${fmtWi01(it, a.left)}</td><td style="width:138px;text-align:center;">${fmtWi01(it, a.right)}${rightExtra}</td></tr>`;
+    };
+    const totalRows = 1 + preItems.length + 1 + cleanItems.length;
+    const opOpts = (tpl.opTypeOptions || ['充填作業', '卸料作業']).map(o => `${m.opType === o ? '☑' : '□'} ${o}`).join('　　');
+    const wi01Rows = [
+      `<tr><td rowspan="${totalRows}" class="v-text" style="width:28px;letter-spacing:5px;">充填/洩料前檢查</td><td style="text-align:center;font-weight:700;letter-spacing:6px;">安檢項目</td><td style="width:128px;text-align:center;font-weight:700;">${tpl.colLeftLabel || '運輸公司檢點'}</td><td style="width:138px;text-align:center;font-weight:700;">${tpl.colRightLabel || '現場人員確認'}</td></tr>`,
+      ...preItems.map(it => renderWi01Row(it)),
+      `<tr><td style="text-align:center;font-weight:700;letter-spacing:3px;">充填清潔度檢核項目</td><td style="text-align:center;font-weight:700;">${tpl.colLeftLabel || '運輸公司檢點'}</td><td style="text-align:center;font-weight:700;">${tpl.colRightLabel || '現場人員確認'}</td></tr>`,
+      ...cleanItems.map(it => renderWi01Row(it))
+    ].join('');
+    tableHtml = `
+      <div style="font-size:11.5px;line-height:1.65;margin-bottom:4px;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;">
+          <div>運輸公司名稱：<u>&nbsp;${m.carrier || '________________________'}&nbsp;</u></div>
+          <div>${opOpts}</div>
+        </div>
+        <div>尾車車牌號碼：<u>&nbsp;${m.plateNo || '________________________'}&nbsp;</u></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;">
+          <div>料品名稱：<u>&nbsp;${m.material || '________________________'}&nbsp;</u></div>
+          <div>日期：<u>&nbsp;${yy}&nbsp;</u> 年 <u>&nbsp;${mm}&nbsp;</u> 月 <u>&nbsp;${dd}&nbsp;</u> 日</div>
+        </div>
+      </div>
+      <table class="wi-outer-table">
+        ${wi01Rows}
+      </table>`;
+  } else if (tpl.layoutType === 'single_stage') {
     const secs = {};
     tpl.items.forEach(it => { (secs[it.section] = secs[it.section] || []).push(it); });
     const bodyRows = Object.entries(secs).map(([sec, list]) => list.map((it, i) => {
       const a = (rec.answers && rec.answers[it.id]) || {};
       const normal = it.normalChoice || '是';
       let res = '';
-      if (it.mode === 'num_only') res = `<div style="text-align:right;font-family:monospace;"><u>&nbsp;${a.num || '____'}&nbsp;</u> ${it.unit || ''}</div>`;
+      if (it.mode === 'num_only') res = a.choice === '＼' ? '<div style="text-align:right;font-family:monospace;">＼ (不適用)</div>' : `<div style="text-align:right;font-family:monospace;"><u>&nbsp;${a.num || '____'}&nbsp;</u> ${it.unit || ''}</div>`;
       else {
         const y = a.choice === '是' ? (normal === '否' ? '<strong style="color:#dc2626">☑是</strong>' : '☑是') : '☐是';
         const n = a.choice === '否' ? (normal === '是' ? '<strong style="color:#dc2626">☑否</strong>' : '☑否') : '☐否';
-        res = `<div>${y}　${n}${a.choice === '＼' ? ' (＼)' : ''}</div>` + (it.mode === 'yn_num' ? `<div style="text-align:right;font-family:monospace;"><u>&nbsp;${a.num || '____'}&nbsp;</u> ${it.unit || ''}</div>` : '');
+        res = `<div>${y}　${n}${a.choice === '＼' ? ' (＼)' : ''}</div>` + (it.mode === 'yn_num' ? (a.num === '＼' ? `<div style="text-align:right;font-family:monospace;">＼ (不適用)</div>` : `<div style="text-align:right;font-family:monospace;"><u>&nbsp;${a.num || '____'}&nbsp;</u> ${it.unit || ''}</div>`) : '');
       }
       return `<tr>${i === 0 ? `<td rowspan="${list.length}" class="v-text" style="width:28px;">${sec}</td>` : ''}<td colspan="4">${it.name}</td><td style="width:130px;text-align:center;">${res}</td></tr>`;
     }).join('')).join('');
@@ -1832,7 +2381,7 @@ function renderExportPreview() {
         <tr><td colspan="6" style="line-height:1.75;">
           <div>儲槽編號：<u>&nbsp;${m.tankNo || ''}&nbsp;</u>　卸貨泵浦編號：<u>&nbsp;${m.pumpNo || ''}&nbsp;</u>　儲存料品名稱：<u>&nbsp;${m.material || ''}&nbsp;</u></div>
           <div>(A)儲槽最大容積：<u>&nbsp;${m.volA || ''}&nbsp;</u> KL － (B)目前容積：<u>&nbsp;${m.volB || ''}&nbsp;</u> KL ＝ (C)目前可存容積：<u>&nbsp;${m.volC || ''}&nbsp;</u> KL</div>
-          <div>目前可存數量：<u>&nbsp;${m.mtAvail || ''}&nbsp;</u> M/T 約 <u>&nbsp;${m.trucks || ''}&nbsp;</u> 台車，本日預定入槽量：<u>&nbsp;${m.mtPlan || ''}&nbsp;</u> M/T [(C)×比重 ${m.sg || ''}]</div>
+          <div>目前可存數量：<u>&nbsp;${m.mtAvail || ''}&nbsp;</u> M/T 約 <u>&nbsp;${m.trucks || ''}&nbsp;</u> 台車，本日預定入槽量：<u>&nbsp;${m.mtPlan || ''}&nbsp;</u> M/T [(C)×比重]</div>
         </td></tr>
         <tr style="text-align:center;font-weight:700;background:#f9fafb;"><td colspan="5" style="letter-spacing:10px;">檢查項目</td><td>檢查結果</td></tr>
         ${bodyRows}
@@ -1861,37 +2410,150 @@ function renderExportPreview() {
         ${bodyRows}
       </table>`;
   } else {
-    const infoLine = (tpl.extraHeaderFields || []).map(f => `${f.label}：<u>&nbsp;${m[f.key] || '________'}&nbsp;</u>`).join('　');
+    const hasTankNo = (tpl.extraHeaderFields || []).some(f => f.key === 'tankNo');
+    const hdrSpan = hasTankNo ? 5 : 4;
+    const isoHeaderRows = hasTankNo ? `
+      <tr>
+        <td rowspan="${hdrSpan}" style="width:52px;text-align:center;font-weight:700;">設備名稱</td>
+        <td rowspan="${hdrSpan}" style="text-align:center;font-weight:700;letter-spacing:4px;">檢 查 項 目</td>
+        <td rowspan="${hdrSpan}" style="width:48px;text-align:center;font-weight:700;">狀 態</td>
+        <td style="width:74px;text-align:center;font-weight:700;">槽　　別</td>
+        <td colspan="2" style="text-align:center;">${m.tankNo || ''}</td>
+      </tr>
+      <tr>
+        <td style="text-align:center;font-weight:700;">品　　名</td>
+        <td colspan="2" style="text-align:center;">${m.material || ''}</td>
+      </tr>
+      <tr>
+        <td rowspan="2" style="text-align:center;font-weight:700;line-height:1.25;">ISO TANK<br/>號　　碼</td>
+        <td rowspan="2" colspan="2" style="text-align:center;">${m.isoNo || ''}</td>
+      </tr>
+      <tr></tr>
+      <tr style="text-align:center;font-weight:700;">
+        <td>接合前</td><td style="width:74px;">拆卸後</td><td style="width:92px;">備 註</td>
+      </tr>
+    ` : `
+      <tr>
+        <td rowspan="${hdrSpan}" style="width:52px;text-align:center;font-weight:700;">設備名稱</td>
+        <td rowspan="${hdrSpan}" style="text-align:center;font-weight:700;letter-spacing:4px;">檢 查 項 目</td>
+        <td rowspan="${hdrSpan}" style="width:48px;text-align:center;font-weight:700;">狀 態</td>
+        <td style="width:74px;text-align:center;font-weight:700;">品　　名</td>
+        <td colspan="2" style="text-align:center;">${m.material || ''}</td>
+      </tr>
+      <tr>
+        <td rowspan="2" style="text-align:center;font-weight:700;line-height:1.25;">ISO TANK<br/>號　　碼</td>
+        <td rowspan="2" colspan="2" style="text-align:center;">${m.isoNo || ''}</td>
+      </tr>
+      <tr></tr>
+      <tr style="text-align:center;font-weight:700;">
+        <td>接合前</td><td style="width:74px;">拆卸後</td><td style="width:92px;">備 註</td>
+      </tr>
+    `;
     const bodyRows = tpl.items.map((it, i) => {
       const a = (rec.answers && rec.answers[it.id]) || {};
-      return `<tr>${i === 0 ? `<td rowspan="${tpl.items.length}" style="width:46px;text-align:center;font-weight:700;">ISO<br/>TANK</td>` : ''}<td>${it.name}</td><td style="width:46px;text-align:center;">${it.stateLabel}</td><td style="width:66px;text-align:center;">${it.beforeDisabled ? '＼' : (a.before || '')}</td><td style="width:66px;text-align:center;">${a.after || ''}</td><td style="width:95px;">${a.note || ''}</td></tr>`;
+      return `<tr>${i === 0 ? `<td rowspan="${tpl.items.length}" style="width:52px;text-align:center;font-weight:700;">ISO<br/>TANK</td>` : ''}<td>${it.name}</td><td style="width:48px;text-align:center;">${it.stateLabel}</td><td style="width:74px;text-align:center;">${it.beforeDisabled ? '＼' : (a.before || '')}</td><td style="width:74px;text-align:center;">${a.after || ''}</td><td style="width:92px;">${a.note || ''}</td></tr>`;
     }).join('');
     tableHtml = `
-      <div style="font-size:11px;margin-bottom:4px;">${infoLine}</div>
+      <div style="text-align:right;font-size:11.5px;margin-bottom:4px;">檢查日期：<u>&nbsp;${yy}&nbsp;</u> 年 <u>&nbsp;${mm}&nbsp;</u> 月 <u>&nbsp;${dd}&nbsp;</u> 日</div>
       <table class="wi-outer-table">
-        <tr style="text-align:center;font-weight:700;background:#f9fafb;"><td>設備</td><td>檢查項目</td><td>狀態</td><td>接合前</td><td>拆卸後</td><td>備註</td></tr>
+        ${isoHeaderRows}
         ${bodyRows}
-        ${tpl.footnotes ? `<tr><td class="v-text">附註</td><td colspan="5" style="font-size:10px;line-height:1.45;">${tpl.footnotes.join('<br/>')}</td></tr>` : ''}
+        <tr>
+          <td colspan="2" style="text-align:center;font-weight:700;">實施者(簽名)</td>
+          <td style="text-align:center;font-weight:700;">接合前</td>
+          <td colspan="3" style="height:44px;text-align:center;">${renderSigCellContent('opBefore', 34)}</td>
+        </tr>
+        <tr>
+          <td colspan="3" style="text-align:center;font-weight:700;">ISO TANK內部判定合格(附註3)</td>
+          <td style="text-align:center;font-weight:700;line-height:1.25;">品管人員<br/>簽　　章</td>
+          <td colspan="2" style="height:44px;text-align:center;">${renderSigCellContent('qc', 34)}</td>
+        </tr>
+        <tr>
+          <td colspan="2" style="text-align:center;font-weight:700;">實施者(簽名)</td>
+          <td style="text-align:center;font-weight:700;">拆卸後</td>
+          <td colspan="3" style="height:44px;text-align:center;">${renderSigCellContent('opAfter', 34)}</td>
+        </tr>
+        <tr>
+          <td style="text-align:center;font-weight:700;">課(副)長</td>
+          <td style="height:44px;text-align:center;">${renderSigCellContent('manager', 34)}</td>
+          <td style="text-align:center;font-weight:700;">組長確認</td>
+          <td colspan="3" style="height:44px;text-align:center;">${renderSigCellContent('leader', 34)}</td>
+        </tr>
+        <tr>
+          <td style="text-align:center;font-weight:700;">備註</td>
+          <td colspan="5" style="min-height:28px;color:#b91c1c;">${fullRemark || ''}</td>
+        </tr>
+        ${tpl.footnotes ? `<tr><td style="text-align:center;font-weight:700;">附註</td><td colspan="5" style="font-size:10px;line-height:1.45;">${tpl.footnotes.join('<br/>')}</td></tr>` : ''}
       </table>`;
   }
 
-  // Unified Signature Table
+  // Unified Signature Table (per-WI official layout)
   const sigs = tpl.signers || [];
-  const sigRowHtml = `
-    <table class="wi-outer-table" style="margin-top:-1px;">
-      <tr style="background:#f9fafb;text-align:center;font-weight:700;">
-        ${sigs.map(s => `<td>${s.label}</td>`).join('')}
-      </tr>
-      <tr>
-        ${sigs.map(s => {
-          const d = rec.signatures && rec.signatures[s.key];
-          return `<td style="height:64px;text-align:center;position:relative;">
-            ${d ? `<img src="${d.dataUrl}" style="max-height:46px;margin:0 auto;display:block;" /><div style="font-size:9px;color:#4b5563;">${d.name || ''} ${d.signedAt || ''}</div>` : '<span style="color:#9ca3af;font-size:10px;">(未簽)</span>'}
-          </td>`;
-        }).join('')}
-      </tr>
-    </table>
-  `;
+  const sigInlineWi = (key, label) => {
+    const d = rec.signatures && rec.signatures[key];
+    return `<div style="display:flex;align-items:center;min-height:40px;gap:6px;">
+      <span style="white-space:nowrap;">${label}</span>
+      ${d
+        ? `<span style="display:inline-flex;align-items:center;gap:4px;border-bottom:1px solid #000;padding:0 6px 2px;min-width:130px;"><img src="${d.dataUrl}" style="max-height:34px;display:inline-block;" /><span style="font-size:9px;color:#4b5563;">${d.name || ''} ${d.signedAt || ''}</span></span>`
+        : `<span style="display:inline-block;border-bottom:1px solid #000;min-width:130px;height:18px;">&nbsp;</span>`}
+    </div>`;
+  };
+  let sigRowHtml = '';
+  if (isWi03) {
+    sigRowHtml = `
+      <div style="text-align:right;font-size:12px;font-family:monospace;margin:4px 2px 6px;font-weight:700;">${tpl.formCode}</div>
+      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:2px;">
+        <tr>
+          <td style="width:50%;padding:4px 8px 4px 28px;vertical-align:middle;">出貨通知單號：<u>&nbsp;${m.shipNotice || '________________'}&nbsp;</u></td>
+          <td style="width:50%;padding:4px 8px;vertical-align:middle;">${sigInlineWi('driver', '駕駛員簽名：')}</td>
+        </tr>
+        <tr>
+          <td style="width:50%;padding:4px 8px 4px 28px;vertical-align:middle;">${sigInlineWi('qc', '品管人員　　：')}</td>
+          <td style="width:50%;padding:4px 8px;vertical-align:middle;">${sigInlineWi('operator', '現場人員　：')}</td>
+        </tr>
+        <tr>
+          <td style="width:50%;padding:4px 8px 4px 28px;vertical-align:middle;">${sigInlineWi('manager', '課(副)長　　：')}</td>
+          <td style="width:50%;padding:4px 8px;vertical-align:middle;">${sigInlineWi('leader', '組　　長　：')}</td>
+        </tr>
+      </table>`;
+  } else if (isWi01) {
+    sigRowHtml = `
+      <div style="text-align:right;font-size:12px;font-family:monospace;margin:4px 2px 6px;font-weight:700;">${tpl.formCode}</div>
+      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:2px;">
+        <tr>
+          <td style="width:50%;padding:4px 8px 4px 28px;vertical-align:middle;">${sigInlineWi('driver', '駕駛員簽名：')}</td>
+          <td style="width:50%;padding:4px 8px;vertical-align:middle;">${sigInlineWi('operator', '現場人員　：')}</td>
+        </tr>
+        <tr>
+          <td style="width:50%;padding:4px 8px 4px 28px;vertical-align:middle;"></td>
+          <td style="width:50%;padding:4px 8px;vertical-align:middle;">${sigInlineWi('manager', '主　　管　：')}</td>
+        </tr>
+      </table>`;
+  } else if (isWi05) {
+    sigRowHtml = `
+      <table class="wi-outer-table" style="margin-top:-1px;">
+        <tr>
+          <td class="v-text" style="width:30px;height:66px;background:#f9fafb;">課(副)長</td>
+          <td style="width:28%;height:66px;text-align:center;">${renderSigCellContent('manager', 44)}</td>
+          <td class="v-text" style="width:30px;height:66px;background:#f9fafb;">組長</td>
+          <td style="width:28%;height:66px;text-align:center;">${renderSigCellContent('leader', 44)}</td>
+          <td class="v-text" style="width:30px;height:66px;background:#f9fafb;">檢查員</td>
+          <td style="width:28%;height:66px;text-align:center;">${renderSigCellContent('inspector', 44)}</td>
+        </tr>
+      </table>`;
+  } else if (isIso) {
+    sigRowHtml = '';
+  } else {
+    sigRowHtml = `
+      <table class="wi-outer-table" style="margin-top:-1px;">
+        <tr style="background:#f9fafb;text-align:center;font-weight:700;">
+          ${sigs.map(s => `<td>${s.label}</td>`).join('')}
+        </tr>
+        <tr>
+          ${sigs.map(s => `<td style="height:64px;text-align:center;position:relative;">${renderSigCellContent(s.key, 46)}</td>`).join('')}
+        </tr>
+      </table>`;
+  }
 
   // Photo Evidence Grid (attached below signature table when photos exist)
   const photoEvidenceList = (tpl.items || []).map(it => {
@@ -1913,16 +2575,18 @@ function renderExportPreview() {
     </div>
   ` : '';
 
+  const hideTopPlantBar = isWi03 || isWi01 || isIso;
+  const hideBottomCode = isWi03 || isWi01;
   document.getElementById('a4-print-area').innerHTML = `
     <div style="text-align:center;font-size:14px;font-weight:700;letter-spacing:2px;">${tpl.company}</div>
     <div style="text-align:center;font-size:16px;font-weight:800;text-decoration:underline;letter-spacing:3px;margin:2px 0 6px;">${tpl.title}</div>
-    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:11px;margin-bottom:4px;">
+    ${hideTopPlantBar ? '' : `<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:11px;margin-bottom:4px;">
       <div>${plantBar}</div>
       <div>${yy} 年 ${mm} 月 ${dd} 日</div>
-    </div>
+    </div>`}
     ${tableHtml}
     ${sigRowHtml}
-    <div style="text-align:right;font-size:12px;font-family:monospace;margin-top:4px;font-weight:700;">${tpl.formCode}</div>
+    ${hideBottomCode ? '' : `<div style="text-align:right;font-size:12px;font-family:monospace;margin-top:4px;font-weight:700;">${tpl.formCode}</div>`}
     ${photoGridHtml}
   `;
 }
