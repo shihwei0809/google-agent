@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#10b981" />
-  <title>儲槽作業日報長期趨勢分析（2024–2026）</title>
+  <title>儲槽作業日報長期趨勢分析（2020–2026）</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
@@ -143,7 +143,7 @@
           <span class="badge badge-primary">Cloudflare D1 雲端共用</span>
         </div>
         <div style="font-size:12px; color:var(--muted); margin-top:2px;">
-          2024–2026 鴻勝一廠 × 崙尾全量同步｜自由新增／刪除趨勢圖｜拖曳新 Excel 增量上傳｜點擊異常點雲端即時校正
+          2020–2026 鴻勝一廠 × 崙尾七年全量同步｜自由新增／刪除趨勢圖｜個別下載含公式 Excel｜點擊異常點雲端即時校正
         </div>
       </div>
       <div class="row">
@@ -168,7 +168,11 @@
     <div class="card row between">
       <div class="row">
         <span style="font-size:12px; color:var(--muted); font-weight:700;">全域區間：</span>
-        <button type="button" data-range="all" class="pill active">全部 (2024–2026)</button>
+        <button type="button" data-range="all" class="pill active">全部 (2020–2026)</button>
+        <button type="button" data-range="2020" class="pill">2020</button>
+        <button type="button" data-range="2021" class="pill">2021</button>
+        <button type="button" data-range="2022" class="pill">2022</button>
+        <button type="button" data-range="2023" class="pill">2023</button>
         <button type="button" data-range="2024" class="pill">2024</button>
         <button type="button" data-range="2025" class="pill">2025</button>
         <button type="button" data-range="2026" class="pill">2026</button>
@@ -274,13 +278,13 @@
   </div>
 
   <div id="toast"></div>
-  <div id="footer-sign" class="footer-sign">v1.0.0 ｜ 製作人 shihwei0809 ｜ PWA 本機測試版</div>
+  <div id="footer-sign" class="footer-sign">v1.1.0 ｜ 製作人 shihwei0809 ｜ PWA 本機測試版</div>
 
   <script>
-    const APP_VERSION = 'v1.0.0';
+    const APP_VERSION = 'v1.1.0';
     const API_BASE = 'https://tank-daily-trend.pages.dev';
     const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#f43f5e', '#a855f7', '#06b6d4', '#ec4899', '#84cc16'];
-    const YOY_COLORS = { '2024': '#94a3b8', '2025': '#f59e0b', '2026': '#3b82f6' };
+    const YOY_COLORS = { '2020': '#64748b', '2021': '#06b6d4', '2022': '#a855f7', '2023': '#10b981', '2024': '#94a3b8', '2025': '#f59e0b', '2026': '#3b82f6' };
     const $ = (id) => document.getElementById(id);
 
     let prodMap = { plant1: {}, lunwei: {} };
@@ -395,7 +399,7 @@
       const minD = mins[0] || '2024-01-01';
       const maxD = maxs[maxs.length - 1] || '2026-12-31';
       if (range === 'all') { state.dateFrom = minD; state.dateTo = maxD; }
-      else if (['2024', '2025', '2026'].includes(range)) { state.dateFrom = `${range}-01-01`; state.dateTo = `${range}-12-31`; }
+      else if (['2020', '2021', '2022', '2023', '2024', '2025', '2026'].includes(range)) { state.dateFrom = `${range}-01-01`; state.dateTo = `${range}-12-31`; }
       else if (range === '90d' || range === '30d') {
         const dt = new Date(maxD + 'T00:00:00');
         dt.setDate(dt.getDate() - (range === '90d' ? 90 : 30));
@@ -538,7 +542,7 @@
         if (m) {
           for (const r of m.values()) {
             const yr = r.date.slice(0, 4), mo = r.date.slice(5, 7);
-            if (!['2024', '2025', '2026'].includes(yr)) continue;
+            if (!YOY_COLORS[yr]) continue;
             const v = valOf(r, 'ton', ch.slot === 'both' ? 'avg' : ch.slot);
             if (v == null) continue;
             ym[yr] = ym[yr] || {};
@@ -680,7 +684,7 @@
       box.innerHTML = state.charts.map((ch, idx) => {
         const isAct = ch.id === state.activeChartId;
         const legend = ch.metric === 'yoy'
-          ? ['2024', '2025', '2026'].map((y) => `<span class="row" style="gap:3px;"><span class="dot" style="background:${YOY_COLORS[y]};"></span>${y}</span>`).join('')
+          ? Object.keys(YOY_COLORS).map((y) => `<span class="row" style="gap:3px;"><span class="dot" style="background:${YOY_COLORS[y]};"></span>${y}</span>`).join('')
           : (ch.tanks || []).map((tk, i) => `<span class="row" style="gap:3px;"><span class="dot" style="background:${COLORS[i % COLORS.length]};"></span>${tk}</span>`).join('');
         return `
           <div class="card chart-card ${isAct ? 'active-chart' : ''}" data-card-id="${ch.id}">
@@ -708,6 +712,7 @@
                   <option value="pm" ${ch.slot === 'pm' ? 'selected' : ''}>🌇 僅下午</option>
                   <option value="avg" ${ch.slot === 'avg' ? 'selected' : ''}>⚖️ 每日平均</option>
                 </select>
+                <button type="button" class="btn btn-sm" data-ch-xlsx="${ch.id}" title="下載此趨勢圖含公式 Excel (.xlsx)">📥 Excel</button>
                 <button type="button" class="btn btn-sm" data-ch-move="${ch.id}:-1" ${idx === 0 ? 'disabled' : ''}>↑</button>
                 <button type="button" class="btn btn-sm" data-ch-move="${ch.id}:1" ${idx === state.charts.length - 1 ? 'disabled' : ''}>↓</button>
                 <button type="button" class="btn btn-sm btn-danger" data-ch-del="${ch.id}">🗑️ 刪除</button>
@@ -798,6 +803,12 @@
           if (idx < 0 || ni < 0 || ni >= state.charts.length) return;
           [state.charts[idx], state.charts[ni]] = [state.charts[ni], state.charts[idx]];
           saveChartOrderToD1(); render();
+        };
+      });
+      document.querySelectorAll('[data-ch-xlsx]').forEach((b) => {
+        b.onclick = () => {
+          const c = state.charts.find((x) => x.id === b.dataset.chXlsx);
+          if (c) exportChartExcel(c);
         };
       });
       document.querySelectorAll('[data-ch-del]').forEach((b) => {
@@ -995,6 +1006,120 @@
     dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('drag'); });
     dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
     dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('drag'); const fs = Array.from(e.dataTransfer.files || []); if (fs.length) handleFiles(fs); });
+
+    // 個別趨勢圖匯出含活公式 Excel (.xlsx)
+    function colLetter(idx) {
+      let s = '', n = idx + 1;
+      while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+      return s;
+    }
+
+    function exportChartExcel(ch) {
+      if (typeof XLSX === 'undefined') { showToast('XLSX 引擎未載入'); return; }
+      const recs = getChartRecs(ch).sort((a, b) => a.date.localeCompare(b.date) || a.tank.localeCompare(b.tank));
+      if (!recs.length) { showToast('此趨勢圖目前區間無資料可匯出'); return; }
+
+      const wb = XLSX.utils.book_new();
+      const plantName = ch.plant === 'plant1' ? '鴻勝一廠' : '崙尾';
+
+      // Sheet 1: 趨勢數據明細（內含動態公式：kg->噸、上下午Δ、每日平均）
+      const ws1Data = [[
+        '日期', '槽別', '品名', '上午液位', '上午數量(kg)', '上午數量(噸)', '上午溫度(℃)',
+        '下午液位', '下午數量(kg)', '下午數量(噸)', '下午溫度(℃)',
+        '上下午變化Δ(噸)', '每日平均(噸)', '手動修正', '備註'
+      ]];
+      recs.forEach((r, i) => {
+        const rn = i + 2;
+        ws1Data.push([
+          r.date,
+          r.tank,
+          prodMap[r.plant]?.[r.tank] || r.prod || '',
+          r.am.lvl,
+          r.am.kg,
+          { t: 'n', f: `IF(ISNUMBER(E${rn}),ROUND(E${rn}/1000,2),"")` },
+          r.am.temp,
+          r.pm.lvl,
+          r.pm.kg,
+          { t: 'n', f: `IF(ISNUMBER(I${rn}),ROUND(I${rn}/1000,2),"")` },
+          r.pm.temp,
+          { t: 'n', f: `IF(AND(ISNUMBER(F${rn}),ISNUMBER(J${rn})),ROUND(J${rn}-F${rn},2),"")` },
+          { t: 'n', f: `IF(COUNT(F${rn},J${rn})>0,ROUND(AVERAGE(F${rn},J${rn}),2),"")` },
+          r.edited ? '是' : '',
+          r.editNote || '',
+        ]);
+      });
+      const ws1 = XLSX.utils.aoa_to_sheet(ws1Data);
+      ws1['!cols'] = [
+        { wch: 12 }, { wch: 11 }, { wch: 12 }, { wch: 10 }, { wch: 13 }, { wch: 13 }, { wch: 11 },
+        { wch: 10 }, { wch: 13 }, { wch: 13 }, { wch: 11 }, { wch: 15 }, { wch: 13 }, { wch: 9 }, { wch: 20 }
+      ];
+      XLSX.utils.book_append_sheet(wb, ws1, '趨勢數據明細');
+
+      // Sheet 2: 繪圖用矩陣表（可直接框選插入 Excel 原生折線圖，底部含活公式統計列）
+      const dates = [...new Set(recs.map((r) => r.date))].sort();
+      const recMap = new Map(recs.map((r) => [`${r.tank}|${r.date}`, r]));
+      const metric = (ch.metric === 'yoy' || ch.metric === 'delta') ? 'ton' : ch.metric;
+      const uLbl = unitOf(metric);
+      const slots = ch.slot === 'both' ? ['am', 'pm'] : [ch.slot];
+      const mHeader = ['日期'];
+      const colSpecs = [];
+      (ch.tanks || []).forEach((tk) => {
+        slots.forEach((sl) => {
+          const slTxt = sl === 'am' ? '上午' : sl === 'pm' ? '下午' : '日均';
+          mHeader.push(`${tk}_${slTxt}(${uLbl})`);
+          colSpecs.push({ tk, sl });
+        });
+      });
+      const ws2Data = [mHeader];
+      dates.forEach((d) => {
+        const row = [d];
+        colSpecs.forEach(({ tk, sl }) => {
+          const r = recMap.get(`${tk}|${d}`);
+          row.push(r ? valOf(r, metric, sl) : null);
+        });
+        ws2Data.push(row);
+      });
+      const lastDataRow = dates.length + 1;
+      const avgRow = ['期間平均'], maxRow = ['期間最高'], minRow = ['期間最低'], cntRow = ['有效筆數'];
+      colSpecs.forEach((_, idx) => {
+        const cl = colLetter(idx + 1);
+        avgRow.push({ t: 'n', f: `IF(COUNT(${cl}2:${cl}${lastDataRow})>0,ROUND(AVERAGE(${cl}2:${cl}${lastDataRow}),2),"")` });
+        maxRow.push({ t: 'n', f: `IF(COUNT(${cl}2:${cl}${lastDataRow})>0,MAX(${cl}2:${cl}${lastDataRow}),"")` });
+        minRow.push({ t: 'n', f: `IF(COUNT(${cl}2:${cl}${lastDataRow})>0,MIN(${cl}2:${cl}${lastDataRow}),"")` });
+        cntRow.push({ t: 'n', f: `COUNT(${cl}2:${cl}${lastDataRow})` });
+      });
+      ws2Data.push(avgRow, maxRow, minRow, cntRow);
+      const ws2 = XLSX.utils.aoa_to_sheet(ws2Data);
+      ws2['!cols'] = [{ wch: 12 }, ...colSpecs.map(() => ({ wch: 16 }))];
+      XLSX.utils.book_append_sheet(wb, ws2, '繪圖用矩陣表');
+
+      // Sheet 3: 各槽統計彙總（活公式連結回「趨勢數據明細」）
+      const lastR1 = recs.length + 1;
+      const ws3Data = [[
+        '廠區', '槽別', '品名', '紀錄天數', '上午均量(噸)', '下午均量(噸)', '日均存量(噸)', '上午均溫(℃)', '下午均溫(℃)'
+      ]];
+      (ch.tanks || []).forEach((tk, idx) => {
+        const r3 = idx + 2;
+        ws3Data.push([
+          plantName,
+          tk,
+          prodMap[ch.plant]?.[tk] || '',
+          { t: 'n', f: `COUNTIF(趨勢數據明細!$B$2:$B$${lastR1},B${r3})` },
+          { t: 'n', f: `IFERROR(ROUND(AVERAGEIF(趨勢數據明細!$B$2:$B$${lastR1},B${r3},趨勢數據明細!$F$2:$F$${lastR1}),2),"")` },
+          { t: 'n', f: `IFERROR(ROUND(AVERAGEIF(趨勢數據明細!$B$2:$B$${lastR1},B${r3},趨勢數據明細!$J$2:$J$${lastR1}),2),"")` },
+          { t: 'n', f: `IFERROR(ROUND(AVERAGEIF(趨勢數據明細!$B$2:$B$${lastR1},B${r3},趨勢數據明細!$M$2:$M$${lastR1}),2),"")` },
+          { t: 'n', f: `IFERROR(ROUND(AVERAGEIF(趨勢數據明細!$B$2:$B$${lastR1},B${r3},趨勢數據明細!$G$2:$G$${lastR1}),1),"")` },
+          { t: 'n', f: `IFERROR(ROUND(AVERAGEIF(趨勢數據明細!$B$2:$B$${lastR1},B${r3},趨勢數據明細!$K$2:$K$${lastR1}),1),"")` },
+        ]);
+      });
+      const ws3 = XLSX.utils.aoa_to_sheet(ws3Data);
+      ws3['!cols'] = [{ wch: 10 }, { wch: 11 }, { wch: 12 }, { wch: 10 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 13 }, { wch: 13 }];
+      XLSX.utils.book_append_sheet(wb, ws3, '各槽統計彙總');
+
+      const safeTitle = ch.title.replace(/[\\/:*?"<>|]/g, '_');
+      XLSX.writeFile(wb, `${safeTitle}_${state.dateFrom}_${state.dateTo}.xlsx`);
+      showToast(`✅ 已匯出含公式 Excel：${safeTitle}.xlsx`);
+    }
 
     $('btn-csv').onclick = () => {
       const ch = activeChart(); if (!ch) return;
