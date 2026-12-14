@@ -481,7 +481,7 @@
       <div class="brand">
         <img src="/icons/icon-192.png" alt="Logo" />
         <span>倉儲儲位 PWA</span>
-        <span id="appVersionBadge" style="font-size:11px;font-weight:700;background:rgba(255,255,255,0.18);color:#e2e8f0;padding:2px 7px;border-radius:999px;letter-spacing:0.3px;">v1.0.32</span>
+        <span id="appVersionBadge" style="font-size:11px;font-weight:700;background:rgba(255,255,255,0.18);color:#e2e8f0;padding:2px 7px;border-radius:999px;letter-spacing:0.3px;">v1.0.33</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
         <button id="btnRackGas" type="button" style="font-size:12px;background:rgba(255,255,255,0.16);color:#fff;border:1px solid rgba(255,255,255,0.28);padding:4px 9px;border-radius:999px;cursor:pointer;font-weight:600;" title="Google 試算表雙向備份設定">☁️ Google備份</button>
@@ -500,7 +500,7 @@
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
         <img src="/icons/icon-192.png" alt="Logo" style="width:48px;height:48px;border-radius:12px;" />
         <div>
-          <h3 style="margin:0;font-size:19px;">倉儲儲位系統登入 <span style="font-size:11px;font-weight:700;color:var(--teal-dark);background:#ccfbf1;padding:2px 7px;border-radius:999px;vertical-align:middle;">v1.0.32</span></h3>
+          <h3 style="margin:0;font-size:19px;">倉儲儲位系統登入 <span style="font-size:11px;font-weight:700;color:var(--teal-dark);background:#ccfbf1;padding:2px 7px;border-radius:999px;vertical-align:middle;">v1.0.33</span></h3>
           <div style="font-size:12px;color:var(--muted);">請登入人員帳號以進行儲位作業</div>
         </div>
       </div>
@@ -1184,7 +1184,7 @@
       <div id="rackGasStatus" style="font-size:12px;color:var(--muted);margin-bottom:12px;">尚未設定 Google 備份網址</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;">
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button id="btnRackGasSyncAll" type="button" class="btn-sm" style="background:#0d9488;color:#fff;border:none;padding:7px 10px;border-radius:8px;cursor:pointer;font-weight:600;">☁️ 全量備份本倉至 Google</button>
+          <button id="btnRackGasSyncAll" type="button" class="btn-sm" style="background:#0d9488;color:#fff;border:none;padding:7px 10px;border-radius:8px;cursor:pointer;font-weight:600;">☁️ 全量備份全部倉庫至 Google</button>
           <button id="btnRackGasPullD1" type="button" class="btn-sm" style="background:#d97706;color:#fff;border:none;padding:7px 10px;border-radius:8px;cursor:pointer;font-weight:600;">🔄 從 Google 回補至 D1</button>
         </div>
         <button id="btnRackGasSave" type="button" class="btn-sm" style="background:#2563eb;color:#fff;border:none;padding:7px 12px;border-radius:8px;cursor:pointer;font-weight:600;">💾 儲存網址</button>
@@ -3591,17 +3591,29 @@
     document.getElementById('btnRackGasSyncAll')?.addEventListener('click', async () => {
       const u = getRackGasUrl();
       if (!u) return showToast('請先儲存 Google Apps Script 網址');
-      const locs = (state.whData && state.whData.locations) ? state.whData.locations.filter(l => l.occupied || l.qty > 0 || l.item_name || l.lot_no) : [];
-      if (!locs.length) return showToast('目前倉庫尚無有貨儲位可備份');
-      if (rackGasStatus) rackGasStatus.textContent = `⏳ 正在備份 ${locs.length} 格有貨儲位至 Google...`;
       try {
-        await fetch(u, {
-          method: 'POST', mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'fullSync', wh_id: state.whId, locations: locs })
-        });
-        if (rackGasStatus) rackGasStatus.textContent = `✅ 已送出 ${locs.length} 格有貨儲位（${state.whId}）至 Google 試算表`;
-        showToast(`✅ 已備份 ${locs.length} 格儲位至 Google`);
+        if (rackGasStatus) rackGasStatus.textContent = '⏳ 正在讀取全部倉庫清單...';
+        const whRes = await fetch('/api/warehouses');
+        const whData = await whRes.json();
+        const whList = Array.isArray(whData) ? whData : (whData.warehouses || [{ id: 'lunwei', name: '崙尾倉儲' }, { id: 'hongsheng', name: '鴻勝倉庫' }]);
+        let totalLocs = 0;
+        const summary = [];
+        for (let i = 0; i < whList.length; i++) {
+          const wh = whList[i];
+          if (rackGasStatus) rackGasStatus.textContent = `⏳ 正在備份 ${wh.name || wh.id} (${i + 1}/${whList.length})...`;
+          const dRes = await fetch(`/api/warehouse/${encodeURIComponent(wh.id)}/data?_=${Date.now()}`, { cache: 'no-store' });
+          const d = await dRes.json();
+          const locs = (d.locations || []).filter(l => l.occupied || l.qty > 0 || l.item_name || l.lot_no);
+          await fetch(u, {
+            method: 'POST', mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'fullSync', wh_id: wh.id, locations: locs })
+          });
+          totalLocs += locs.length;
+          summary.push(`${wh.name || wh.id} ${locs.length}格`);
+        }
+        if (rackGasStatus) rackGasStatus.textContent = `✅ 已全量備份全部 ${whList.length} 座倉庫（${summary.join('、')}，共 ${totalLocs} 格）至 Google 試算表`;
+        showToast(`✅ 已備份全部 ${whList.length} 座倉庫（共 ${totalLocs} 格）至 Google`);
       } catch (e) {
         if (rackGasStatus) rackGasStatus.textContent = '❌ 備份失敗：' + e.message;
       }
@@ -3609,23 +3621,32 @@
     document.getElementById('btnRackGasPullD1')?.addEventListener('click', async () => {
       const u = getRackGasUrl();
       if (!u) return showToast('請先儲存 Google Apps Script 網址');
-      if (rackGasStatus) rackGasStatus.textContent = '⏳ 正在從 Google 試算表拉回儲位並回補至 D1...';
+      if (rackGasStatus) rackGasStatus.textContent = '⏳ 正在從 Google 試算表拉回全部倉庫儲位並回補至 D1...';
       try {
-        const res = await fetch(`${u}?action=pull&wh_id=${encodeURIComponent(state.whId)}`);
+        const res = await fetch(`${u}?action=pull`);
         const data = await res.json();
         if (!data.ok || !Array.isArray(data.locations)) throw new Error('無法讀取 Google 備份資料');
         if (!data.locations.length) {
-          if (rackGasStatus) rackGasStatus.textContent = 'Google 試算表目前無本倉備份紀錄';
+          if (rackGasStatus) rackGasStatus.textContent = 'Google 試算表目前無備份紀錄';
           return;
         }
-        const impRes = await fetch(`/api/warehouse/${encodeURIComponent(state.whId)}/import`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ locations: data.locations })
-        });
-        if (!impRes.ok) throw new Error('D1 寫入失敗（請確認 D1 額度狀態）');
+        const byWh = {};
+        for (const loc of data.locations) {
+          const wid = loc.wh_id || state.whId;
+          (byWh[wid] = byWh[wid] || []).push(loc);
+        }
+        let total = 0;
+        for (const [wid, locs] of Object.entries(byWh)) {
+          const impRes = await fetch(`/api/warehouse/${encodeURIComponent(wid)}/import`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ locations: locs })
+          });
+          if (!impRes.ok) throw new Error(`${wid} D1 寫入失敗（請確認 D1 額度狀態）`);
+          total += locs.length;
+        }
         await loadWarehouseData(state.whId);
-        if (rackGasStatus) rackGasStatus.textContent = `✅ 已從 Google 回補 ${data.locations.length} 格儲位至 D1 並刷新畫面！`;
-        showToast(`✅ 已從 Google 回補 ${data.locations.length} 格儲位至 D1`);
+        if (rackGasStatus) rackGasStatus.textContent = `✅ 已從 Google 回補全部 ${Object.keys(byWh).length} 座倉庫（共 ${total} 格）至 D1！`;
+        showToast(`✅ 已從 Google 回補全部倉庫共 ${total} 格至 D1`);
       } catch (e) {
         if (rackGasStatus) rackGasStatus.textContent = '❌ 回補失敗：' + e.message;
       }
