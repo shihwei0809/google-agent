@@ -787,6 +787,7 @@
           <input id="gas-url-input" type="url" placeholder="貼上 https://script.google.com/macros/s/.../exec" style="flex:1; min-width:260px;" />
           <button id="gas-save-btn" type="button" class="btn btn-primary">💾 儲存 Google 備份網址</button>
           <button id="gas-sync-all-btn" type="button" class="btn btn-success">☁️ 立即全量同步至 Google</button>
+          <button id="gas-pull-to-d1-btn" type="button" class="btn btn-warning">🔄 從 Google 補回缺漏至 D1</button>
         </div>
         <div id="gas-status" class="muted" style="font-size:12px;">尚未設定 Google 試算表備份網址</div>
       </div>
@@ -794,10 +795,10 @@
   </div>
 
   <!-- 署名與環境版本 -->
-  <div id="footer-sign" class="footer-sign">v1.1.6 ｜ 製作人 shihwei0809 ｜ PWA 本機測試版</div>
+  <div id="footer-sign" class="footer-sign">v1.1.7 ｜ 製作人 shihwei0809 ｜ PWA 本機測試版</div>
 
   <script>
-    const APP_VERSION = 'v1.1.6';
+    const APP_VERSION = 'v1.1.7';
     const STORAGE_T100_KEY = 'wb_t100_orders_v1';
     const STORAGE_RECORDS_KEY = 'wb_records_v1';
     const STORAGE_TANKS_KEY = 'wb_tanks_v1';
@@ -1157,8 +1158,12 @@
 
 
     // Google 試算表雙重備份（GAS Web App 雙寫）
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycby4l8Qnj0BBN14wnaV-dW1PxuSUnzk1Kh0QACLO_3YWAoJ527O2_YCc8u0DjT-_qoBIsQ/exec';
     const STORAGE_GAS_URL_KEY = 'wb_gas_backup_url_v1';
-    function getGasUrl() { return (localStorage.getItem(STORAGE_GAS_URL_KEY) || '').trim(); }
+    function getGasUrl() {
+      const saved = localStorage.getItem(STORAGE_GAS_URL_KEY);
+      return (saved === null ? DEFAULT_GAS_URL : saved).trim();
+    }
     function updateGasStatusUI(msg) {
       const el = document.getElementById('gas-status');
       const inp = document.getElementById('gas-url-input');
@@ -1207,6 +1212,28 @@
           updateGasStatusUI('✅ 已送出全量備份（' + records.length + ' 筆過磅紀錄＋主檔）至 Google 試算表（' + new Date().toLocaleTimeString('zh-TW', { hour12: false }) + '）');
         } catch (e) {
           updateGasStatusUI('❌ 同步失敗：' + e.message);
+        }
+      });
+    }
+    const gasPullBtn = document.getElementById('gas-pull-to-d1-btn');
+    if (gasPullBtn) {
+      gasPullBtn.addEventListener('click', async () => {
+        const url = getGasUrl();
+        if (!url) { alert('請先設定 Google Apps Script 網址'); return; }
+        updateGasStatusUI('⏳ 正在從 Google 試算表讀取備份並補寫缺漏至 D1...');
+        try {
+          const res = await fetch(url + '?action=pull');
+          const data = await res.json();
+          if (!data.ok || !Array.isArray(data.records)) throw new Error('GAS 尚未更新 pull 介面（請將最新版 gas_backup.gs 重新部署為新版本）');
+          let pushed = 0;
+          for (const rec of data.records) {
+            if (!rec.id) continue;
+            const r = await fetch('/api/records', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rec) });
+            if (r.ok) pushed++;
+          }
+          updateGasStatusUI('✅ 已從 Google 試算表回補 ' + pushed + ' / ' + data.records.length + ' 筆紀錄至 D1！');
+        } catch (e) {
+          updateGasStatusUI('❌ 回補失敗：' + e.message);
         }
       });
     }

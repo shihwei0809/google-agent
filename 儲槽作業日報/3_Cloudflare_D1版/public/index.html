@@ -148,6 +148,7 @@
       </div>
       <div class="row">
         <button id="btn-add-chart" type="button" class="btn btn-primary">＋ 新增趨勢圖</button>
+        <button id="btn-d1-retry" type="button" class="btn hidden" style="border-color:var(--amber); color:var(--amber);">⏳ 補傳 D1 (0)</button>
         <button id="btn-gas-cfg" type="button" class="btn">☁️ Google 備份</button>
         <button id="btn-refresh" type="button" class="btn">🔄 重新整理</button>
         <button id="btn-theme" type="button" class="btn">🌗 主題</button>
@@ -293,21 +294,24 @@
         <input id="tt-gas-url" type="url" class="input" placeholder="https://script.google.com/macros/s/.../exec" />
       </div>
       <div id="tt-gas-status" style="font-size:12px; color:var(--muted); margin-bottom:12px;">尚未設定 Google 備份網址</div>
-      <div class="row between">
-        <button id="tt-gas-sync-chart" type="button" class="btn" style="border-color:var(--emerald); color:var(--emerald);">☁️ 立即備份目前圖表至 Google</button>
+      <div class="row between" style="gap:6px;">
+        <div class="row" style="gap:6px;">
+          <button id="tt-gas-sync-chart" type="button" class="btn btn-sm" style="border-color:var(--emerald); color:var(--emerald);">☁️ 備份目前圖表至 Google</button>
+          <button id="tt-gas-pull-d1" type="button" class="btn btn-sm" style="border-color:var(--amber); color:var(--amber);">🔄 從 Google 回補至 D1</button>
+        </div>
         <div class="row">
-          <button id="gas-cancel" type="button" class="btn">關閉</button>
-          <button id="tt-gas-save" type="button" class="btn btn-primary">💾 儲存網址</button>
+          <button id="gas-cancel" type="button" class="btn btn-sm">關閉</button>
+          <button id="tt-gas-save" type="button" class="btn btn-sm btn-primary">💾 儲存網址</button>
         </div>
       </div>
     </div>
   </div>
 
   <div id="toast"></div>
-  <div id="footer-sign" class="footer-sign">v1.3.0 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端正式版（冷熱分流＋Google 備援）</div>
+  <div id="footer-sign" class="footer-sign">v1.3.1 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端正式版（冷熱分流＋Google 備援回補）</div>
 
   <script>
-    const APP_VERSION = 'v1.3.0';
+    const APP_VERSION = 'v1.3.1';
     const API_BASE = '';
     const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#f43f5e', '#a855f7', '#06b6d4', '#ec4899', '#84cc16'];
     const YOY_COLORS = { '2020': '#64748b', '2021': '#06b6d4', '2022': '#a855f7', '2023': '#10b981', '2024': '#94a3b8', '2025': '#f59e0b', '2026': '#3b82f6' };
@@ -955,15 +959,23 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
         });
         const d = await res.json();
-        if (!res.ok || !d.ok) throw new Error(d.error || '寫入失敗');
+        if (!res.ok || !d.ok) throw new Error(d.error || 'D1 寫入達上限或失敗');
         editingRec.am = { kg: payload.am_kg, lvl: payload.am_lvl, temp: payload.am_temp };
         editingRec.pm = { kg: payload.pm_kg, lvl: payload.pm_lvl, temp: payload.pm_temp };
         editingRec.edited = keepEditedFlag;
         editingRec.editNote = payload.editNote;
         closeEditModal(); render();
-        showToast('✅ 已寫入雲端 D1 並同步全廠');
-      } catch (e) { showToast('儲存失敗：' + e.message); }
-      finally { $('ed-save').disabled = false; }
+        showToast('✅ 已寫入雲端 D1 並同步 Google 試算表');
+      } catch (e) {
+        // D1 滿額時不卡死：先更新畫面＋進待補傳佇列（Google 已同步寫入）
+        editingRec.am = { kg: payload.am_kg, lvl: payload.am_lvl, temp: payload.am_temp };
+        editingRec.pm = { kg: payload.pm_kg, lvl: payload.pm_lvl, temp: payload.pm_temp };
+        editingRec.edited = keepEditedFlag;
+        editingRec.editNote = payload.editNote;
+        enqueueTtD1Retry('edit', payload);
+        closeEditModal(); render();
+        showToast('⚠️ D1 暫無法寫入，已先備份至 Google 並排入明日補傳佇列');
+      } finally { $('ed-save').disabled = false; }
     }
     $('ed-save').onclick = () => saveEdit(true);
     $('ed-unmark').onclick = () => saveEdit(false);
@@ -1029,7 +1041,11 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rows: chunk }),
         });
         const d = await res.json();
-        if (!res.ok || !d.ok) { showToast('上傳中斷：' + (d.error || '')); break; }
+        if (!res.ok || !d.ok) {
+          enqueueTtD1Retry('import', { rows: chunk });
+          showToast('⚠️ D1 暫滿，已雙寫至 Google 並排入明日補傳佇列');
+          continue;
+        }
         done += d.written || chunk.length;
       }
       loadedTanks.plant1.clear(); loadedTanks.lunwei.clear();
@@ -1038,9 +1054,57 @@
       showToast(`✅ 已同步 ${done.toLocaleString()} 筆至雲端 D1（已手動修正點受保護）`);
     }
 
-    // Google 試算表雙重備份 (GAS Web App)
+    // Google 試算表雙重備份 (GAS Web App) ＋ D1 待補傳佇列
+    const DEFAULT_TT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwXx1Tt9A95lSraEU0pXOtGk0lU-8BVq6N8ZBX3ePKquSSKq9sGf0foZVHCM-bSY-092Q/exec';
     const TT_GAS_KEY = 'tt_gas_backup_url_v1';
-    function getTtGasUrl() { return (localStorage.getItem(TT_GAS_KEY) || '').trim(); }
+    const TT_RETRY_KEY = 'tt_d1_retry_queue_v1';
+    function getTtGasUrl() {
+      const saved = localStorage.getItem(TT_GAS_KEY);
+      return (saved === null ? DEFAULT_TT_GAS_URL : saved).trim();
+    }
+    function getTtRetryQueue() { try { return JSON.parse(localStorage.getItem(TT_RETRY_KEY) || '[]'); } catch { return []; } }
+    function updateRetryBadge() {
+      const q = getTtRetryQueue();
+      const btn = $('btn-d1-retry');
+      if (!btn) return;
+      btn.classList.toggle('hidden', q.length === 0);
+      btn.textContent = `⏳ 補傳 D1 (${q.length})`;
+    }
+    function enqueueTtD1Retry(type, payload) {
+      const q = getTtRetryQueue();
+      q.push({ type, payload, ts: Date.now() });
+      localStorage.setItem(TT_RETRY_KEY, JSON.stringify(q));
+      updateRetryBadge();
+    }
+    async function flushTtD1RetryQueue(silent = true) {
+      const q = getTtRetryQueue();
+      if (!q.length || !navigator.onLine) return;
+      const remain = [];
+      let okCnt = 0;
+      for (const item of q) {
+        try {
+          const ep = item.type === 'edit' ? '/api/edit' : '/api/import';
+          const res = await fetch(`${API_BASE}${ep}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item.payload),
+          });
+          const d = await res.json();
+          if (!res.ok || !d.ok) throw new Error();
+          okCnt++;
+        } catch {
+          remain.push(item);
+        }
+      }
+      localStorage.setItem(TT_RETRY_KEY, JSON.stringify(remain));
+      updateRetryBadge();
+      if (okCnt > 0) {
+        showToast(`✅ 已自動補傳 ${okCnt} 批暫存紀錄至 Cloudflare D1！`);
+      } else if (!silent && remain.length) {
+        showToast(`⏳ D1 仍達上限，尚餘 ${remain.length} 批待明日補傳（資料已安全存在 Google）`);
+      }
+    }
+    $('btn-d1-retry').onclick = () => flushTtD1RetryQueue(false);
+    window.addEventListener('online', () => flushTtD1RetryQueue(true));
+
     function sendTtToGoogle(bodyObj) {
       const u = getTtGasUrl();
       if (!u || !navigator.onLine) return;
@@ -1053,7 +1117,7 @@
     $('btn-gas-cfg').onclick = () => {
       const u = getTtGasUrl();
       $('tt-gas-url').value = u;
-      $('tt-gas-status').textContent = u ? '✅ 已啟用 Google 試算表自動雙寫備份' : '尚未設定 Google 試算表備份網址（選填）';
+      $('tt-gas-status').textContent = u ? '✅ 已啟用 Google 試算表自動雙寫備份（預設綁定）' : '尚未設定 Google 試算表備份網址（選填）';
       $('gas-modal-bg').classList.add('open');
     };
     $('gas-close').onclick = () => $('gas-modal-bg').classList.remove('open');
@@ -1062,9 +1126,29 @@
     $('tt-gas-save').onclick = () => {
       const v = $('tt-gas-url').value.trim();
       if (v && !v.startsWith('https://script.google.com/')) { showToast('請貼上正確的 Google Apps Script 網址'); return; }
-      if (v) localStorage.setItem(TT_GAS_KEY, v); else localStorage.removeItem(TT_GAS_KEY);
-      $('tt-gas-status').textContent = v ? '✅ 已儲存，後續修正與匯入將自動雙寫 Google' : '已清除 Google 備份網址';
+      localStorage.setItem(TT_GAS_KEY, v);
+      $('tt-gas-status').textContent = v ? '✅ 已儲存，後續修正與匯入將自動雙寫 Google' : '已關閉 Google 備份';
       showToast(v ? '已啟用 Google 試算表雙寫備份' : '已關閉 Google 備份');
+    };
+    $('tt-gas-pull-d1').onclick = async () => {
+      const u = getTtGasUrl();
+      if (!u) { showToast('請先設定 Google Apps Script 網址'); return; }
+      $('tt-gas-status').textContent = '⏳ 正在從 Google 試算表讀取並回補至 D1...';
+      try {
+        const res = await fetch(u + '?action=pull');
+        const data = await res.json();
+        if (!data.ok || !Array.isArray(data.rows)) throw new Error('GAS 尚未更新 pull 介面（請將最新版 gas_backup.gs 部署為新版本）');
+        let ok = 0;
+        for (let i = 0; i < data.rows.length; i += 200) {
+          const chunk = data.rows.slice(i, i + 200);
+          const r = await fetch(`${API_BASE}/api/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rows: chunk }) });
+          if (r.ok) ok += chunk.length;
+        }
+        $('tt-gas-status').textContent = `✅ 已從 Google 試算表回補 ${ok} / ${data.rows.length} 筆至 D1`;
+        showToast(`✅ 已從 Google 回補 ${ok} 筆至 D1`);
+      } catch (e) {
+        $('tt-gas-status').textContent = '❌ 回補失敗：' + e.message;
+      }
     };
     $('tt-gas-sync-chart').onclick = async () => {
       const u = getTtGasUrl();
@@ -1277,7 +1361,8 @@
     }
     $('updateBanner').onclick = () => window.location.reload(true);
     window.addEventListener('resize', render);
-    boot();
+    updateRetryBadge();
+    boot().then(() => flushTtD1RetryQueue(true));
   </script>
 </body>
 </html>

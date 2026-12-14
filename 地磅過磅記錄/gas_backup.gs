@@ -9,7 +9,32 @@
  * 4. 複製產生的 https://script.google.com/macros/s/.../exec 網址，貼回地磅系統「Google 試算表雙重備份」欄位即可！
  */
 
-function doGet() {
+function doGet(e) {
+  var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : '';
+  if (action === 'pull') {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sh = ss.getSheetByName('過磅紀錄');
+    var records = [];
+    if (sh && sh.getLastRow() > 1) {
+      var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 18).getValues();
+      for (var i = 0; i < vals.length; i++) {
+        var r = vals[i];
+        if (!r[0]) continue;
+        var extra = String(r[17] || '');
+        var pkgItems = [];
+        var note = extra;
+        if (extra.charAt(0) === '[') { try { pkgItems = JSON.parse(extra); note = ''; } catch (err) {} }
+        records.push({
+          id: String(r[0]), status: String(r[1] || 'inplant'), flow: String(r[2] || '進貨'), mode: String(r[3] || '一般車'),
+          cust: String(r[4] || ''), prod: String(r[5] || ''), tankNo: String(r[6] || ''),
+          inTime: String(r[7] || ''), inTruck: String(r[8] || ''), inGross: Number(r[9]) || 0, inHead: Number(r[10]) || 0,
+          outTime: String(r[11] || ''), outTruck: String(r[12] || ''), outGross: Number(r[13]) || 0, outHead: Number(r[14]) || 0,
+          deduct: Number(r[15]) || 0, netWeight: Number(r[16]) || 0, pkgItems: pkgItems, note: note
+        });
+      }
+    }
+    return jsonOut_({ ok: true, action: 'pull', records: records });
+  }
   return ContentService
     .createTextOutput(JSON.stringify({ ok: true, service: 'weighbridge-gas-backup', time: new Date().toISOString() }))
     .setMimeType(ContentService.MimeType.JSON);
