@@ -1,5 +1,19 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-15 儲位記錄 v1.0.34 Google 備份網址 D1 雲端同步與上線)
+* **專案位置**：`儲位記錄\`（同步 `3_Cloudflare_D1版\` 與 `2_PWA_App版\`）
+* **雲端架構**：Cloudflare Pages `https://storage-rack-pwa.pages.dev`（`7be0bacf`）＋ D1 `storage-rack-db`
+* **已完成**：
+  1. **核對三大系統 GAS 雙寫備份網址**：確認 `地磅過磅記錄` 與 `儲槽作業日報` 均已內建正確 `DEFAULT_*_GAS_URL`；`儲位記錄` 補齊內建預設網址 `DEFAULT_RACK_GAS_URL`。
+  2. **儲位記錄 `v1.0.34` 雲端同步儲存**：
+     - 後端 `functions/api/[[path]].js` 新增 `GET / POST /api/gas-backup-url`，複用既有 `warehouse_settings` 表（`wh_id = '__global_gas_backup__'`，免改 D1 schema）。
+     - 前端改為「D1 雲端儲存 ＋ `localStorage` 備援 ＋ 內建預設值」三重保險，`sw.js` 升版至 `storage-pwa-v1.0.34`。
+  3. **部署上線與實測**：部署至 `https://storage-rack-pwa.pages.dev`，並以 `POST` / `GET /api/gas-backup-url` 寫入並驗證遠端 D1 讀取正常。
+* **避坑指南**：
+  - 公司網路環境會阻擋 `wrangler` 刷新 OAuth Token（`Cloudflare auth server could not be reached`），切換至個人手機熱點即可順利部署。
+
+---
+
 ## 今日進度與交接事項 (2026-12-14 QC 檢驗超時警報防 D1 滿額洗版修正與上線)
 * **專案位置**：`第二類_生產管理與API串接\QC-系統客製化電子化工廠\3_Cloudflare_D1版\`
 * **雲端架構**：Cloudflare Pages `https://qc-samples.pages.dev` ＋ D1 `qc-db`（`a4cbfe74-f067-462b-b70a-be242f9fafb9`）

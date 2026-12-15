@@ -35,8 +35,8 @@
   <div id="loginOverlay" class="overlay">
     <div class="modal-box" style="text-align: center;">
       <h2>🔒 請登入系統後台</h2>
-      <input type="text" id="loginUser" placeholder="帳號 (預設 admin)">
-      <input type="password" id="loginPass" placeholder="密碼 (預設 admin123)" onkeypress="if(event.key === 'Enter') login()">
+      <input type="text" id="loginUser" placeholder="請輸入帳號" autocomplete="username">
+      <input type="password" id="loginPass" placeholder="請輸入密碼" autocomplete="current-password" onkeypress="if(event.key === 'Enter') login()">
       <button onclick="login()">登入</button>
 
 
@@ -141,6 +141,26 @@
 
   <script>
     const API = '/api';
+    let adminToken = '';
+
+    function authHeaders(isJson = true) {
+      const h = {};
+      if (isJson) h['Content-Type'] = 'application/json';
+      if (adminToken) h['Authorization'] = 'Bearer ' + adminToken;
+      return h;
+    }
+
+    function handleAuthExpired(res) {
+      if (res && (res.status === 401 || res.status === 403)) {
+        adminToken = '';
+        sessionStorage.removeItem('QC_ADMIN_TOKEN');
+        document.getElementById('mainContainer').style.display = 'none';
+        document.getElementById('loginOverlay').style.display = 'flex';
+        alert('登入已逾時或權限不足，請重新登入管理員帳號');
+        return true;
+      }
+      return false;
+    }
 
     function switchTab(tabId) {
       document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
@@ -244,9 +264,9 @@
       });
       
       try {
-        await fetch(API, { 
+        const res = await fetch(API, { 
           method: 'POST', 
-          headers: {'Content-Type':'application/json'}, 
+          headers: authHeaders(true), 
           body: JSON.stringify({ action: 'updateConfig', configs: { 
             'OPTIONS_PRODUCTS': products.join(','),
             'OPTIONS_PRODUCT_GRADES_MAP': gradesMap.join(','),
@@ -254,6 +274,7 @@
             'OPTIONS_MULTI_ORDER_PRODUCTS': multis.join(',')
           } }) 
         });
+        if (handleAuthExpired(res)) return;
         alert('產品總表已成功儲存！');
         loadConfig();
       } catch (err) {
@@ -274,6 +295,12 @@
         });
         const data = await res.json();
         if(data.success) {
+          if (data.role !== 'admin') {
+            alert("權限不足：僅限管理員登入系統後台");
+            return;
+          }
+          adminToken = data.token || '';
+          sessionStorage.setItem('QC_ADMIN_TOKEN', adminToken);
           document.getElementById('loginOverlay').style.display = 'none';
           document.getElementById('mainContainer').style.display = 'block';
           loadConfig();
@@ -288,7 +315,8 @@
 
     async function loadConfig() {
       try {
-        const res = await fetch(API + '?action=getConfig&_t=' + Date.now(), { cache: 'no-store' });
+        const res = await fetch(API + '?action=getConfig&_t=' + Date.now(), { cache: 'no-store', headers: authHeaders(false) });
+        if (handleAuthExpired(res)) return;
         const data = await res.json();
         const t = document.querySelector('#configTable tbody');
         t.innerHTML = '';
@@ -316,13 +344,15 @@
       const inputs = document.querySelectorAll('input[id^="cfg_"]');
       const configs = {};
       inputs.forEach(i => configs[i.id.replace('cfg_','')] = i.value);
-      await fetch(API, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ action: 'updateConfig', configs }) });
+      const res = await fetch(API, { method: 'POST', headers: authHeaders(true), body: JSON.stringify({ action: 'updateConfig', configs }) });
+      if (handleAuthExpired(res)) return;
       alert('已儲存！');
     }
     
     async function loadAccounts() {
       try {
-        const res = await fetch(API + '?action=getAccounts&_t=' + Date.now(), { cache: 'no-store' });
+        const res = await fetch(API + '?action=getAccounts&_t=' + Date.now(), { cache: 'no-store', headers: authHeaders(false) });
+        if (handleAuthExpired(res)) return;
         const data = await res.json();
         const t = document.querySelector('#accTable tbody');
         t.innerHTML = '';
@@ -349,7 +379,8 @@
       if (p.length < 8) return alert("基於資安考量，密碼請至少輸入8碼");
       
       try {
-        const resp = await fetch(API, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ action: 'createAccount', username: u, password: p, role: r }) });
+        const resp = await fetch(API, { method: 'POST', headers: authHeaders(true), body: JSON.stringify({ action: 'createAccount', username: u, password: p, role: r }) });
+        if (handleAuthExpired(resp)) return;
         const data = await resp.json();
         
         if (data.success) {
@@ -374,14 +405,16 @@
       if (!np) return alert("請輸入新密碼");
       if (np.length < 8) return alert("密碼請至少輸入8碼");
       
-      await fetch(API, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ action: 'changePassword', id: parseInt(id), newPassword: np }) });
+      const res = await fetch(API, { method: 'POST', headers: authHeaders(true), body: JSON.stringify({ action: 'changePassword', id: parseInt(id), newPassword: np }) });
+      if (handleAuthExpired(res)) return;
       alert("密碼修改成功！");
       closeModal('changePasswordModal');
     }
 
     async function del(id, username) {
       if(!confirm(`確定要刪除帳號「${username}」嗎？`)) return;
-      await fetch(API, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ action: 'deleteAccount', id }) });
+      const res = await fetch(API, { method: 'POST', headers: authHeaders(true), body: JSON.stringify({ action: 'deleteAccount', id }) });
+      if (handleAuthExpired(res)) return;
       loadAccounts();
     }
   </script>

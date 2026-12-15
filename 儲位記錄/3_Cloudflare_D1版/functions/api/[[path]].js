@@ -281,6 +281,33 @@ export async function onRequest(context) {
     return json({ ok: true });
   }
 
+  if (path === "/api/gas-backup-url") {
+    if (request.method === "GET") {
+      const row = await db.prepare("SELECT items_json FROM warehouse_settings WHERE wh_id = ?").bind("__global_gas_backup__").first();
+      let url = "";
+      if (row && row.items_json) {
+        try {
+          const parsed = JSON.parse(row.items_json);
+          url = typeof parsed?.gas_url === "string" ? parsed.gas_url.trim() : "";
+        } catch {}
+      }
+      return json({ ok: true, url });
+    }
+    if (request.method === "POST") {
+      const p = await request.json();
+      const url = String(p?.url || "").trim();
+      if (url && !url.startsWith("https://script.google.com/")) {
+        return json({ ok: false, error: "無效的 Google Apps Script 網址" }, 400);
+      }
+      await db.prepare(
+        `INSERT INTO warehouse_settings (wh_id, items_json, packages_json, alert_days, updated_at)
+         VALUES (?, ?, '[]', 60, datetime('now'))
+         ON CONFLICT(wh_id) DO UPDATE SET items_json=excluded.items_json, updated_at=datetime('now')`
+      ).bind("__global_gas_backup__", JSON.stringify({ gas_url: url })).run();
+      return json({ ok: true, url });
+    }
+  }
+
   if (path.startsWith("/api/warehouse/") && path.endsWith("/settings")) {
     await ensureAgingColumns();
     const whId = path.split("/")[3];

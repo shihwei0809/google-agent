@@ -1132,7 +1132,7 @@
         </button>
       </div>
 <div style="background:#fef2f2; padding:12px; border-radius:6px; margin-bottom:20px; border-left:4px solid var(--red);">
-      <label style="color:#b91c1c;">🔐 授權密碼 (預設為 8888 或後台設定)</label>
+      <label style="color:#b91c1c;">🔐 授權密碼 (請輸入品管 PIN 碼)</label>
       <input type="password" id="modalPin" placeholder="請輸入 4 碼 PIN 碼" style="letter-spacing:3px; font-weight:bold; text-align:center; margin-top:4px;">
     </div>
     <div style="display:flex; gap:10px;">
@@ -3556,8 +3556,6 @@
         if(cfg) {
           applyDynamicDropdownOptions(cfg);
           localStorage.setItem('HS_QC_DYNAMIC_OPTIONS', JSON.stringify(cfg));
-            if(cfg.QC_PIN) localStorage.setItem('HS_QC_ADMIN_PIN', cfg.QC_PIN);
-          if(cfg.pin) localStorage.setItem('HS_QC_ADMIN_PIN', cfg.pin);
         }
       }).getSystemConfig();
       google.script.run.withSuccessHandler(res => {
@@ -3603,8 +3601,6 @@
             if(cfg) {
               applyDynamicDropdownOptions(cfg);
               localStorage.setItem('HS_QC_DYNAMIC_OPTIONS', JSON.stringify(cfg));
-              if(cfg.QC_PIN) localStorage.setItem('HS_QC_ADMIN_PIN', cfg.QC_PIN);
-              if(cfg.pin) localStorage.setItem('HS_QC_ADMIN_PIN', cfg.pin);
             }
           })
           .catch(err => {
@@ -5008,7 +5004,7 @@
       setTimeout(() => {
         btn.disabled = false; btn.innerText = "確認判定並通知 Teams";
         if(pin !== '8888') {
-          alert("⛔ 授權失敗：品管專屬密碼錯誤！(預設為 8888)");
+          alert("⛔ 授權失敗：品管專屬密碼錯誤！");
           document.getElementById('judgeApproverText').innerText = '👤 放行核准人：' + (sessionStorage.getItem('QC_LOGGED_IN_USER') || '未登入');
           return;
         }
@@ -5436,17 +5432,7 @@
   }
 
   function checkAdminUnlockOnStartup() {
-    // 1. 檢查網址參數 (?admin=1 或 ?debug=1 或 ?pin=8888)
-    const urlParams = new URLSearchParams(window.location.search);
-    const pinParam = urlParams.get('pin');
-    const validPin = getEffectiveAdminPin();
-    
-    if (pinParam && pinParam === validPin) {
-      unlockAdminFeatures(false);
-      return;
-    }
-    
-    // 2. 檢查目前 Session 是否已解鎖過 (關閉分頁或瀏覽器即失效)
+    // 檢查目前 Session 是否已解鎖過 (關閉分頁或瀏覽器即失效)
     const isSessionUnlocked = sessionStorage.getItem('HS_QC_ADMIN_UNLOCKED');
     if (isSessionUnlocked === 'true') {
       unlockAdminFeatures(false);

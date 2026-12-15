@@ -481,7 +481,7 @@
       <div class="brand">
         <img src="/icons/icon-192.png" alt="Logo" />
         <span>倉儲儲位 PWA</span>
-        <span id="appVersionBadge" style="font-size:11px;font-weight:700;background:rgba(255,255,255,0.18);color:#e2e8f0;padding:2px 7px;border-radius:999px;letter-spacing:0.3px;">v1.0.33</span>
+        <span id="appVersionBadge" style="font-size:11px;font-weight:700;background:rgba(255,255,255,0.18);color:#e2e8f0;padding:2px 7px;border-radius:999px;letter-spacing:0.3px;">v1.0.34</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
         <button id="btnRackGas" type="button" style="font-size:12px;background:rgba(255,255,255,0.16);color:#fff;border:1px solid rgba(255,255,255,0.28);padding:4px 9px;border-radius:999px;cursor:pointer;font-weight:600;" title="Google 試算表雙向備份設定">☁️ Google備份</button>
@@ -500,7 +500,7 @@
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
         <img src="/icons/icon-192.png" alt="Logo" style="width:48px;height:48px;border-radius:12px;" />
         <div>
-          <h3 style="margin:0;font-size:19px;">倉儲儲位系統登入 <span style="font-size:11px;font-weight:700;color:var(--teal-dark);background:#ccfbf1;padding:2px 7px;border-radius:999px;vertical-align:middle;">v1.0.33</span></h3>
+          <h3 style="margin:0;font-size:19px;">倉儲儲位系統登入 <span style="font-size:11px;font-weight:700;color:var(--teal-dark);background:#ccfbf1;padding:2px 7px;border-radius:999px;vertical-align:middle;">v1.0.34</span></h3>
           <div style="font-size:12px;color:var(--muted);">請登入人員帳號以進行儲位作業</div>
         </div>
       </div>
@@ -3558,9 +3558,23 @@
     });
 
 
-    // Google 試算表雙向備份 (GAS Web App)
+    // Google 試算表雙向備份 (GAS Web App) — Cloudflare D1 雲端儲存 + localStorage 備援 + 內建預設值
+    const DEFAULT_RACK_GAS_URL = 'https://script.google.com/macros/s/AKfycbzYv_dFce9Yiuh3AQG02pFRO2cHOj7V-og2g0n6D8O-2d-_wlDWFfbf7LuBs7OknT_z/exec';
     const RACK_GAS_KEY = 'rack_gas_backup_url_v1';
-    function getRackGasUrl() { return (localStorage.getItem(RACK_GAS_KEY) || '').trim(); }
+    function getRackGasUrl() {
+      const saved = localStorage.getItem(RACK_GAS_KEY);
+      return (saved === null ? DEFAULT_RACK_GAS_URL : saved).trim();
+    }
+    async function loadRackGasUrlFromCloud() {
+      try {
+        const res = await fetch('/api/gas-backup-url?_=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.ok && typeof data.url === 'string' && data.url) {
+          localStorage.setItem(RACK_GAS_KEY, data.url.trim());
+        }
+      } catch {}
+    }
     function sendRackToGoogle(bodyObj) {
       const u = getRackGasUrl();
       if (!u || !navigator.onLine) return;
@@ -3573,20 +3587,35 @@
     const rackGasModal = document.getElementById('rackGasModal');
     const rackGasStatus = document.getElementById('rackGasStatus');
     const rackGasInput = document.getElementById('rackGasUrlInput');
-    document.getElementById('btnRackGas')?.addEventListener('click', () => {
+    document.getElementById('btnRackGas')?.addEventListener('click', async () => {
+      await loadRackGasUrlFromCloud();
       const u = getRackGasUrl();
       if (rackGasInput) rackGasInput.value = u;
-      if (rackGasStatus) rackGasStatus.textContent = u ? '✅ 已啟用 Google 試算表自動雙寫備份' : '尚未設定 Google 備份網址（貼上部署後的 GAS 網址即可啟用）';
+      if (rackGasStatus) rackGasStatus.textContent = u ? '✅ 已啟用 Google 試算表自動雙寫備份（雲端同步＋本機備援）' : '尚未設定 Google 備份網址（貼上部署後的 GAS 網址即可啟用）';
       if (rackGasModal) rackGasModal.style.display = 'flex';
     });
     document.getElementById('btnRackGasClose')?.addEventListener('click', () => { if (rackGasModal) rackGasModal.style.display = 'none'; });
     rackGasModal?.addEventListener('click', (e) => { if (e.target === rackGasModal) rackGasModal.style.display = 'none'; });
-    document.getElementById('btnRackGasSave')?.addEventListener('click', () => {
+    document.getElementById('btnRackGasSave')?.addEventListener('click', async () => {
       const v = (rackGasInput?.value || '').trim();
       if (v && !v.startsWith('https://script.google.com/')) { showToast('請貼上正確的 Google Apps Script 網址'); return; }
-      if (v) localStorage.setItem(RACK_GAS_KEY, v); else localStorage.removeItem(RACK_GAS_KEY);
-      if (rackGasStatus) rackGasStatus.textContent = v ? '✅ 已儲存，後續出入庫異動將自動雙寫 Google' : '已關閉 Google 備份';
-      showToast(v ? '✅ 已啟用 Google 試算表雙向備份' : '已關閉 Google 備份');
+      localStorage.setItem(RACK_GAS_KEY, v);
+      let cloudSaved = false;
+      try {
+        const res = await fetch('/api/gas-backup-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: v })
+        });
+        if (res.ok) cloudSaved = true;
+      } catch {}
+      if (cloudSaved) {
+        if (rackGasStatus) rackGasStatus.textContent = v ? '✅ 已同步儲存至雲端 D1 與本機，全廠所有裝置皆會自動帶入' : '已關閉 Google 備份（全廠同步）';
+        showToast(v ? '✅ 已同步儲存至雲端 D1，全廠裝置自動帶入' : '已關閉 Google 備份（全廠同步）');
+      } else {
+        if (rackGasStatus) rackGasStatus.textContent = v ? '✅ 已儲存於本機備援（雲端 D1 暫時無法寫入，待恢復後再存一次即可同步）' : '已於本機關閉 Google 備份';
+        showToast(v ? '✅ 已儲存於本機備援（雲端 D1 暫時無法寫入）' : '已於本機關閉 Google 備份');
+      }
     });
     document.getElementById('btnRackGasSyncAll')?.addEventListener('click', async () => {
       const u = getRackGasUrl();
@@ -3652,6 +3681,7 @@
       }
     });
 
+    loadRackGasUrlFromCloud();
     loadWarehouses().then(() => loadWarehouseData(state.whId).then(() => loadWarehouseSettings()));
   </script>
 </body>

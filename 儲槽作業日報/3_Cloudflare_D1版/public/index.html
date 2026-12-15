@@ -308,10 +308,10 @@
   </div>
 
   <div id="toast"></div>
-  <div id="footer-sign" class="footer-sign">v1.3.1 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端正式版（冷熱分流＋Google 備援回補）</div>
+  <div id="footer-sign" class="footer-sign">v1.4.0 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端正式版（冷熱分流＋三軸疊圖＋Google 備援）</div>
 
   <script>
-    const APP_VERSION = 'v1.3.1';
+    const APP_VERSION = 'v1.4.0';
     const API_BASE = '';
     const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#f43f5e', '#a855f7', '#06b6d4', '#ec4899', '#84cc16'];
     const YOY_COLORS = { '2020': '#64748b', '2021': '#06b6d4', '2022': '#a855f7', '2023': '#10b981', '2024': '#94a3b8', '2025': '#f59e0b', '2026': '#3b82f6' };
@@ -507,7 +507,21 @@
       return a != null ? a : p;
     }
 
-    function unitOf(m) { return { ton: '噸 (T)', kg: 'kg', lvl: 'mm / %', temp: '℃', yoy: '噸 (T)', delta: '噸 Δ' }[m] || ''; }
+    function baseMetricOf(m) { return String(m || 'ton').replace(/:split$/, ''); }
+    function isSplitAxis(m) { return String(m || '').endsWith(':split'); }
+    function canSplitAxis(m) { const b = baseMetricOf(m); return b === 'ton' || b === 'kg' || b === 'lvl' || b === 'temp'; }
+    function unitOf(m) {
+      if (m === 'multi3') return '三指標三軸 (噸 / 液位 / ℃)';
+      const b = baseMetricOf(m);
+      const u = { ton: '噸 (T)', kg: 'kg', lvl: 'mm / %', temp: '℃', yoy: '噸 (T)', delta: '噸 Δ' }[b] || '';
+      return isSplitAxis(m) ? `獨立三軸 · ${u}` : u;
+    }
+    function shortUnitOf(m) { return { ton: '噸', kg: 'kg', lvl: 'mm/%', temp: '℃', yoy: '噸', delta: '噸' }[baseMetricOf(m)] || ''; }
+    function fmtAxisVal(val) {
+      if (Math.abs(val) >= 100000) return (val / 1000).toFixed(0) + 'k';
+      if (Math.abs(val) >= 100) return Math.round(val).toLocaleString();
+      return val.toFixed(1);
+    }
 
     function bucketKey(dateStr) {
       if (state.gran === 'month') return dateStr.slice(0, 7);
@@ -601,10 +615,14 @@
       const textColor = isLight ? '#475569' : '#94a3b8';
       ctx.clearRect(0, 0, W, H);
 
-      let labels = [], series = [], barMode = false, includeZero = false, allowNeg = false, editable = true;
+      const rawMetric = ch.metric || 'ton';
+      const bMetric = baseMetricOf(rawMetric);
+      const multi3Mode = rawMetric === 'multi3';
+      const splitMode = isSplitAxis(rawMetric) && canSplitAxis(rawMetric);
+      let labels = [], series = [], axes = [], barMode = false, includeZero = false, allowNeg = false, editable = true;
       const recs = getChartRecs(ch);
 
-      if (ch.metric === 'yoy') {
+      if (bMetric === 'yoy') {
         editable = false;
         const mainTk = ch.tanks[0];
         const months = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
@@ -623,11 +641,12 @@
           }
         }
         series = Object.keys(ym).sort().map((yr) => ({
-          name: `${mainTk} ${yr}年`, tank: mainTk, color: YOY_COLORS[yr] || '#3b82f6', dashed: yr === '2024',
+          name: `${mainTk} ${yr}年`, tank: mainTk, color: YOY_COLORS[yr] || '#3b82f6', dashed: yr === '2024', axisIdx: 0, unit: '噸',
           values: months.map((mo) => ym[yr][mo] ? +(ym[yr][mo].sum / ym[yr][mo].cnt).toFixed(2) : null),
           dates: months.map((mo) => `${yr}-${mo}`),
         }));
-      } else if (ch.metric === 'delta') {
+        axes = [{ title: '', unit: '噸', color: textColor }];
+      } else if (bMetric === 'delta') {
         barMode = true; includeZero = true; allowNeg = true; editable = false;
         const mainTk = ch.tanks[0];
         const pts = recs.filter((r) => r.tank === mainTk).map((r) => {
@@ -635,13 +654,55 @@
           return a != null && p != null ? { d: r.date, v: +(p - a).toFixed(2) } : null;
         }).filter(Boolean).sort((a, b) => a.d.localeCompare(b.d));
         labels = pts.map((x) => x.d);
-        series = [{ name: `${mainTk} Δ`, tank: mainTk, color: '#10b981', values: pts.map((x) => x.v), dates: labels }];
+        series = [{ name: `${mainTk} Δ`, tank: mainTk, color: '#10b981', axisIdx: 0, unit: '噸', values: pts.map((x) => x.v), dates: labels }];
+        axes = [{ title: '', unit: '噸', color: textColor }];
+      } else if (multi3Mode) {
+        const M3_SPECS = [
+          { key: 'ton', title: '數量(T)', unit: '噸', colors: ['#3b82f6', '#60a5fa', '#93c5fd'] },
+          { key: 'lvl', title: '液位', unit: 'mm/%', colors: ['#10b981', '#34d399', '#6ee7b7'] },
+          { key: 'temp', title: '溫度(℃)', unit: '℃', colors: ['#f59e0b', '#fbbf24', '#fcd34d'] },
+        ];
+        axes = M3_SPECS.map((sp) => ({ title: sp.title, unit: sp.unit, color: sp.colors[0] }));
+        const bSet = new Set(), agg = new Map();
+        for (const r of recs) {
+          const bk = bucketKey(r.date); bSet.add(bk);
+          for (const sp of M3_SPECS) {
+            for (const sl of ['am', 'pm', 'avg']) {
+              const v = valOf(r, sp.key, sl);
+              if (v == null) continue;
+              const k = `${r.tank}|${sp.key}|${bk}|${sl}`;
+              const cur = agg.get(k) || { sum: 0, cnt: 0, edited: false };
+              cur.sum += v; cur.cnt += 1; if (r.edited) cur.edited = true;
+              agg.set(k, cur);
+            }
+          }
+        }
+        labels = [...bSet].sort();
+        const tks = (ch.tanks || []).slice(0, 3);
+        const multiTk = tks.length > 1;
+        const slots = ch.slot === 'both' ? ['am', 'pm'] : [ch.slot];
+        M3_SPECS.forEach((sp, mIdx) => {
+          tks.forEach((tk, tIdx) => {
+            const c = sp.colors[tIdx % sp.colors.length];
+            slots.forEach((sl) => {
+              const slTxt = ch.slot === 'both' ? (sl === 'am' ? ' 上午' : ' 下午') : '';
+              series.push({
+                name: `${multiTk ? tk + ' ' : ''}${sp.title}${slTxt}`,
+                tank: tk, color: c, dashed: (ch.slot === 'both' && sl === 'pm') || tIdx > 0,
+                axisIdx: mIdx, unit: sp.unit,
+                values: labels.map((bk) => { const g = agg.get(`${tk}|${sp.key}|${bk}|${sl}`); return g ? +(g.sum / g.cnt).toFixed(2) : null; }),
+                editedFlags: labels.map((bk) => Boolean(agg.get(`${tk}|${sp.key}|${bk}|${sl}`)?.edited)),
+                dates: labels,
+              });
+            });
+          });
+        });
       } else {
         const bSet = new Set(), agg = new Map();
         for (const r of recs) {
           const bk = bucketKey(r.date); bSet.add(bk);
           for (const sl of ['am', 'pm', 'avg']) {
-            const v = valOf(r, ch.metric, sl);
+            const v = valOf(r, bMetric, sl);
             if (v == null) continue;
             const k = `${r.tank}|${bk}|${sl}`;
             const cur = agg.get(k) || { sum: 0, cnt: 0, edited: false };
@@ -650,13 +711,22 @@
           }
         }
         labels = [...bSet].sort();
-        (ch.tanks || []).forEach((tk, idx) => {
+        const uShort = shortUnitOf(bMetric);
+        const tks = ch.tanks || [];
+        if (splitMode && tks.length >= 2) {
+          axes = tks.slice(0, 3).map((tk, i) => ({ title: tk, unit: uShort, color: COLORS[i % COLORS.length] }));
+        } else {
+          axes = [{ title: '', unit: uShort, color: textColor }];
+        }
+        tks.forEach((tk, idx) => {
           const c = COLORS[idx % COLORS.length];
+          const axIdx = (splitMode && axes.length > 1) ? Math.min(idx, axes.length - 1) : 0;
           const slots = ch.slot === 'both' ? ['am', 'pm'] : [ch.slot];
           slots.forEach((sl) => {
             series.push({
               name: tk + (ch.slot === 'both' ? (sl === 'am' ? ' 上午' : ' 下午') : ''),
               tank: tk, color: c, dashed: ch.slot === 'both' && sl === 'pm',
+              axisIdx: axIdx, unit: uShort,
               values: labels.map((bk) => { const g = agg.get(`${tk}|${bk}|${sl}`); return g ? +(g.sum / g.cnt).toFixed(2) : null; }),
               editedFlags: labels.map((bk) => Boolean(agg.get(`${tk}|${bk}|${sl}`)?.edited)),
               dates: labels,
@@ -665,8 +735,6 @@
         });
       }
 
-      const pad = { l: 58, r: 18, t: 14, b: 34 };
-      const cw = W - pad.l - pad.r, chH = H - pad.t - pad.b;
       const flat = series.flatMap((s) => s.values).filter((v) => v != null && Number.isFinite(v));
       if (!labels.length || !flat.length) {
         ctx.fillStyle = textColor; ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
@@ -674,28 +742,75 @@
         chartMetas[ch.id] = null; return;
       }
 
-      let minY = Math.min(...flat), maxY = Math.max(...flat);
-      if (includeZero) { minY = Math.min(0, minY); maxY = Math.max(0, maxY); }
-      if (minY === maxY) { minY -= 1; maxY += 1; }
-      const margin = (maxY - minY) * 0.1;
-      minY = (!allowNeg && minY >= 0) ? Math.max(0, minY - margin) : minY - margin;
-      maxY += margin;
+      axes.forEach((ax, axIdx) => {
+        const vals = series.filter((s) => (s.axisIdx || 0) === axIdx).flatMap((s) => s.values).filter((v) => v != null && Number.isFinite(v));
+        if (!vals.length) { ax.hasData = false; ax.minY = 0; ax.maxY = 1; return; }
+        ax.hasData = true;
+        let mn = Math.min(...vals), mx = Math.max(...vals);
+        if (includeZero) { mn = Math.min(0, mn); mx = Math.max(0, mx); }
+        if (mn === mx) { mn -= 1; mx += 1; }
+        const margin = (mx - mn) * 0.1;
+        mn = (!allowNeg && mn >= 0) ? Math.max(0, mn - margin) : mn - margin;
+        mx += margin;
+        ax.minY = mn; ax.maxY = mx;
+      });
+
+      const isMulti = axes.length > 1;
+      const pad = { l: 62, r: axes.length >= 3 ? 128 : (axes.length === 2 ? 66 : 18), t: isMulti ? 24 : 14, b: 34 };
+      const cw = W - pad.l - pad.r, chH = H - pad.t - pad.b;
 
       const xPos = (i) => pad.l + (labels.length === 1 ? cw / 2 : (cw * i) / (labels.length - 1));
-      const yPos = (v) => pad.t + chH - ((v - minY) / (maxY - minY)) * chH;
+      const yPos = (v, axIdx = 0) => {
+        const ax = axes[axIdx] || axes[0];
+        return pad.t + chH - ((v - ax.minY) / (ax.maxY - ax.minY)) * chH;
+      };
 
-      ctx.strokeStyle = gridColor; ctx.fillStyle = textColor; ctx.font = '11px monospace'; ctx.textAlign = 'right';
+      // 繪製 5 條共用水平格線與最多 3 條獨立 Y 軸刻度
+      ctx.font = '11px monospace';
       for (let i = 0; i <= 4; i++) {
-        const val = minY + ((maxY - minY) * i) / 4;
-        const y = yPos(val);
+        const ratio = i / 4;
+        const y = pad.t + chH * (1 - ratio);
+        ctx.strokeStyle = gridColor; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
-        ctx.fillText(Math.abs(val) >= 100 ? Math.round(val).toLocaleString() : val.toFixed(1), pad.l - 7, y + 4);
+
+        if (axes[0]?.hasData) {
+          const val0 = axes[0].minY + (axes[0].maxY - axes[0].minY) * ratio;
+          ctx.fillStyle = isMulti ? axes[0].color : textColor;
+          ctx.textAlign = 'right';
+          ctx.fillText(fmtAxisVal(val0), pad.l - 7, y + 4);
+        }
+        if (axes[1]?.hasData) {
+          const val1 = axes[1].minY + (axes[1].maxY - axes[1].minY) * ratio;
+          ctx.fillStyle = axes[1].color;
+          ctx.textAlign = 'left';
+          ctx.fillText(fmtAxisVal(val1), W - pad.r + 6, y + 4);
+        }
+        if (axes[2]?.hasData) {
+          const val2 = axes[2].minY + (axes[2].maxY - axes[2].minY) * ratio;
+          ctx.fillStyle = axes[2].color;
+          ctx.textAlign = 'left';
+          ctx.fillText(fmtAxisVal(val2), W - pad.r + 68, y + 4);
+        }
       }
-      if (includeZero && minY < 0 && maxY > 0) {
-        const y0 = yPos(0); ctx.strokeStyle = isLight ? '#94a3b8' : '#475569';
+      if (isMulti) {
+        const drawSpine = (x, ax, align, tx) => {
+          if (!ax?.hasData) return;
+          ctx.save();
+          ctx.strokeStyle = ax.color; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.75;
+          ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + chH); ctx.stroke();
+          ctx.globalAlpha = 1; ctx.fillStyle = ax.color; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = align;
+          ctx.fillText(ax.title, tx, 13);
+          ctx.restore();
+        };
+        drawSpine(pad.l, axes[0], 'right', pad.l - 4);
+        drawSpine(W - pad.r, axes[1], 'left', W - pad.r + 4);
+        if (axes[2]) drawSpine(W - pad.r + 62, axes[2], 'left', W - pad.r + 66);
+      }
+      if (includeZero && axes[0].minY < 0 && axes[0].maxY > 0) {
+        const y0 = yPos(0, 0); ctx.strokeStyle = isLight ? '#94a3b8' : '#475569';
         ctx.beginPath(); ctx.moveTo(pad.l, y0); ctx.lineTo(W - pad.r, y0); ctx.stroke();
       }
-      ctx.fillStyle = textColor; ctx.textAlign = 'center';
+      ctx.fillStyle = textColor; ctx.font = '11px monospace'; ctx.textAlign = 'center';
       let lastX = -999;
       labels.forEach((lbl, i) => {
         const x = xPos(i);
@@ -708,27 +823,28 @@
       const drawDots = labels.length <= 75;
       const hitPoints = [];
       if (barMode) {
-        const s = series[0], y0 = yPos(0), bw = Math.max(2, Math.min(12, cw / Math.max(1, labels.length) * 0.72));
+        const s = series[0], y0 = yPos(0, 0), bw = Math.max(2, Math.min(12, cw / Math.max(1, labels.length) * 0.72));
         s.values.forEach((v, i) => {
           if (v == null) return;
-          const x = xPos(i), y = yPos(v);
+          const x = xPos(i), y = yPos(v, 0);
           ctx.fillStyle = v >= 0 ? '#10b981' : '#f43f5e';
           ctx.fillRect(x - bw / 2, Math.min(y, y0), bw, Math.max(1.5, Math.abs(y - y0)));
         });
       } else {
         series.forEach((s) => {
+          const axIdx = s.axisIdx || 0;
           ctx.save(); ctx.strokeStyle = s.color; ctx.lineWidth = s.dashed ? 1.6 : 2.1;
           if (s.dashed) ctx.setLineDash([5, 4]);
           ctx.beginPath(); let started = false;
           s.values.forEach((v, i) => {
             if (v == null) { started = false; return; }
-            const x = xPos(i), y = yPos(v);
+            const x = xPos(i), y = yPos(v, axIdx);
             if (!started) { ctx.moveTo(x, y); started = true; } else { ctx.lineTo(x, y); }
           });
           ctx.stroke(); ctx.setLineDash([]);
           s.values.forEach((v, i) => {
             if (v == null) return;
-            const x = xPos(i), y = yPos(v);
+            const x = xPos(i), y = yPos(v, axIdx);
             const isEd = s.editedFlags && s.editedFlags[i];
             if (editable && state.gran === 'day') hitPoints.push({ x, y, tank: s.tank, date: s.dates[i], plant: ch.plant });
             if (isEd) {
@@ -744,7 +860,7 @@
           ctx.restore();
         });
       }
-      chartMetas[ch.id] = { labels, series, xPos, hitPoints, tip, unit: unitOf(ch.metric), editable, plant: ch.plant };
+      chartMetas[ch.id] = { labels, series, xPos, hitPoints, tip, unit: unitOf(rawMetric), multiAxis: isMulti, editable, plant: ch.plant };
     }
 
     function renderCharts() {
@@ -755,9 +871,14 @@
       }
       box.innerHTML = state.charts.map((ch, idx) => {
         const isAct = ch.id === state.activeChartId;
-        const legend = ch.metric === 'yoy'
+        const bMetric = baseMetricOf(ch.metric);
+        const splitOn = isSplitAxis(ch.metric);
+        const axTags = ['左軸', '右1軸', '右2軸'];
+        const legend = bMetric === 'yoy'
           ? Object.keys(YOY_COLORS).map((y) => `<span class="row" style="gap:3px;"><span class="dot" style="background:${YOY_COLORS[y]};"></span>${y}</span>`).join('')
-          : (ch.tanks || []).map((tk, i) => `<span class="row" style="gap:3px;"><span class="dot" style="background:${COLORS[i % COLORS.length]};"></span>${tk}</span>`).join('');
+          : bMetric === 'multi3'
+            ? `<span class="row" style="gap:3px;"><span class="dot" style="background:#3b82f6;"></span>左軸 數量(T)</span><span class="row" style="gap:3px;"><span class="dot" style="background:#10b981;"></span>右1軸 液位</span><span class="row" style="gap:3px;"><span class="dot" style="background:#f59e0b;"></span>右2軸 溫度(℃)</span><span style="opacity:.8;">｜儲槽：${(ch.tanks || []).slice(0, 3).join('、') || '未選'}</span>`
+            : (ch.tanks || []).map((tk, i) => `<span class="row" style="gap:3px;"><span class="dot" style="background:${COLORS[i % COLORS.length]};"></span>${tk}${splitOn && (ch.tanks || []).length >= 2 ? `<small style="opacity:.75;">(${axTags[Math.min(i, 2)]})</small>` : ''}</span>`).join('');
         return `
           <div class="card chart-card ${isAct ? 'active-chart' : ''}" data-card-id="${ch.id}">
             <div class="row between" style="margin-bottom:8px; gap:6px;">
@@ -771,14 +892,16 @@
                   <option value="lunwei" ${ch.plant === 'lunwei' ? 'selected' : ''}>🌊 崙尾</option>
                 </select>
                 <select class="select select-sm" data-ch-metric="${ch.id}">
-                  <option value="ton" ${ch.metric === 'ton' ? 'selected' : ''}>⚖️ 數量 (噸 T)</option>
-                  <option value="kg" ${ch.metric === 'kg' ? 'selected' : ''}>⚖️ 數量 (kg)</option>
-                  <option value="lvl" ${ch.metric === 'lvl' ? 'selected' : ''}>📏 液位 (mm/%)</option>
-                  <option value="temp" ${ch.metric === 'temp' ? 'selected' : ''}>🌡️ 溫度 (℃)</option>
-                  <option value="yoy" ${ch.metric === 'yoy' ? 'selected' : ''}>🗓️ 跨年同期對比</option>
-                  <option value="delta" ${ch.metric === 'delta' ? 'selected' : ''}>📊 上下午變動量 Δ</option>
+                  <option value="ton" ${bMetric === 'ton' ? 'selected' : ''}>⚖️ 數量 (噸 T)</option>
+                  <option value="kg" ${bMetric === 'kg' ? 'selected' : ''}>⚖️ 數量 (kg)</option>
+                  <option value="lvl" ${bMetric === 'lvl' ? 'selected' : ''}>📏 液位 (mm/%)</option>
+                  <option value="temp" ${bMetric === 'temp' ? 'selected' : ''}>🌡️ 溫度 (℃)</option>
+                  <option value="multi3" ${bMetric === 'multi3' ? 'selected' : ''}>🔀 三指標三軸 (量/液/溫)</option>
+                  <option value="yoy" ${bMetric === 'yoy' ? 'selected' : ''}>🗓️ 跨年同期對比</option>
+                  <option value="delta" ${bMetric === 'delta' ? 'selected' : ''}>📊 上下午變動量 Δ</option>
                 </select>
-                <select class="select select-sm" data-ch-slot="${ch.id}" ${ch.metric === 'delta' ? 'disabled' : ''}>
+                ${canSplitAxis(bMetric) ? `<button type="button" class="btn btn-sm ${splitOn ? 'btn-primary' : ''}" data-ch-split="${ch.id}" title="各儲槽使用獨立 Y 軸（最多 3 軸重疊，避免不同量級被壓扁）">📐 獨立三軸</button>` : ''}
+                <select class="select select-sm" data-ch-slot="${ch.id}" ${bMetric === 'delta' ? 'disabled' : ''}>
                   <option value="both" ${ch.slot === 'both' ? 'selected' : ''}>📈 上午＋下午</option>
                   <option value="am" ${ch.slot === 'am' ? 'selected' : ''}>☀️ 僅上午</option>
                   <option value="pm" ${ch.slot === 'pm' ? 'selected' : ''}>🌇 僅下午</option>
@@ -792,7 +915,7 @@
             </div>
             <div class="row between" style="margin-bottom:6px; font-size:11px; color:var(--muted);">
               <div class="row" style="gap:10px;">${legend || '<span>尚未勾選儲槽</span>'}</div>
-              <span>${ch.slot === 'both' && ch.metric !== 'yoy' && ch.metric !== 'delta' ? '實線＝上午 08:00｜虛線＝下午 16:00' : ''}</span>
+              <span>${ch.slot === 'both' && bMetric !== 'yoy' && bMetric !== 'delta' ? '實線＝上午 08:00｜虛線＝下午 16:00' : ''}</span>
             </div>
             <div class="chart-box">
               <canvas id="cv-${ch.id}"></canvas>
@@ -818,7 +941,7 @@
             for (const pt of meta.hitPoints) { const d = Math.hypot(mx - pt.x, my - pt.y); if (d < bd) { bd = d; nearPt = pt; } }
           }
           cv.style.cursor = (meta.editable && state.gran === 'day') ? 'pointer' : 'default';
-          const rows = meta.series.map((s) => `<div style="display:flex; justify-content:space-between; gap:12px;"><span><span class="dot" style="background:${s.color}; margin-right:5px;"></span>${s.name}</span><strong>${s.values[bestIdx] != null ? s.values[bestIdx].toLocaleString() : '—'}</strong></div>`).join('');
+          const rows = meta.series.map((s) => `<div style="display:flex; justify-content:space-between; gap:12px;"><span><span class="dot" style="background:${s.color}; margin-right:5px;"></span>${s.name}</span><strong>${s.values[bestIdx] != null ? s.values[bestIdx].toLocaleString() + (meta.multiAxis && s.unit ? ' ' + s.unit : '') : '—'}</strong></div>`).join('');
           const hint = (meta.editable && state.gran === 'day') ? `<div style="margin-top:4px; padding-top:4px; border-top:1px solid #334155; color:#fbbf24; font-size:11px;">👆 點擊可修正 ${nearPt ? nearPt.tank : meta.series[0].tank} (${meta.labels[bestIdx]})</div>` : '';
           tp.innerHTML = `<div style="font-weight:700; margin-bottom:4px; border-bottom:1px solid #334155; padding-bottom:3px;">${meta.labels[bestIdx]} (${meta.unit})</div>${rows}${hint}`;
           tp.style.display = 'block';
@@ -859,7 +982,21 @@
       document.querySelectorAll('[data-ch-metric]').forEach((sel) => {
         sel.onchange = () => {
           const c = state.charts.find((x) => x.id === sel.dataset.chMetric);
-          if (c) { c.metric = sel.value; saveChartToD1(c); render(); }
+          if (c) {
+            const keepSplit = isSplitAxis(c.metric) && canSplitAxis(sel.value);
+            c.metric = keepSplit ? `${sel.value}:split` : sel.value;
+            saveChartToD1(c); render();
+          }
+        };
+      });
+      document.querySelectorAll('[data-ch-split]').forEach((b) => {
+        b.onclick = () => {
+          const c = state.charts.find((x) => x.id === b.dataset.chSplit);
+          if (!c || !canSplitAxis(c.metric)) return;
+          const base = baseMetricOf(c.metric);
+          c.metric = isSplitAxis(c.metric) ? base : `${base}:split`;
+          saveChartToD1(c); render();
+          showToast(isSplitAxis(c.metric) ? '📐 已啟用各儲槽獨立 Y 軸（最多 3 軸重疊）' : '已切換回共用單一 Y 軸');
         };
       });
       document.querySelectorAll('[data-ch-slot]').forEach((sel) => {
@@ -1265,24 +1402,27 @@
       // Sheet 2: 繪圖用矩陣表（可直接框選插入 Excel 原生折線圖，底部含活公式統計列）
       const dates = [...new Set(recs.map((r) => r.date))].sort();
       const recMap = new Map(recs.map((r) => [`${r.tank}|${r.date}`, r]));
-      const metric = (ch.metric === 'yoy' || ch.metric === 'delta') ? 'ton' : ch.metric;
-      const uLbl = unitOf(metric);
+      const bMet = baseMetricOf(ch.metric);
+      const exportMetrics = bMet === 'multi3' ? ['ton', 'lvl', 'temp'] : [(bMet === 'yoy' || bMet === 'delta') ? 'ton' : bMet];
       const slots = ch.slot === 'both' ? ['am', 'pm'] : [ch.slot];
       const mHeader = ['日期'];
       const colSpecs = [];
       (ch.tanks || []).forEach((tk) => {
-        slots.forEach((sl) => {
-          const slTxt = sl === 'am' ? '上午' : sl === 'pm' ? '下午' : '日均';
-          mHeader.push(`${tk}_${slTxt}(${uLbl})`);
-          colSpecs.push({ tk, sl });
+        exportMetrics.forEach((em) => {
+          const uLbl = shortUnitOf(em);
+          slots.forEach((sl) => {
+            const slTxt = sl === 'am' ? '上午' : sl === 'pm' ? '下午' : '日均';
+            mHeader.push(`${tk}_${slTxt}(${uLbl})`);
+            colSpecs.push({ tk, sl, em });
+          });
         });
       });
       const ws2Data = [mHeader];
       dates.forEach((d) => {
         const row = [d];
-        colSpecs.forEach(({ tk, sl }) => {
+        colSpecs.forEach(({ tk, sl, em }) => {
           const r = recMap.get(`${tk}|${d}`);
-          row.push(r ? valOf(r, metric, sl) : null);
+          row.push(r ? valOf(r, em, sl) : null);
         });
         ws2Data.push(row);
       });

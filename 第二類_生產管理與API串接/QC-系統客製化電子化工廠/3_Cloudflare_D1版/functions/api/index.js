@@ -1,7 +1,90 @@
+// --- Security Helpers (Web Crypto: SHA-256 salted password & HMAC-SHA256 admin token) ---
+const ADMIN_TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
+const SENSITIVE_CONFIG_KEYS = new Set(['QC_PIN', 'TEAMS_MANAGER_WEBHOOK']);
+
+function isSensitiveConfigKey(k) {
+  return SENSITIVE_CONFIG_KEYS.has(k) || String(k).startsWith('TEAMS_WEBHOOK_');
+}
+
+function toHex(buf) {
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function b64urlEncode(bytes) {
+  let bin = '';
+  const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  for (let i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function b64urlDecodeToStr(str) {
+  const pad = str.length % 4 === 0 ? '' : '='.repeat(4 - (str.length % 4));
+  const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/') + pad);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function timingSafeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function hashPassword(password) {
+  const saltBytes = crypto.getRandomValues(new Uint8Array(16));
+  const saltHex = toHex(saltBytes);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${saltHex}:${password}`));
+  return `sha256$${saltHex}$${toHex(digest)}`;
+}
+
+async function verifyPassword(inputPassword, storedValue) {
+  if (!inputPassword || !storedValue) return false;
+  if (storedValue.startsWith('sha256$')) {
+    const parts = storedValue.split('$');
+    if (parts.length !== 3) return false;
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${parts[1]}:${inputPassword}`));
+    return timingSafeEqual(toHex(digest), parts[2]);
+  }
+  return timingSafeEqual(String(inputPassword), String(storedValue));
+}
+
+async function getHmacKey(env) {
+  const secret = env.ADMIN_TOKEN_SECRET || 'hs-qc-d1-hmac-v1-secret-2026';
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+}
+
+async function signAdminToken(username, role, env) {
+  const payloadObj = { u: username, r: role, exp: Date.now() + ADMIN_TOKEN_TTL_MS };
+  const payloadB64 = b64urlEncode(new TextEncoder().encode(JSON.stringify(payloadObj)));
+  const key = await getHmacKey(env);
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payloadB64));
+  return `${payloadB64}.${b64urlEncode(sig)}`;
+}
+
+async function verifyAdminToken(request, payload, env) {
+  const auth = request.headers.get('Authorization') || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : (payload?.token || '');
+  if (!token || !token.includes('.')) return null;
+  const [payloadB64, sigB64] = token.split('.');
+  if (!payloadB64 || !sigB64) return null;
+  try {
+    const key = await getHmacKey(env);
+    const expectedSig = b64urlEncode(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payloadB64)));
+    if (!timingSafeEqual(sigB64, expectedSig)) return null;
+    const data = JSON.parse(b64urlDecodeToStr(payloadB64));
+    if (!data.exp || Date.now() > data.exp) return null;
+    return data;
+  } catch (e) {
+    return null;
+  }
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
-  if (request.method === "OPTIONS") return new Response(null, { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" } });
+  if (request.method === "OPTIONS") return new Response(null, { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization" } });
   const h = { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" };
   
   try {
@@ -13,18 +96,35 @@ export async function onRequest(context) {
     
     // --- Authentication ---
     if (action === "verifyLogin" && request.method === "POST") {
-      const row = await env.DB.prepare("SELECT username, role FROM Accounts WHERE username = ? AND password_hash = ?").bind(payload.username, payload.password).first();
-      if (row) return new Response(JSON.stringify({ success: true, username: row.username, role: row.role }), { headers: h });
-      else return new Response(JSON.stringify({ error: "Invalid credentials" }), { headers: h, status: 401 });
+      const row = await env.DB.prepare("SELECT id, username, password_hash, role FROM Accounts WHERE username = ?").bind(payload?.username || '').first();
+      if (row && await verifyPassword(payload?.password || '', row.password_hash)) {
+        const token = await signAdminToken(row.username, row.role, env);
+        return new Response(JSON.stringify({ success: true, username: row.username, role: row.role, token }), { headers: h });
+      }
+      return new Response(JSON.stringify({ error: "帳號或密碼錯誤" }), { headers: h, status: 401 });
     }
+
+    const requireAdmin = async () => {
+      const session = await verifyAdminToken(request, payload, env);
+      if (!session) return new Response(JSON.stringify({ success: false, error: "未授權：請先登入管理員帳號" }), { headers: h, status: 401 });
+      if (session.r !== 'admin') return new Response(JSON.stringify({ success: false, error: "權限不足：僅限管理員操作" }), { headers: h, status: 403 });
+      return null;
+    };
     
     // --- System Config ---
     if (action === "getConfig") {
+      const session = await verifyAdminToken(request, payload, env);
+      const isAdmin = session && session.r === 'admin';
       const { results } = await env.DB.prepare("SELECT * FROM System_Config").all();
-      let configMap = {}; results.forEach(r => { configMap[r.config_key] = r.config_value; });
+      let configMap = {};
+      results.forEach(r => {
+        if (!isAdmin && isSensitiveConfigKey(r.config_key)) return;
+        configMap[r.config_key] = r.config_value;
+      });
       return new Response(JSON.stringify(configMap), { headers: h });
     }
     if (action === "fixDatabase") {
+      const denied = await requireAdmin(); if (denied) return denied;
       await env.DB.prepare('DELETE FROM System_Config').run();
       const stmt = env.DB.prepare('INSERT INTO System_Config (config_key, config_value) VALUES (?, ?)');
       const defaults = [
@@ -49,6 +149,7 @@ export async function onRequest(context) {
     }
 
     if (action === "updateConfig" && request.method === "POST") {
+      const denied = await requireAdmin(); if (denied) return denied;
       const configs = payload.configs || {};
       for (const key of Object.keys(configs)) await env.DB.prepare("INSERT INTO System_Config (config_key, config_value) VALUES (?, ?) ON CONFLICT(config_key) DO UPDATE SET config_value=excluded.config_value").bind(key, configs[key]).run();
       return new Response(JSON.stringify({ success: true }), { headers: h });
@@ -56,18 +157,24 @@ export async function onRequest(context) {
     
     // --- Accounts Management ---
     if (action === "getAccounts") {
+      const denied = await requireAdmin(); if (denied) return denied;
       const { results } = await env.DB.prepare("SELECT id, username, role, created_at FROM Accounts").all();
       return new Response(JSON.stringify({ success: true, count: results.length, data: results }), { headers: h });
     }
     if (action === "createAccount" && request.method === "POST") {
-      await env.DB.prepare("INSERT INTO Accounts (username, password_hash, role) VALUES (?, ?, ?)").bind(payload.username, payload.password, payload.role || 'user').run();
+      const denied = await requireAdmin(); if (denied) return denied;
+      const hashed = await hashPassword(payload.password);
+      await env.DB.prepare("INSERT INTO Accounts (username, password_hash, role) VALUES (?, ?, ?)").bind(payload.username, hashed, payload.role || 'user').run();
       return new Response(JSON.stringify({ success: true }), { headers: h });
     }
     if (action === "changePassword" && request.method === "POST") {
-      await env.DB.prepare("UPDATE Accounts SET password_hash = ? WHERE id = ?").bind(payload.newPassword, payload.id).run();
+      const denied = await requireAdmin(); if (denied) return denied;
+      const hashed = await hashPassword(payload.newPassword);
+      await env.DB.prepare("UPDATE Accounts SET password_hash = ? WHERE id = ?").bind(hashed, payload.id).run();
       return new Response(JSON.stringify({ success: true }), { headers: h });
     }
     if (action === "deleteAccount" && request.method === "POST") {
+      const denied = await requireAdmin(); if (denied) return denied;
       await env.DB.prepare("DELETE FROM Accounts WHERE id = ?").bind(payload.id).run();
       return new Response(JSON.stringify({ success: true }), { headers: h });
     }
