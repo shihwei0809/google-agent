@@ -1,5 +1,21 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-15 季年報資料 v1.10.5 → v1.10.6 克數單位修復、單品明細編修與上線)
+* **專案位置**：`季年報資料\`（三軌同步：`1_Web_網頁版\`、`2_PWA_App版\`、`3_Cloudflare_D1版\`）
+* **雲端架構**：Cloudflare Pages `https://hs-material-quarterly-report.pages.dev`（`457f56bc`）＋ D1 `hs-material-report-db`
+* **已完成**：
+  1. **歷史 D1 單位錯誤批次修復（`v1.10.5`）**：修正 `RSK-718` 與 `GLC250` 單位為克（g）誤當公斤（kg）匯入之 48 筆歷史異常紀錄，修復前完整備份至 `季年報資料\backup_metrics_before_gram_fix_20261215.json`。
+  2. **單月單品明細獨立編修與差額回算（`v1.10.6`）**：
+     - `app.js` 移除 BI Excel 匯入時 `top_products` / `top_partners` 的 `.slice(0, 8)` 截斷限制，保留完整明細。
+     - `#editMetricModal` 新增「編輯單品／客戶明細」跳轉按鈕（`#btnJumpBiEditFromMetric`）直達 `openBiEditModalFor(ym, cat)`；並以 `biEditOrigSum` 差額法回算 `rec.mt`，支援單月個別產品／客戶數值修正。
+     - 三軌 `index.html` / `app.js` / `sw.js` 同步升版至 `v1.10.6` 並通過 `node --check` 語法驗證。
+  3. **部署上線與驗證**：切換手機熱點後透過純英文暫存目錄部署至 `https://hs-material-quarterly-report.pages.dev`（預覽 `https://457f56bc.hs-material-quarterly-report.pages.dev`），`/api/health` 驗證通過（`CLOUDFLARE_D1` / `hasDb: true` / `hasGeminiKey: true`）。
+* **避坑指南**：
+  - `wrangler 4.x` 於含中文路徑（`季年報資料`）編譯會閃退，務必先 `robocopy` 至純英文暫存目錄（如 `$env:TEMP\quarterly_cf_deploy`）再執行 `wrangler pages deploy`。
+  - 公司網路會阻擋 Cloudflare API（`X [ERROR] fetch failed`），切換至手機熱點即可正常部署。
+
+---
+
 ## 今日進度與交接事項 (2026-12-15 儲位記錄 v1.0.34 Google 備份網址 D1 雲端同步與上線)
 * **專案位置**：`儲位記錄\`（同步 `3_Cloudflare_D1版\` 與 `2_PWA_App版\`）
 * **雲端架構**：Cloudflare Pages `https://storage-rack-pwa.pages.dev`（`7be0bacf`）＋ D1 `storage-rack-db`

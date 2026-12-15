@@ -1,0 +1,5234 @@
+[
+  {
+    "ym": "2022-01",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 3985,
+    "trips": 280,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2022-02",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 3107,
+    "trips": 197,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2022-03",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 4438,
+    "trips": 394,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2022-04",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 4521,
+    "trips": 279,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2022-05",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 3890,
+    "trips": 287,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2022-06",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 4262,
+    "trips": 294,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2023-01",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 3264,
+    "trips": 236,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2023-02",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 3272,
+    "trips": 233,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2023-03",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 3419,
+    "trips": 270,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2023-04",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 3088,
+    "trips": 212,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2023-05",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 3297,
+    "trips": 237,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2023-06",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 3632,
+    "trips": 249,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-01",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 4758,
+    "trips": 290,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-01",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 4037,
+    "trips": 304,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-01",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 3428,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-02",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 4793,
+    "trips": 234,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-02",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 4394,
+    "trips": 310,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-02",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 2951,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-03",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 6453,
+    "trips": 321,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-03",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 4876,
+    "trips": 323,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-03",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 3836,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-04",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 6674,
+    "trips": 298,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-04",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 4829,
+    "trips": 306,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-04",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 3775,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-05",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5049,
+    "trips": 268,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-05",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 4956,
+    "trips": 318,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-05",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 3865,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-06",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5131,
+    "trips": 284,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-06",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 3610,
+    "trips": 284,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-06",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 2928,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-07",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 6320,
+    "trips": 312,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-07",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5444,
+    "trips": 343,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-07",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 3622,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-08",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5851,
+    "trips": 282,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-08",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5683,
+    "trips": 363,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-08",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 3923,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-09",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5923,
+    "trips": 298,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-09",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5235,
+    "trips": 352,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2024-09",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 4250,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-01",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5622,
+    "trips": 308,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-01",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5236,
+    "trips": 360,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-01",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 3943,
+    "rows": 0,
+    "breakdown": {
+      "原料進貨": 45,
+      "客供包材進貨": 475,
+      "自用包材進貨": 550,
+      "成品入庫": 1192,
+      "調撥": 576,
+      "出貨": 1105,
+      "平均工作日棧板數": 232,
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-01",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 5201.73,
+    "trips": 332,
+    "pallets": null,
+    "rows": 335,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1R",
+          1281.7
+        ],
+        [
+          "RSK-718",
+          550
+        ],
+        [
+          "GLC250",
+          485.8
+        ],
+        [
+          "IPA",
+          421.1
+        ],
+        [
+          "EG",
+          329.1
+        ],
+        [
+          "NSE-1106A",
+          211.9
+        ],
+        [
+          "GAA",
+          205.4
+        ],
+        [
+          "CPNE4",
+          200.8
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          94.7
+        ],
+        [
+          "苯環",
+          47.5
+        ],
+        [
+          "苯環實業",
+          37.5
+        ],
+        [
+          "文鴻",
+          37.2
+        ],
+        [
+          "高倉企業",
+          22.9
+        ],
+        [
+          "台積電",
+          21.8
+        ],
+        [
+          "力禾",
+          17.8
+        ],
+        [
+          "友達",
+          12.9
+        ]
+      ],
+      "prefixes": {
+        "ESXM251": {
+          "mt": 3011.06,
+          "trips": 292
+        },
+        "ESXM261": {
+          "mt": 2190.67,
+          "trips": 40
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-01",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 4093.33,
+    "trips": 533,
+    "pallets": null,
+    "rows": 640,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1",
+          1257.7
+        ],
+        [
+          "IPAUPS",
+          868
+        ],
+        [
+          "IPAHQ",
+          266.8
+        ],
+        [
+          "NSE-1106A",
+          209.7
+        ],
+        [
+          "CPNE4",
+          205
+        ],
+        [
+          "NBAC-P1",
+          188
+        ],
+        [
+          "GAA",
+          185.3
+        ],
+        [
+          "SEP73E3",
+          122.6
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工股份有限公司",
+          1898.5
+        ],
+        [
+          "關東鑫林科技股份有限公司",
+          762.4
+        ],
+        [
+          "台塑生醫科技股份有限公司",
+          115.4
+        ],
+        [
+          "台灣巴斯夫股份有限公司",
+          112.9
+        ],
+        [
+          "綠美企業股份有限公司",
+          90.9
+        ],
+        [
+          "合牧股份有限公司",
+          78.6
+        ],
+        [
+          "三福化工股份有限公司",
+          71.9
+        ],
+        [
+          "義鎧科技股份有限公司",
+          69.9
+        ]
+      ],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 3196.71,
+          "trips": 334
+        },
+        "ESXM205": {
+          "mt": 799.78,
+          "trips": 172
+        },
+        "ESXM208": {
+          "mt": 0.08,
+          "trips": 19
+        },
+        "ESXM211": {
+          "mt": 96.76,
+          "trips": 8
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-02",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 6587,
+    "trips": 347,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-02",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 4964,
+    "trips": 335,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-02",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 3389,
+    "rows": 0,
+    "breakdown": {
+      "原料進貨": 59,
+      "客供包材進貨": 312,
+      "自用包材進貨": 502,
+      "成品入庫": 1035,
+      "調撥": 457,
+      "出貨": 1024,
+      "平均工作日棧板數": 178,
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-02",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 6169.88,
+    "trips": 363,
+    "pallets": null,
+    "rows": 367,
+    "breakdown": {
+      "top_products": [
+        [
+          "IPA",
+          1437.8
+        ],
+        [
+          "EBR-P1R",
+          1151.6
+        ],
+        [
+          "GLC250",
+          662.4
+        ],
+        [
+          "RSK-718",
+          550
+        ],
+        [
+          "EG",
+          357.6
+        ],
+        [
+          "CPN",
+          273.2
+        ],
+        [
+          "CPNE4",
+          220.9
+        ],
+        [
+          "GAA",
+          205.4
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          24
+        ],
+        [
+          "文鴻",
+          0.6
+        ]
+      ],
+      "prefixes": {
+        "ESXM251": {
+          "mt": 3709.1,
+          "trips": 320
+        },
+        "ESXM261": {
+          "mt": 2460.78,
+          "trips": 43
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-02",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 3868.69,
+    "trips": 524,
+    "pallets": null,
+    "rows": 630,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1",
+          1025.8
+        ],
+        [
+          "IPAUPS",
+          817.8
+        ],
+        [
+          "IPAHQ",
+          257.1
+        ],
+        [
+          "CPNE4",
+          223.6
+        ],
+        [
+          "NBAC-P1",
+          209.3
+        ],
+        [
+          "GAA",
+          208.7
+        ],
+        [
+          "NSE-1106A",
+          169.5
+        ],
+        [
+          "SEP73E3",
+          130
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工股份有限公司",
+          2387.4
+        ],
+        [
+          "關東鑫林科技股份有限公司",
+          749.1
+        ],
+        [
+          "台塑生醫科技股份有限公司",
+          138.9
+        ],
+        [
+          "綠美企業股份有限公司",
+          104.8
+        ],
+        [
+          "三福化工股份有限公司",
+          83.8
+        ],
+        [
+          "台灣巴斯夫股份有限公司",
+          80.3
+        ],
+        [
+          "義鎧科技股份有限公司",
+          69.7
+        ],
+        [
+          "台灣東應化股份有限公司銅鑼分公司",
+          42.4
+        ]
+      ],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 3000.96,
+          "trips": 333
+        },
+        "ESXM205": {
+          "mt": 734.12,
+          "trips": 165
+        },
+        "ESXM208": {
+          "mt": 0.1,
+          "trips": 18
+        },
+        "ESXM211": {
+          "mt": 132.65,
+          "trips": 7
+        },
+        "ESXM209": {
+          "mt": 0.86,
+          "trips": 1
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-03",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 6457,
+    "trips": 367,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-03",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5229,
+    "trips": 349,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-03",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 3730,
+    "rows": 0,
+    "breakdown": {
+      "原料進貨": 58,
+      "客供包材進貨": 391,
+      "自用包材進貨": 599,
+      "成品入庫": 1165,
+      "調撥": 441,
+      "出貨": 1076,
+      "平均工作日棧板數": 178,
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-03",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 6007.56,
+    "trips": 373,
+    "pallets": null,
+    "rows": 379,
+    "breakdown": {
+      "top_products": [
+        [
+          "IPA",
+          1387.2
+        ],
+        [
+          "EBR-P1R",
+          1244.2
+        ],
+        [
+          "GLC250",
+          441.6
+        ],
+        [
+          "RSK-718",
+          440
+        ],
+        [
+          "CPN",
+          410.6
+        ],
+        [
+          "CPNE4",
+          361.4
+        ],
+        [
+          "IPA-1",
+          346.4
+        ],
+        [
+          "NSE-1106A",
+          212.5
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          3.4
+        ]
+      ],
+      "prefixes": {
+        "ESXM251": {
+          "mt": 3604.19,
+          "trips": 324
+        },
+        "ESXM261": {
+          "mt": 2403.37,
+          "trips": 49
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-03",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 3976.46,
+    "trips": 558,
+    "pallets": null,
+    "rows": 673,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1",
+          987.9
+        ],
+        [
+          "IPAUPS",
+          891.4
+        ],
+        [
+          "CPNE4",
+          342.3
+        ],
+        [
+          "IPAHQ",
+          276.8
+        ],
+        [
+          "NBAC-P1",
+          224.8
+        ],
+        [
+          "NSE-1106A",
+          185.8
+        ],
+        [
+          "GAA",
+          184.4
+        ],
+        [
+          "SEP73E3",
+          140.9
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工股份有限公司",
+          2433.1
+        ],
+        [
+          "關東鑫林科技股份有限公司",
+          889.9
+        ],
+        [
+          "綠美企業股份有限公司",
+          137.9
+        ],
+        [
+          "台塑生醫科技股份有限公司",
+          115.5
+        ],
+        [
+          "三福化工股份有限公司",
+          83.8
+        ],
+        [
+          "義鎧科技股份有限公司",
+          69
+        ],
+        [
+          "台灣巴斯夫股份有限公司",
+          46
+        ],
+        [
+          "台灣東應化股份有限公司銅鑼分公司",
+          42.7
+        ]
+      ],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 3018.84,
+          "trips": 345
+        },
+        "ESXM205": {
+          "mt": 145.41,
+          "trips": 26
+        },
+        "ESXM208": {
+          "mt": 0.11,
+          "trips": 23
+        },
+        "ESXM209": {
+          "mt": 728.61,
+          "trips": 157
+        },
+        "ESXM211": {
+          "mt": 83.49,
+          "trips": 7
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-04",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5620,
+    "trips": 328,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-04",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5271,
+    "trips": 372,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-04",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 3458,
+    "rows": 0,
+    "breakdown": {
+      "原料進貨": 38,
+      "客供包材進貨": 335,
+      "自用包材進貨": 547,
+      "成品入庫": 990,
+      "調撥": 454,
+      "出貨": 1094,
+      "平均工作日棧板數": 173,
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-04",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 4799.86,
+    "trips": 332,
+    "pallets": null,
+    "rows": 333,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1R",
+          1270.1
+        ],
+        [
+          "IPA",
+          790.9
+        ],
+        [
+          "CPN",
+          505.5
+        ],
+        [
+          "RSK-718",
+          440
+        ],
+        [
+          "GLC250",
+          220.8
+        ],
+        [
+          "NBAC-P1R",
+          212.5
+        ],
+        [
+          "CPNE4",
+          205.4
+        ],
+        [
+          "ACETONE",
+          155
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {
+        "ESXM251": {
+          "mt": 3080.49,
+          "trips": 287
+        },
+        "ESXM261": {
+          "mt": 1719.37,
+          "trips": 45
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-04",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 4182.79,
+    "trips": 565,
+    "pallets": null,
+    "rows": 678,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1",
+          1371.7
+        ],
+        [
+          "IPAUPS",
+          789.4
+        ],
+        [
+          "IPAHQ",
+          372
+        ],
+        [
+          "NSE-1106A",
+          208.9
+        ],
+        [
+          "NBAC-P1",
+          187.4
+        ],
+        [
+          "GAA",
+          185.2
+        ],
+        [
+          "CPNE4",
+          178.9
+        ],
+        [
+          "SEP73E3",
+          136
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工股份有限公司",
+          2687.3
+        ],
+        [
+          "關東鑫林科技股份有限公司",
+          799.4
+        ],
+        [
+          "台塑生醫科技股份有限公司",
+          116.3
+        ],
+        [
+          "三福化工股份有限公司",
+          102.2
+        ],
+        [
+          "台灣巴斯夫股份有限公司",
+          93.8
+        ],
+        [
+          "綠美企業股份有限公司",
+          93.7
+        ],
+        [
+          "義鎧科技股份有限公司",
+          68.9
+        ],
+        [
+          "台灣東應化股份有限公司銅鑼分公司",
+          48.3
+        ]
+      ],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 3352.46,
+          "trips": 360
+        },
+        "ESXM205": {
+          "mt": 137.93,
+          "trips": 25
+        },
+        "ESXM208": {
+          "mt": 0.09,
+          "trips": 19
+        },
+        "ESXM209": {
+          "mt": 562.87,
+          "trips": 150
+        },
+        "ESXM211": {
+          "mt": 129.44,
+          "trips": 11
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-05",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5706,
+    "trips": 314,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-05",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5107,
+    "trips": 377,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-05",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 3468,
+    "rows": 0,
+    "breakdown": {
+      "原料進貨": 33,
+      "客供包材進貨": 469,
+      "自用包材進貨": 456,
+      "成品入庫": 1024,
+      "調撥": 409,
+      "出貨": 1077,
+      "平均工作日棧板數": 173,
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-05",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 4984.38,
+    "trips": 345,
+    "pallets": null,
+    "rows": 346,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1R",
+          1298
+        ],
+        [
+          "IPA",
+          966.7
+        ],
+        [
+          "RSK-718",
+          528
+        ],
+        [
+          "GLC250",
+          309.1
+        ],
+        [
+          "EG",
+          297.5
+        ],
+        [
+          "CPNE4",
+          295.2
+        ],
+        [
+          "GAA",
+          235.2
+        ],
+        [
+          "NBAC-P1R",
+          226.2
+        ]
+      ],
+      "top_partners": [
+        [
+          "關東鑫林",
+          20.2
+        ]
+      ],
+      "prefixes": {
+        "ESXM251": {
+          "mt": 3276.29,
+          "trips": 312
+        },
+        "ESXM261": {
+          "mt": 1708.09,
+          "trips": 33
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-05",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 3987.08,
+    "trips": 571,
+    "pallets": null,
+    "rows": 704,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1",
+          987.9
+        ],
+        [
+          "IPAUPS",
+          766.7
+        ],
+        [
+          "IPAHQ",
+          382.2
+        ],
+        [
+          "CPNE4",
+          268.2
+        ],
+        [
+          "NSE-1106A",
+          221.7
+        ],
+        [
+          "NBAC-P1",
+          186.5
+        ],
+        [
+          "GAA",
+          185.7
+        ],
+        [
+          "SEP73E3",
+          143.2
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工股份有限公司",
+          2516.3
+        ],
+        [
+          "關東鑫林科技股份有限公司",
+          849.8
+        ],
+        [
+          "綠美企業股份有限公司",
+          129.5
+        ],
+        [
+          "台塑生醫科技股份有限公司",
+          115.8
+        ],
+        [
+          "三福化工股份有限公司",
+          72.2
+        ],
+        [
+          "義鎧科技股份有限公司",
+          70
+        ],
+        [
+          "台灣巴斯夫股份有限公司",
+          51.8
+        ],
+        [
+          "台灣東應化股份有限公司銅鑼分公司",
+          23.3
+        ]
+      ],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 3081.21,
+          "trips": 357
+        },
+        "ESXM209": {
+          "mt": 669.36,
+          "trips": 153
+        },
+        "ESXM205": {
+          "mt": 147.36,
+          "trips": 27
+        },
+        "ESXM208": {
+          "mt": 2.46,
+          "trips": 29
+        },
+        "ESXM211": {
+          "mt": 86.69,
+          "trips": 5
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-06",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 6315,
+    "trips": 336,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-06",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5342,
+    "trips": 365,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-06",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 3570,
+    "rows": 0,
+    "breakdown": {
+      "原料進貨": 22,
+      "客供包材進貨": 467,
+      "自用包材進貨": 417,
+      "成品入庫": 1093,
+      "調撥": 313,
+      "出貨": 1258,
+      "平均工作日棧板數": 170,
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-06",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 5746.52,
+    "trips": 381,
+    "pallets": null,
+    "rows": 382,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1R",
+          1253.4
+        ],
+        [
+          "IPA",
+          1231.1
+        ],
+        [
+          "RSK-718",
+          528
+        ],
+        [
+          "GLC250",
+          441.6
+        ],
+        [
+          "CPNE4",
+          402.2
+        ],
+        [
+          "GAA",
+          293
+        ],
+        [
+          "IPA-1",
+          260.9
+        ],
+        [
+          "NBAC-P1R",
+          248.1
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {
+        "ESXM251": {
+          "mt": 3875.52,
+          "trips": 350
+        },
+        "ESXM261": {
+          "mt": 1871,
+          "trips": 31
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-06",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 4292,
+    "trips": 579,
+    "pallets": null,
+    "rows": 685,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1",
+          1290.2
+        ],
+        [
+          "IPAUPS",
+          830.2
+        ],
+        [
+          "CPNE4",
+          304.7
+        ],
+        [
+          "NBAC-P1",
+          255.6
+        ],
+        [
+          "NSE-1106A",
+          244
+        ],
+        [
+          "IPAHQ",
+          224.1
+        ],
+        [
+          "GAA",
+          186.3
+        ],
+        [
+          "SEP73E3",
+          123
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工股份有限公司",
+          2801.7
+        ],
+        [
+          "關東鑫林科技股份有限公司",
+          803.1
+        ],
+        [
+          "綠美企業股份有限公司",
+          120.5
+        ],
+        [
+          "台塑生醫科技股份有限公司",
+          116.7
+        ],
+        [
+          "台灣巴斯夫股份有限公司",
+          79.4
+        ],
+        [
+          "義鎧科技股份有限公司",
+          69.6
+        ],
+        [
+          "三福化工股份有限公司",
+          66.3
+        ],
+        [
+          "台灣東應化股份有限公司銅鑼分公司",
+          49.8
+        ]
+      ],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 3304.29,
+          "trips": 348
+        },
+        "ESXM205": {
+          "mt": 126.05,
+          "trips": 24
+        },
+        "ESXM208": {
+          "mt": 0.17,
+          "trips": 39
+        },
+        "ESXM209": {
+          "mt": 728.77,
+          "trips": 160
+        },
+        "ESXM211": {
+          "mt": 132.71,
+          "trips": 8
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-07",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 6697,
+    "trips": 365,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-07",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5656,
+    "trips": 360,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-07",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 3856,
+    "rows": 0,
+    "breakdown": {
+      "原料進貨": 66,
+      "客供包材進貨": 421,
+      "自用包材進貨": 544,
+      "成品入庫": 1201,
+      "調撥": 436,
+      "出貨": 1188,
+      "平均工作日棧板數": 168,
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-07",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 5895.78,
+    "trips": 422,
+    "pallets": null,
+    "rows": 423,
+    "breakdown": {
+      "top_products": [
+        [
+          "IPA",
+          1422.8
+        ],
+        [
+          "EBR-P1R",
+          1092.1
+        ],
+        [
+          "GLC250",
+          485.8
+        ],
+        [
+          "RSK-718",
+          352
+        ],
+        [
+          "CPN",
+          351.5
+        ],
+        [
+          "CPNE4",
+          345.5
+        ],
+        [
+          "GAA",
+          293
+        ],
+        [
+          "NBAC-P1R",
+          289.4
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          17.7
+        ]
+      ],
+      "prefixes": {
+        "ESXM251": {
+          "mt": 3925.83,
+          "trips": 375
+        },
+        "ESXM261": {
+          "mt": 1969.95,
+          "trips": 47
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-07",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 4391.42,
+    "trips": 572,
+    "pallets": null,
+    "rows": 669,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1",
+          1221.9
+        ],
+        [
+          "IPAUPS",
+          595.5
+        ],
+        [
+          "IPAHQ",
+          417
+        ],
+        [
+          "CPNE4",
+          312.4
+        ],
+        [
+          "NBAC-P1",
+          275.5
+        ],
+        [
+          "NSE-1106A",
+          218.3
+        ],
+        [
+          "GAA",
+          163.1
+        ],
+        [
+          "SEP73E3",
+          156.9
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工股份有限公司",
+          2843.3
+        ],
+        [
+          "關東鑫林科技股份有限公司",
+          816.1
+        ],
+        [
+          "綠美企業股份有限公司",
+          146.7
+        ],
+        [
+          "台塑生醫科技股份有限公司",
+          93.7
+        ],
+        [
+          "台灣巴斯夫股份有限公司",
+          80.1
+        ],
+        [
+          "三福化工股份有限公司",
+          72.2
+        ],
+        [
+          "義鎧科技股份有限公司",
+          69.4
+        ],
+        [
+          "富采光電股份有限公司",
+          30.8
+        ]
+      ],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 3361.34,
+          "trips": 346
+        },
+        "ESXM205": {
+          "mt": 170.54,
+          "trips": 28
+        },
+        "ESXM209": {
+          "mt": 732.75,
+          "trips": 157
+        },
+        "ESXM208": {
+          "mt": 5.76,
+          "trips": 32
+        },
+        "ESXM211": {
+          "mt": 121.02,
+          "trips": 9
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-08",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 6532,
+    "trips": 328,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-08",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5606,
+    "trips": 326,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-08",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 4176,
+    "rows": 0,
+    "breakdown": {
+      "原料進貨": 91,
+      "客供包材進貨": 344,
+      "自用包材進貨": 707,
+      "成品入庫": 1193,
+      "調撥": 567,
+      "出貨": 1274,
+      "平均工作日棧板數": 199,
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-08",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 5447.65,
+    "trips": 451,
+    "pallets": null,
+    "rows": 453,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1R",
+          1194.1
+        ],
+        [
+          "IPA",
+          807.8
+        ],
+        [
+          "GLC250",
+          574.1
+        ],
+        [
+          "RSK-718",
+          528
+        ],
+        [
+          "NBAC-P1R",
+          381
+        ],
+        [
+          "CPNE4",
+          351.8
+        ],
+        [
+          "EG",
+          266.3
+        ],
+        [
+          "GAA",
+          263.8
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          934.1
+        ],
+        [
+          "台硝股份",
+          17.2
+        ],
+        [
+          "台灣巴斯夫",
+          0.4
+        ]
+      ],
+      "prefixes": {
+        "ESXM251": {
+          "mt": 3433.98,
+          "trips": 414
+        },
+        "ESXM261": {
+          "mt": 2013.67,
+          "trips": 37
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-08",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 4099.97,
+    "trips": 525,
+    "pallets": null,
+    "rows": 608,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1",
+          938.5
+        ],
+        [
+          "IPAUPS",
+          436.4
+        ],
+        [
+          "IPAHQ",
+          404.1
+        ],
+        [
+          "NBAC-P1",
+          345.3
+        ],
+        [
+          "NSE-1106A",
+          293.2
+        ],
+        [
+          "CPNE4",
+          292.1
+        ],
+        [
+          "GAA",
+          185.9
+        ],
+        [
+          "C-0301(N系列)",
+          144
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工股份有限公司",
+          2610.4
+        ],
+        [
+          "關東鑫林科技股份有限公司",
+          651.1
+        ],
+        [
+          "金鼎浩股份有限公司",
+          174
+        ],
+        [
+          "綠美企業股份有限公司",
+          134
+        ],
+        [
+          "台塑生醫科技股份有限公司",
+          116.3
+        ],
+        [
+          "三福化工股份有限公司",
+          84.7
+        ],
+        [
+          "義鎧科技股份有限公司",
+          69.6
+        ],
+        [
+          "台灣巴斯夫股份有限公司",
+          67.4
+        ]
+      ],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 2891.48,
+          "trips": 299
+        },
+        "ESXM205": {
+          "mt": 130.19,
+          "trips": 31
+        },
+        "ESXM208": {
+          "mt": 0.1,
+          "trips": 23
+        },
+        "ESXM209": {
+          "mt": 784.99,
+          "trips": 147
+        },
+        "ESXM211": {
+          "mt": 293.2,
+          "trips": 25
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-09",
+    "category": "inbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 6715,
+    "trips": 330,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-09",
+    "category": "outbound",
+    "source": "OFFICIAL_PPT",
+    "mt": 5322,
+    "trips": 367,
+    "pallets": null,
+    "rows": 0,
+    "breakdown": {
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-09",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 3911,
+    "rows": 0,
+    "breakdown": {
+      "原料進貨": 88,
+      "客供包材進貨": 365,
+      "自用包材進貨": 685,
+      "成品入庫": 1210,
+      "調撥": 490,
+      "出貨": 1073,
+      "平均工作日棧板數": 186,
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-09",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 5879.03,
+    "trips": 412,
+    "pallets": null,
+    "rows": 413,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1R",
+          1209.1
+        ],
+        [
+          "RSK-718",
+          1012
+        ],
+        [
+          "GLC250",
+          794.9
+        ],
+        [
+          "CPN",
+          525.4
+        ],
+        [
+          "IPA",
+          492
+        ],
+        [
+          "NBAC-P1R",
+          349.6
+        ],
+        [
+          "CPNE4",
+          320.7
+        ],
+        [
+          "EG",
+          298.2
+        ]
+      ],
+      "top_partners": [
+        [
+          "MARUBENI INNOVEXIS",
+          16.9
+        ]
+      ],
+      "prefixes": {
+        "ESXM251": {
+          "mt": 2864.67,
+          "trips": 361
+        },
+        "ESXM261": {
+          "mt": 3014.36,
+          "trips": 51
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-09",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 4084.21,
+    "trips": 578,
+    "pallets": null,
+    "rows": 667,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1",
+          994.4
+        ],
+        [
+          "IPAUPS",
+          632.2
+        ],
+        [
+          "NBAC-P1",
+          371.9
+        ],
+        [
+          "IPAHQ",
+          338.7
+        ],
+        [
+          "CPNE4",
+          328.1
+        ],
+        [
+          "NSE-1106A",
+          190
+        ],
+        [
+          "GAA",
+          185.8
+        ],
+        [
+          "CPNE3",
+          116.3
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工股份有限公司",
+          2783.8
+        ],
+        [
+          "關東鑫林科技股份有限公司",
+          564.3
+        ],
+        [
+          "綠美企業股份有限公司",
+          184.5
+        ],
+        [
+          "金鼎浩股份有限公司",
+          130.8
+        ],
+        [
+          "台塑生醫科技股份有限公司",
+          116.1
+        ],
+        [
+          "台灣巴斯夫股份有限公司",
+          82.6
+        ],
+        [
+          "義鎧科技股份有限公司",
+          69.7
+        ],
+        [
+          "三福化工股份有限公司",
+          54
+        ]
+      ],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 3133.03,
+          "trips": 357
+        },
+        "ESXM205": {
+          "mt": 114.67,
+          "trips": 30
+        },
+        "ESXM208": {
+          "mt": 0.12,
+          "trips": 21
+        },
+        "ESXM209": {
+          "mt": 698.29,
+          "trips": 154
+        },
+        "ESXM211": {
+          "mt": 130.91,
+          "trips": 14
+        },
+        "ESXM214": {
+          "mt": 7.18,
+          "trips": 2
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-10",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 5943.61,
+    "trips": 493,
+    "pallets": null,
+    "rows": 494,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1R",
+          1351
+        ],
+        [
+          "IPA",
+          1069.3
+        ],
+        [
+          "RSK-718",
+          616
+        ],
+        [
+          "GLC250",
+          397.4
+        ],
+        [
+          "GAA",
+          382.6
+        ],
+        [
+          "NBAC-P1R",
+          364
+        ],
+        [
+          "CPNE4",
+          300.4
+        ],
+        [
+          "CPN-P1R",
+          284
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          104.1
+        ],
+        [
+          "政星M",
+          0.4
+        ]
+      ],
+      "prefixes": {
+        "ESXM251": {
+          "mt": 3969.46,
+          "trips": 453
+        },
+        "ESXM261": {
+          "mt": 1974.15,
+          "trips": 40
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-10",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 4679.22,
+    "trips": 624,
+    "pallets": null,
+    "rows": 720,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1",
+          1284.6
+        ],
+        [
+          "IPAUPS",
+          685.3
+        ],
+        [
+          "IPAHQ",
+          460.3
+        ],
+        [
+          "NBAC-P1",
+          372.2
+        ],
+        [
+          "NSE-1106A",
+          226.8
+        ],
+        [
+          "GAA",
+          185.6
+        ],
+        [
+          "CPNE4",
+          179.1
+        ],
+        [
+          "SEP73E3",
+          147.1
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工股份有限公司",
+          3192.4
+        ],
+        [
+          "關東鑫林科技股份有限公司",
+          631.1
+        ],
+        [
+          "綠美企業股份有限公司",
+          178.2
+        ],
+        [
+          "金鼎浩股份有限公司",
+          141.8
+        ],
+        [
+          "三福化工股份有限公司",
+          120.7
+        ],
+        [
+          "台塑生醫科技股份有限公司",
+          116.4
+        ],
+        [
+          "台灣巴斯夫股份有限公司",
+          105.3
+        ],
+        [
+          "義鎧科技股份有限公司",
+          69.2
+        ]
+      ],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 3632.29,
+          "trips": 403
+        },
+        "ESXM205": {
+          "mt": 221.35,
+          "trips": 31
+        },
+        "ESXM208": {
+          "mt": 0.12,
+          "trips": 25
+        },
+        "ESXM209": {
+          "mt": 639.52,
+          "trips": 149
+        },
+        "ESXM211": {
+          "mt": 162.35,
+          "trips": 13
+        },
+        "ESXM214": {
+          "mt": 23.6,
+          "trips": 3
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-11",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 6130.25,
+    "trips": 521,
+    "pallets": null,
+    "rows": 523,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1R",
+          1271
+        ],
+        [
+          "EG",
+          836.9
+        ],
+        [
+          "IPA",
+          701.1
+        ],
+        [
+          "RSK-718",
+          616
+        ],
+        [
+          "NBAC-P1R",
+          384.7
+        ],
+        [
+          "CPN-P1R",
+          360.7
+        ],
+        [
+          "CPNE4",
+          351
+        ],
+        [
+          "GLC250",
+          331.2
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          16.1
+        ]
+      ],
+      "prefixes": {
+        "ESXM251": {
+          "mt": 4068.36,
+          "trips": 477
+        },
+        "ESXM261": {
+          "mt": 2061.89,
+          "trips": 44
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-11",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 4803.86,
+    "trips": 625,
+    "pallets": null,
+    "rows": 743,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1",
+          1244.2
+        ],
+        [
+          "IPAUPS",
+          887.3
+        ],
+        [
+          "NBAC-P1",
+          368.1
+        ],
+        [
+          "CPNE4",
+          359
+        ],
+        [
+          "IPAHQ",
+          344.7
+        ],
+        [
+          "EG",
+          271.3
+        ],
+        [
+          "NSE-1106A",
+          177.2
+        ],
+        [
+          "GAA",
+          161.9
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工股份有限公司",
+          2994.6
+        ],
+        [
+          "關東鑫林科技股份有限公司",
+          799.7
+        ],
+        [
+          "綠美企業股份有限公司",
+          182.2
+        ],
+        [
+          "台灣巴斯夫股份有限公司",
+          147.2
+        ],
+        [
+          "金鼎浩股份有限公司",
+          101.5
+        ],
+        [
+          "台塑生醫科技股份有限公司",
+          92.4
+        ],
+        [
+          "義鎧科技股份有限公司",
+          69.4
+        ],
+        [
+          "三福化工股份有限公司",
+          54
+        ]
+      ],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 3514.56,
+          "trips": 396
+        },
+        "ESXM205": {
+          "mt": 129.82,
+          "trips": 27
+        },
+        "ESXM209": {
+          "mt": 750.53,
+          "trips": 147
+        },
+        "ESXM211": {
+          "mt": 121.88,
+          "trips": 12
+        },
+        "ESXM208": {
+          "mt": 0.12,
+          "trips": 27
+        },
+        "ESXM214": {
+          "mt": 286.95,
+          "trips": 16
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-12",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 6549.28,
+    "trips": 519,
+    "pallets": null,
+    "rows": 520,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1R",
+          1398.6
+        ],
+        [
+          "IPA",
+          1052.4
+        ],
+        [
+          "RSK-718",
+          616
+        ],
+        [
+          "EG",
+          574.6
+        ],
+        [
+          "CPN-P1R",
+          433.3
+        ],
+        [
+          "NBAC-P1R",
+          367.3
+        ],
+        [
+          "CPN",
+          332
+        ],
+        [
+          "GLC250",
+          331.2
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          0.8
+        ]
+      ],
+      "prefixes": {
+        "ESXM251": {
+          "mt": 4584.22,
+          "trips": 475
+        },
+        "ESXM261": {
+          "mt": 1965.06,
+          "trips": 44
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2025-12",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 5108.59,
+    "trips": 719,
+    "pallets": null,
+    "rows": 858,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1",
+          1247.2
+        ],
+        [
+          "IPAUPS",
+          910.8
+        ],
+        [
+          "NBAC-P1",
+          399.3
+        ],
+        [
+          "IPAHQ",
+          353.4
+        ],
+        [
+          "NSE-1106A",
+          270.5
+        ],
+        [
+          "CPNE4",
+          262.5
+        ],
+        [
+          "CPNE3(T)",
+          195.9
+        ],
+        [
+          "SEP73E3",
+          180.8
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工股份有限公司",
+          3289.2
+        ],
+        [
+          "關東鑫林科技股份有限公司",
+          767.6
+        ],
+        [
+          "台灣巴斯夫股份有限公司",
+          218.3
+        ],
+        [
+          "綠美企業股份有限公司",
+          177.4
+        ],
+        [
+          "金鼎浩股份有限公司",
+          144.8
+        ],
+        [
+          "三福化工股份有限公司",
+          88.9
+        ],
+        [
+          "義鎧科技股份有限公司",
+          69.1
+        ],
+        [
+          "台塑生醫科技股份有限公司",
+          68.9
+        ]
+      ],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 3845.26,
+          "trips": 453
+        },
+        "ESXM209": {
+          "mt": 739.27,
+          "trips": 159
+        },
+        "ESXM205": {
+          "mt": 191.4,
+          "trips": 33
+        },
+        "ESXM208": {
+          "mt": 3.51,
+          "trips": 43
+        },
+        "ESXM211": {
+          "mt": 166.63,
+          "trips": 19
+        },
+        "ESXM214": {
+          "mt": 162.52,
+          "trips": 12
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2026-01",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 7097.99,
+    "trips": 531,
+    "pallets": null,
+    "rows": 533,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1R",
+          1618.9
+        ],
+        [
+          "IPA",
+          1488.9
+        ],
+        [
+          "RSK-718",
+          660
+        ],
+        [
+          "EG",
+          535.1
+        ],
+        [
+          "CPN-P1R",
+          398.1
+        ],
+        [
+          "GLC250",
+          353.3
+        ],
+        [
+          "NBAC-P1R",
+          333.9
+        ],
+        [
+          "GAA",
+          324
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          1181.5
+        ],
+        [
+          "苯環實業",
+          37.5
+        ],
+        [
+          "苯環",
+          30
+        ],
+        [
+          "文鴻",
+          30
+        ],
+        [
+          "力禾",
+          17.4
+        ],
+        [
+          "台灣德亞瑪",
+          15.9
+        ],
+        [
+          "台積電",
+          14.6
+        ],
+        [
+          "友達",
+          12
+        ]
+      ],
+      "prefixes": {
+        "ESXM251": {
+          "mt": 5047.84,
+          "trips": 489
+        },
+        "ESXM261": {
+          "mt": 2050.15,
+          "trips": 42
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2026-01",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 5251.63,
+    "trips": 751,
+    "pallets": null,
+    "rows": 886,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1",
+          1637.3
+        ],
+        [
+          "IPAUPS",
+          909.3
+        ],
+        [
+          "IPAHQ",
+          588.1
+        ],
+        [
+          "NBAC-P1",
+          353.1
+        ],
+        [
+          "NSE-1106A",
+          283.3
+        ],
+        [
+          "CPNE4",
+          210.6
+        ],
+        [
+          "C-0301",
+          165.6
+        ],
+        [
+          "SEP73E3",
+          150
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工股份有限公司",
+          3663.5
+        ],
+        [
+          "關東鑫林科技股份有限公司",
+          820.8
+        ],
+        [
+          "金鼎浩股份有限公司",
+          185.8
+        ],
+        [
+          "綠美企業股份有限公司",
+          161.7
+        ],
+        [
+          "台灣巴斯夫股份有限公司",
+          155.3
+        ],
+        [
+          "三福化工股份有限公司",
+          66.2
+        ],
+        [
+          "台灣東應化股份有限公司銅鑼分公司",
+          51.3
+        ],
+        [
+          "富采光電股份有限公司",
+          25.9
+        ]
+      ],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 4134.82,
+          "trips": 503
+        },
+        "ESXM205": {
+          "mt": 160,
+          "trips": 30
+        },
+        "ESXM209": {
+          "mt": 727.48,
+          "trips": 168
+        },
+        "ESXM211": {
+          "mt": 209.93,
+          "trips": 21
+        },
+        "ESXM208": {
+          "mt": 0.14,
+          "trips": 26
+        },
+        "ESXM214": {
+          "mt": 19.27,
+          "trips": 3
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2026-01",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 4001,
+    "rows": 0,
+    "breakdown": {
+      "原料進貨": 47,
+      "客供包材進貨": 341,
+      "自用包材進貨": 709,
+      "成品入庫": 1234,
+      "調撥": 537,
+      "換標或理貨作業": 0,
+      "出貨": 1133,
+      "平均工作日棧板數": 191,
+      "_filename": "SEED_PATCH_2026Q1_WH"
+    }
+  },
+  {
+    "ym": "2026-02",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 6677.71,
+    "trips": 485,
+    "pallets": null,
+    "rows": 488,
+    "breakdown": {
+      "top_products": [
+        [
+          "IPA",
+          1577
+        ],
+        [
+          "EBR-P1R",
+          1509.3
+        ],
+        [
+          "EG",
+          715.9
+        ],
+        [
+          "RSK-718",
+          660
+        ],
+        [
+          "CPNE4",
+          422.7
+        ],
+        [
+          "CPN-P1R",
+          374.8
+        ],
+        [
+          "NBAC-P1R",
+          303.2
+        ],
+        [
+          "GLC250",
+          265
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {
+        "ESXM251": {
+          "mt": 4927.76,
+          "trips": 464
+        },
+        "ESXM261": {
+          "mt": 1749.95,
+          "trips": 21
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2026-02",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 4699.25,
+    "trips": 607,
+    "pallets": null,
+    "rows": 716,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1",
+          1185.6
+        ],
+        [
+          "IPAUPS",
+          767.8
+        ],
+        [
+          "IPAHQ",
+          501.4
+        ],
+        [
+          "CPNE4",
+          375.2
+        ],
+        [
+          "CPN-P1",
+          280.4
+        ],
+        [
+          "NBAC-P1",
+          232.8
+        ],
+        [
+          "NSE-1106A",
+          221.7
+        ],
+        [
+          "C-0301",
+          133.1
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工股份有限公司",
+          3391.4
+        ],
+        [
+          "關東鑫林科技股份有限公司",
+          727.6
+        ],
+        [
+          "金鼎浩股份有限公司",
+          153.1
+        ],
+        [
+          "綠美企業股份有限公司",
+          142.4
+        ],
+        [
+          "台灣巴斯夫股份有限公司",
+          106
+        ],
+        [
+          "三福化工股份有限公司",
+          46.1
+        ],
+        [
+          "台灣東應化股份有限公司銅鑼分公司",
+          26
+        ],
+        [
+          "義鎧科技股份有限公司",
+          22.9
+        ]
+      ],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 3522.2,
+          "trips": 403
+        },
+        "ESXM209": {
+          "mt": 808.27,
+          "trips": 141
+        },
+        "ESXM205": {
+          "mt": 160.9,
+          "trips": 25
+        },
+        "ESXM208": {
+          "mt": 0.11,
+          "trips": 22
+        },
+        "ESXM211": {
+          "mt": 171.43,
+          "trips": 14
+        },
+        "ESXM214": {
+          "mt": 36.35,
+          "trips": 2
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2026-02",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 3261,
+    "rows": 0,
+    "breakdown": {
+      "原料進貨": 34,
+      "客供包材進貨": 228,
+      "自用包材進貨": 626,
+      "成品入庫": 970,
+      "調撥": 482,
+      "換標或理貨作業": 0,
+      "出貨": 921,
+      "平均工作日棧板數": 155,
+      "_filename": "SEED_PATCH_2026Q1_WH"
+    }
+  },
+  {
+    "ym": "2026-03",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 6360.58,
+    "trips": 396,
+    "pallets": null,
+    "rows": 397,
+    "breakdown": {
+      "top_products": [
+        [
+          "IPA",
+          1753.2
+        ],
+        [
+          "RSK-718",
+          1496
+        ],
+        [
+          "EBR-P1R",
+          951.3
+        ],
+        [
+          "NBAC-P1R",
+          353.7
+        ],
+        [
+          "GLC250",
+          353.3
+        ],
+        [
+          "CPNE4",
+          300.2
+        ],
+        [
+          "CPN",
+          294.1
+        ],
+        [
+          "CPN-P1R",
+          190.5
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          20.1
+        ]
+      ],
+      "prefixes": {
+        "ESXM251": {
+          "mt": 3621.86,
+          "trips": 356
+        },
+        "ESXM261": {
+          "mt": 2738.72,
+          "trips": 40
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2026-03",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 4779.62,
+    "trips": 695,
+    "pallets": null,
+    "rows": 811,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1",
+          1201.3
+        ],
+        [
+          "IPAUPS",
+          734.4
+        ],
+        [
+          "NBAC-P1",
+          375.5
+        ],
+        [
+          "NSE-1106A",
+          309
+        ],
+        [
+          "CPNE4",
+          284.7
+        ],
+        [
+          "IPAHQ",
+          270.4
+        ],
+        [
+          "CPN-P1",
+          222.9
+        ],
+        [
+          "RSK-718",
+          176
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工股份有限公司",
+          3169.9
+        ],
+        [
+          "關東鑫林科技股份有限公司",
+          623.6
+        ],
+        [
+          "台灣巴斯夫股份有限公司",
+          185.9
+        ],
+        [
+          "綠美企業股份有限公司",
+          173.4
+        ],
+        [
+          "金鼎浩股份有限公司",
+          169.7
+        ],
+        [
+          "三福化工股份有限公司",
+          99.5
+        ],
+        [
+          "台塑生醫科技股份有限公司",
+          46.3
+        ],
+        [
+          "台灣東應化股份有限公司銅鑼分公司",
+          27.7
+        ]
+      ],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 3569.89,
+          "trips": 450
+        },
+        "ESXM209": {
+          "mt": 786.54,
+          "trips": 176
+        },
+        "ESXM205": {
+          "mt": 239.44,
+          "trips": 21
+        },
+        "ESXM208": {
+          "mt": 0.12,
+          "trips": 27
+        },
+        "ESXM211": {
+          "mt": 169.9,
+          "trips": 17
+        },
+        "ESXM214": {
+          "mt": 13.74,
+          "trips": 4
+        }
+      },
+      "_filename": "INITIAL_SEED"
+    }
+  },
+  {
+    "ym": "2026-03",
+    "category": "warehouse",
+    "source": "OFFICIAL_PPT",
+    "mt": null,
+    "trips": null,
+    "pallets": 4236,
+    "rows": 0,
+    "breakdown": {
+      "原料進貨": 85,
+      "客供包材進貨": 279,
+      "自用包材進貨": 821,
+      "成品入庫": 1288,
+      "調撥": 592,
+      "換標或理貨作業": 13,
+      "出貨": 1158,
+      "平均工作日棧板數": 202,
+      "_filename": "SEED_PATCH_2026Q1_WH"
+    }
+  },
+  {
+    "ym": "2026-04",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 1474.13,
+    "trips": 67,
+    "pallets": null,
+    "rows": 97,
+    "breakdown": {
+      "top_products": [
+        [
+          "RSK-718",
+          924
+        ],
+        [
+          "GLC250",
+          441.6
+        ],
+        [
+          "MEA",
+          50.4
+        ],
+        [
+          "TMAH-LT",
+          32.8
+        ],
+        [
+          "PE03-W",
+          10.4
+        ],
+        [
+          "PE03-W(自備)",
+          4.8
+        ],
+        [
+          "PENE6",
+          2.5
+        ],
+        [
+          "PE20E1",
+          2.4
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          1448.8
+        ],
+        [
+          "百立容器",
+          15.3
+        ],
+        [
+          "台灣巴斯夫",
+          4.5
+        ],
+        [
+          "合億國際",
+          4.3
+        ],
+        [
+          "聯仕電子",
+          0.8
+        ],
+        [
+          "綠美企業",
+          0.2
+        ],
+        [
+          "關東鑫林",
+          0.2
+        ],
+        [
+          "台灣東應化(銅鑼廠)",
+          0.1
+        ]
+      ],
+      "prefixes": {
+        "ESPM602": {
+          "mt": 19.55,
+          "trips": 24
+        },
+        "ESXM261": {
+          "mt": 1454.58,
+          "trips": 43
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-04",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 740.27,
+    "trips": 306,
+    "pallets": null,
+    "rows": 473,
+    "breakdown": {
+      "top_products": [
+        [
+          "NSE-1106A",
+          290.2
+        ],
+        [
+          "NSE-115",
+          108.7
+        ],
+        [
+          "IPAUPS",
+          83.3
+        ],
+        [
+          "ACTUPS",
+          42.8
+        ],
+        [
+          "NSE-1106",
+          40.2
+        ],
+        [
+          "ACT790",
+          34.2
+        ],
+        [
+          "NMPIF-2",
+          29.7
+        ],
+        [
+          "GB-014",
+          22.5
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 250.61,
+          "trips": 148
+        },
+        "ESXM209": {
+          "mt": 475.01,
+          "trips": 145
+        },
+        "ESXM205": {
+          "mt": 14.5,
+          "trips": 8
+        },
+        "ESXM211": {
+          "mt": 0.15,
+          "trips": 5
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-04",
+    "category": "transfer",
+    "source": "BI_EXCEL",
+    "mt": 451.46,
+    "trips": 20,
+    "pallets": null,
+    "rows": 54,
+    "breakdown": {
+      "top_products": [
+        [
+          "NSE-1106A",
+          328.5
+        ],
+        [
+          "NSE-115",
+          79.4
+        ],
+        [
+          "NSE-1106",
+          26.8
+        ],
+        [
+          "MEA",
+          16.8
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {
+        "ESIN2PQ": {
+          "mt": 451.46,
+          "trips": 20
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-04",
+    "category": "warehouse",
+    "source": "BI_EXCEL",
+    "mt": null,
+    "trips": null,
+    "pallets": 4414,
+    "rows": 617,
+    "breakdown": {
+      "出貨": 1079,
+      "調撥": 547,
+      "自用包材進貨": 786,
+      "客供包材進貨": 274,
+      "原料進貨": 1728,
+      "_autoEstimated": true,
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-05",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 1733.77,
+    "trips": 66,
+    "pallets": null,
+    "rows": 95,
+    "breakdown": {
+      "top_products": [
+        [
+          "RSK-718",
+          1056
+        ],
+        [
+          "GLC250",
+          574.1
+        ],
+        [
+          "MEA",
+          50.4
+        ],
+        [
+          "TMAH-LT",
+          32
+        ],
+        [
+          "PE03-W(自備)",
+          6
+        ],
+        [
+          "PE03-W",
+          5.7
+        ],
+        [
+          "PENE6",
+          2.5
+        ],
+        [
+          "PE20E8",
+          2.4
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          1712.5
+        ],
+        [
+          "百立容器",
+          9.8
+        ],
+        [
+          "台灣巴斯夫",
+          6.8
+        ],
+        [
+          "合億國際",
+          4
+        ],
+        [
+          "關東鑫林",
+          0.4
+        ],
+        [
+          "綠美企業",
+          0.2
+        ],
+        [
+          "台灣東應化(銅鑼廠)",
+          0.1
+        ],
+        [
+          "新應材",
+          0
+        ]
+      ],
+      "prefixes": {
+        "ESPM602": {
+          "mt": 13.79,
+          "trips": 24
+        },
+        "ESXM261": {
+          "mt": 1719.98,
+          "trips": 42
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-05",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 738.16,
+    "trips": 281,
+    "pallets": null,
+    "rows": 415,
+    "breakdown": {
+      "top_products": [
+        [
+          "NSE-1106A",
+          278.2
+        ],
+        [
+          "IPAUPS",
+          138.4
+        ],
+        [
+          "NSE-115",
+          108.7
+        ],
+        [
+          "ACTUPS",
+          50.6
+        ],
+        [
+          "NSE-1106",
+          35.1
+        ],
+        [
+          "NMPIF-2",
+          30.4
+        ],
+        [
+          "GB-014",
+          23
+        ],
+        [
+          "ACT790",
+          17.1
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 285.52,
+          "trips": 127
+        },
+        "ESXM209": {
+          "mt": 439.1,
+          "trips": 135
+        },
+        "ESXM211": {
+          "mt": 0.16,
+          "trips": 11
+        },
+        "ESXM205": {
+          "mt": 13.34,
+          "trips": 6
+        },
+        "ESXM208": {
+          "mt": 0.04,
+          "trips": 2
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-05",
+    "category": "transfer",
+    "source": "BI_EXCEL",
+    "mt": 528.52,
+    "trips": 20,
+    "pallets": null,
+    "rows": 62,
+    "breakdown": {
+      "top_products": [
+        [
+          "NSE-1106A",
+          304.3
+        ],
+        [
+          "NSE-115",
+          87.8
+        ],
+        [
+          "NSE-1106",
+          61.6
+        ],
+        [
+          "MEA",
+          58.8
+        ],
+        [
+          "TMAH-LT",
+          16
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {
+        "ESIN2PQ": {
+          "mt": 503.72,
+          "trips": 18
+        },
+        "ESIN2QP": {
+          "mt": 24.8,
+          "trips": 2
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-05",
+    "category": "warehouse",
+    "source": "BI_EXCEL",
+    "mt": null,
+    "trips": null,
+    "pallets": 4877,
+    "rows": 561,
+    "breakdown": {
+      "出貨": 1089,
+      "調撥": 638,
+      "自用包材進貨": 716,
+      "客供包材進貨": 392,
+      "原料進貨": 2042,
+      "_autoEstimated": true,
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-06",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 1286.53,
+    "trips": 71,
+    "pallets": null,
+    "rows": 93,
+    "breakdown": {
+      "top_products": [
+        [
+          "RSK-718",
+          792
+        ],
+        [
+          "GLC250",
+          441.6
+        ],
+        [
+          "TMAH-LT",
+          30.4
+        ],
+        [
+          "PE03-W",
+          9.1
+        ],
+        [
+          "PE03-W(自備)",
+          5.8
+        ],
+        [
+          "PENE6",
+          2.5
+        ],
+        [
+          "PE20E1",
+          2.4
+        ],
+        [
+          "PE20E8",
+          1
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          1264
+        ],
+        [
+          "百立容器",
+          14
+        ],
+        [
+          "台灣巴斯夫",
+          6.1
+        ],
+        [
+          "合億國際",
+          1
+        ],
+        [
+          "關東鑫林",
+          0.5
+        ],
+        [
+          "聯仕電子",
+          0.5
+        ],
+        [
+          "綠美企業",
+          0.3
+        ],
+        [
+          "台灣東應化(銅鑼廠)",
+          0.1
+        ]
+      ],
+      "prefixes": {
+        "ESPM602": {
+          "mt": 14.95,
+          "trips": 25
+        },
+        "ESXM261": {
+          "mt": 1271.58,
+          "trips": 46
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-06",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 798.8,
+    "trips": 308,
+    "pallets": null,
+    "rows": 463,
+    "breakdown": {
+      "top_products": [
+        [
+          "NSE-1106A",
+          294.5
+        ],
+        [
+          "IPAUPS",
+          125.8
+        ],
+        [
+          "NSE-115",
+          123.7
+        ],
+        [
+          "ACTUPS",
+          43.6
+        ],
+        [
+          "NMPIF-2",
+          39.2
+        ],
+        [
+          "NSE-1106",
+          36.8
+        ],
+        [
+          "ACT790",
+          34.2
+        ],
+        [
+          "GB-014",
+          24.1
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 296.57,
+          "trips": 144
+        },
+        "ESXM209": {
+          "mt": 489.24,
+          "trips": 150
+        },
+        "ESXM205": {
+          "mt": 12.86,
+          "trips": 7
+        },
+        "ESXM211": {
+          "mt": 0.12,
+          "trips": 7
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-06",
+    "category": "transfer",
+    "source": "BI_EXCEL",
+    "mt": 505.56,
+    "trips": 21,
+    "pallets": null,
+    "rows": 59,
+    "breakdown": {
+      "top_products": [
+        [
+          "NSE-1106A",
+          355.9
+        ],
+        [
+          "NSE-115",
+          97
+        ],
+        [
+          "NSE-1106",
+          44.3
+        ],
+        [
+          "MEA",
+          8.4
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {
+        "ESIN2PQ": {
+          "mt": 497.16,
+          "trips": 20
+        },
+        "ESIN2QP": {
+          "mt": 8.4,
+          "trips": 1
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-06",
+    "category": "warehouse",
+    "source": "BI_EXCEL",
+    "mt": null,
+    "trips": null,
+    "pallets": 4474,
+    "rows": 609,
+    "breakdown": {
+      "出貨": 1155,
+      "調撥": 611,
+      "自用包材進貨": 734,
+      "客供包材進貨": 466,
+      "原料進貨": 1508,
+      "_autoEstimated": true,
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-07",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 1459.74,
+    "trips": 78,
+    "pallets": null,
+    "rows": 102,
+    "breakdown": {
+      "top_products": [
+        [
+          "RSK-718",
+          792
+        ],
+        [
+          "GLC250",
+          574.1
+        ],
+        [
+          "TMAH-LT",
+          40
+        ],
+        [
+          "MEA",
+          33.6
+        ],
+        [
+          "PE03-W",
+          5
+        ],
+        [
+          "PE03-W(自備)",
+          4.8
+        ],
+        [
+          "PENE6",
+          3.2
+        ],
+        [
+          "PG-GB",
+          1.9
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          1439.7
+        ],
+        [
+          "百立容器",
+          9.5
+        ],
+        [
+          "台灣巴斯夫",
+          5.2
+        ],
+        [
+          "合億國際",
+          2.3
+        ],
+        [
+          "政星M",
+          1.9
+        ],
+        [
+          "關東鑫林",
+          0.7
+        ],
+        [
+          "綠美企業",
+          0.3
+        ],
+        [
+          "台灣東應化(銅鑼廠)",
+          0.1
+        ]
+      ],
+      "prefixes": {
+        "ESPM602": {
+          "mt": 11.82,
+          "trips": 24
+        },
+        "ESXM261": {
+          "mt": 1445.99,
+          "trips": 53
+        },
+        "ESXM251": {
+          "mt": 1.93,
+          "trips": 1
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-07",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 878.51,
+    "trips": 336,
+    "pallets": null,
+    "rows": 466,
+    "breakdown": {
+      "top_products": [
+        [
+          "NSE-1106A",
+          291
+        ],
+        [
+          "IPAUPS",
+          223.9
+        ],
+        [
+          "NSE-115",
+          122.1
+        ],
+        [
+          "ACTUPS",
+          46.7
+        ],
+        [
+          "NSE-1106",
+          40.2
+        ],
+        [
+          "ACT790",
+          34.2
+        ],
+        [
+          "NMPIF-2",
+          28.5
+        ],
+        [
+          "GB-014",
+          21.5
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 370.88,
+          "trips": 164
+        },
+        "ESXM205": {
+          "mt": 19.78,
+          "trips": 9
+        },
+        "ESXM209": {
+          "mt": 487.57,
+          "trips": 150
+        },
+        "ESXM208": {
+          "mt": 0.08,
+          "trips": 4
+        },
+        "ESXM211": {
+          "mt": 0.21,
+          "trips": 9
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-07",
+    "category": "transfer",
+    "source": "BI_EXCEL",
+    "mt": 619.31,
+    "trips": 25,
+    "pallets": null,
+    "rows": 71,
+    "breakdown": {
+      "top_products": [
+        [
+          "NSE-1106A",
+          383.1
+        ],
+        [
+          "NSE-115",
+          132.5
+        ],
+        [
+          "MEA",
+          58.8
+        ],
+        [
+          "NSE-1106",
+          44.9
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {
+        "ESIN2PQ": {
+          "mt": 594.11,
+          "trips": 23
+        },
+        "ESIN2QP": {
+          "mt": 25.2,
+          "trips": 2
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-07",
+    "category": "warehouse",
+    "source": "BI_EXCEL",
+    "mt": null,
+    "trips": null,
+    "pallets": 5076,
+    "rows": 627,
+    "breakdown": {
+      "出貨": 1301,
+      "調撥": 749,
+      "自用包材進貨": 900,
+      "客供包材進貨": 405,
+      "原料進貨": 1721,
+      "_autoEstimated": true,
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-08",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 1344.2,
+    "trips": 65,
+    "pallets": null,
+    "rows": 89,
+    "breakdown": {
+      "top_products": [
+        [
+          "RSK-718",
+          836
+        ],
+        [
+          "GLC250",
+          441.6
+        ],
+        [
+          "TMAH-LT",
+          51.2
+        ],
+        [
+          "PE03-W",
+          5
+        ],
+        [
+          "PE03-W(自備)",
+          4.1
+        ],
+        [
+          "PENE6",
+          1.9
+        ],
+        [
+          "PE20E1",
+          1.2
+        ],
+        [
+          "PE20E4",
+          0.8
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          1328.8
+        ],
+        [
+          "百立容器",
+          8.1
+        ],
+        [
+          "台灣巴斯夫",
+          4.7
+        ],
+        [
+          "合億國際",
+          1.4
+        ],
+        [
+          "關東鑫林",
+          0.7
+        ],
+        [
+          "聯仕電子",
+          0.2
+        ],
+        [
+          "綠美企業",
+          0.2
+        ],
+        [
+          "台灣東應化(銅鑼廠)",
+          0
+        ]
+      ],
+      "prefixes": {
+        "ESPM602": {
+          "mt": 9.48,
+          "trips": 16
+        },
+        "ESXM261": {
+          "mt": 1334.71,
+          "trips": 49
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-08",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 834.36,
+    "trips": 305,
+    "pallets": null,
+    "rows": 457,
+    "breakdown": {
+      "top_products": [
+        [
+          "NSE-1106A",
+          294.5
+        ],
+        [
+          "IPAUPS",
+          156.4
+        ],
+        [
+          "NSE-115",
+          121.2
+        ],
+        [
+          "ACT790",
+          51.4
+        ],
+        [
+          "ACTUPS",
+          43.7
+        ],
+        [
+          "NSE-1106",
+          36
+        ],
+        [
+          "NMPIF-2",
+          31.9
+        ],
+        [
+          "GB-014",
+          20.5
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 312.4,
+          "trips": 151
+        },
+        "ESXM209": {
+          "mt": 503,
+          "trips": 139
+        },
+        "ESXM205": {
+          "mt": 18.86,
+          "trips": 9
+        },
+        "ESXM211": {
+          "mt": 0.11,
+          "trips": 6
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-08",
+    "category": "transfer",
+    "source": "BI_EXCEL",
+    "mt": 421.7,
+    "trips": 18,
+    "pallets": null,
+    "rows": 49,
+    "breakdown": {
+      "top_products": [
+        [
+          "NSE-1106A",
+          300.2
+        ],
+        [
+          "NSE-115",
+          86.5
+        ],
+        [
+          "NSE-1106",
+          26.5
+        ],
+        [
+          "MEA",
+          8.4
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {
+        "ESIN2PQ": {
+          "mt": 413.3,
+          "trips": 17
+        },
+        "ESIN2QP": {
+          "mt": 8.4,
+          "trips": 1
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-08",
+    "category": "warehouse",
+    "source": "BI_EXCEL",
+    "mt": null,
+    "trips": null,
+    "pallets": 4277,
+    "rows": 591,
+    "breakdown": {
+      "出貨": 1219,
+      "調撥": 510,
+      "自用包材進貨": 543,
+      "客供包材進貨": 419,
+      "原料進貨": 1586,
+      "_autoEstimated": true,
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-09",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 1415.92,
+    "trips": 53,
+    "pallets": null,
+    "rows": 74,
+    "breakdown": {
+      "top_products": [
+        [
+          "GLC250",
+          839
+        ],
+        [
+          "RSK-718",
+          550
+        ],
+        [
+          "PE03-W",
+          9.1
+        ],
+        [
+          "PE03-W(自備)",
+          6.2
+        ],
+        [
+          "PE20E1",
+          3.5
+        ],
+        [
+          "PENE6",
+          2.2
+        ],
+        [
+          "PE20E4",
+          1.8
+        ],
+        [
+          "PG-GB",
+          1.7
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          1389.1
+        ],
+        [
+          "百立容器",
+          14.9
+        ],
+        [
+          "台灣巴斯夫",
+          6.1
+        ],
+        [
+          "合億國際",
+          2.7
+        ],
+        [
+          "政星M",
+          1.7
+        ],
+        [
+          "聯仕電子",
+          0.6
+        ],
+        [
+          "關東鑫林",
+          0.5
+        ],
+        [
+          "綠美企業",
+          0.2
+        ]
+      ],
+      "prefixes": {
+        "ESPM602": {
+          "mt": 17.61,
+          "trips": 21
+        },
+        "ESXM261": {
+          "mt": 1396.6,
+          "trips": 31
+        },
+        "ESXM251": {
+          "mt": 1.72,
+          "trips": 1
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-09",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 1223.1,
+    "trips": 305,
+    "pallets": null,
+    "rows": 440,
+    "breakdown": {
+      "top_products": [
+        [
+          "GLC250",
+          397.4
+        ],
+        [
+          "NSE-1106A",
+          297.9
+        ],
+        [
+          "IPAUPS",
+          129.6
+        ],
+        [
+          "NSE-115",
+          117
+        ],
+        [
+          "ACTUPS",
+          51.4
+        ],
+        [
+          "NSE-1106",
+          40.2
+        ],
+        [
+          "ACT790",
+          34.2
+        ],
+        [
+          "NMPIF-2",
+          33.3
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 303.78,
+          "trips": 146
+        },
+        "ESXM209": {
+          "mt": 496.09,
+          "trips": 145
+        },
+        "ESXM205": {
+          "mt": 423.17,
+          "trips": 12
+        },
+        "ESXM211": {
+          "mt": 0.06,
+          "trips": 2
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-09",
+    "category": "transfer",
+    "source": "BI_EXCEL",
+    "mt": 417.26,
+    "trips": 20,
+    "pallets": null,
+    "rows": 52,
+    "breakdown": {
+      "top_products": [
+        [
+          "NSE-1106A",
+          250.8
+        ],
+        [
+          "NSE-115",
+          123.5
+        ],
+        [
+          "NSE-1106",
+          26.5
+        ],
+        [
+          "MEA",
+          8.4
+        ],
+        [
+          "TMAH-LT",
+          8
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {
+        "ESIN2PQ": {
+          "mt": 407.15,
+          "trips": 18
+        },
+        "ESIN2QP": {
+          "mt": 10.11,
+          "trips": 2
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-09",
+    "category": "warehouse",
+    "source": "BI_EXCEL",
+    "mt": null,
+    "trips": null,
+    "pallets": 4410,
+    "rows": 565,
+    "breakdown": {
+      "出貨": 1207,
+      "調撥": 508,
+      "自用包材進貨": 700,
+      "客供包材進貨": 337,
+      "原料進貨": 1658,
+      "_autoEstimated": true,
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-10",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 1136.57,
+    "trips": 70,
+    "pallets": null,
+    "rows": 99,
+    "breakdown": {
+      "top_products": [
+        [
+          "RSK-718",
+          660
+        ],
+        [
+          "GLC250",
+          441.6
+        ],
+        [
+          "PE03-W",
+          10.1
+        ],
+        [
+          "TMAH-LT",
+          8
+        ],
+        [
+          "PE03-W(自備)",
+          6.3
+        ],
+        [
+          "PENE6",
+          2.5
+        ],
+        [
+          "PE20E8",
+          2.2
+        ],
+        [
+          "PE20E1",
+          1.4
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          1111.2
+        ],
+        [
+          "百立容器",
+          14.3
+        ],
+        [
+          "台灣巴斯夫",
+          6.8
+        ],
+        [
+          "合億國際",
+          3.5
+        ],
+        [
+          "關東鑫林",
+          0.4
+        ],
+        [
+          "綠美企業",
+          0.3
+        ],
+        [
+          "台灣東應化(銅鑼廠)",
+          0.1
+        ],
+        [
+          "新應材",
+          0
+        ]
+      ],
+      "prefixes": {
+        "ESPM602": {
+          "mt": 17.88,
+          "trips": 26
+        },
+        "ESXM261": {
+          "mt": 1118.69,
+          "trips": 44
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-10",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 868.4,
+    "trips": 348,
+    "pallets": null,
+    "rows": 500,
+    "breakdown": {
+      "top_products": [
+        [
+          "NSE-1106A",
+          343.7
+        ],
+        [
+          "IPAUPS",
+          115.8
+        ],
+        [
+          "NSE-115",
+          115.4
+        ],
+        [
+          "ACTUPS",
+          53.2
+        ],
+        [
+          "NMPIF-2",
+          41.4
+        ],
+        [
+          "NSE-1106",
+          38.5
+        ],
+        [
+          "NSE-115A",
+          35.9
+        ],
+        [
+          "ACT790",
+          34.2
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 279.59,
+          "trips": 145
+        },
+        "ESXM209": {
+          "mt": 566.48,
+          "trips": 188
+        },
+        "ESXM205": {
+          "mt": 22.07,
+          "trips": 12
+        },
+        "ESXM211": {
+          "mt": 0.11,
+          "trips": 2
+        },
+        "ESXM208": {
+          "mt": 0.15,
+          "trips": 1
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-10",
+    "category": "transfer",
+    "source": "BI_EXCEL",
+    "mt": 403.8,
+    "trips": 25,
+    "pallets": null,
+    "rows": 59,
+    "breakdown": {
+      "top_products": [
+        [
+          "NSE-1106A",
+          236.9
+        ],
+        [
+          "NSE-115",
+          85.9
+        ],
+        [
+          "NSE-1106",
+          44.5
+        ],
+        [
+          "MEA",
+          25.2
+        ],
+        [
+          "NSE-115A",
+          11.3
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {
+        "ESIN2PQ": {
+          "mt": 363.11,
+          "trips": 18
+        },
+        "ESIN2QP": {
+          "mt": 40.69,
+          "trips": 7
+        }
+      },
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-10",
+    "category": "warehouse",
+    "source": "BI_EXCEL",
+    "mt": null,
+    "trips": null,
+    "pallets": 4242,
+    "rows": 656,
+    "breakdown": {
+      "出貨": 1243,
+      "調撥": 492,
+      "自用包材進貨": 788,
+      "客供包材進貨": 393,
+      "原料進貨": 1326,
+      "_autoEstimated": true,
+      "_filename": "15.棧板使用量-202604-202610止.xlsx"
+    }
+  },
+  {
+    "ym": "2026-11",
+    "category": "inbound",
+    "source": "BI_EXCEL",
+    "mt": 6591.36,
+    "trips": 549,
+    "pallets": null,
+    "rows": 549,
+    "breakdown": {
+      "top_products": [
+        [
+          "EBR-P1R",
+          1300.7
+        ],
+        [
+          "IPA",
+          1139.9
+        ],
+        [
+          "RSK-718",
+          990
+        ],
+        [
+          "EG",
+          639.2
+        ],
+        [
+          "CPN-P1R",
+          457.6
+        ],
+        [
+          "NBAC-P1R",
+          354.6
+        ],
+        [
+          "GLC250",
+          353.3
+        ],
+        [
+          "NMP-2",
+          260
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工",
+          2322.1
+        ],
+        [
+          "台積電",
+          2064.2
+        ],
+        [
+          "苯環實業",
+          1399.8
+        ],
+        [
+          "文鴻",
+          639.2
+        ],
+        [
+          "ORIENT GLORY(東勝)",
+          92.4
+        ],
+        [
+          "台灣富士電",
+          34.6
+        ],
+        [
+          "苯環",
+          22.9
+        ],
+        [
+          "台灣永光",
+          14.2
+        ]
+      ],
+      "prefixes": {
+        "ESXM251": {
+          "mt": 4632.3,
+          "trips": 503
+        },
+        "ESXM261": {
+          "mt": 1959.05,
+          "trips": 46
+        }
+      },
+      "_filename": "08.進貨(無小計)2026.11.xlsx"
+    }
+  },
+  {
+    "ym": "2026-11",
+    "category": "outbound",
+    "source": "BI_EXCEL",
+    "mt": 5391.67,
+    "trips": 773,
+    "pallets": null,
+    "rows": 917,
+    "breakdown": {
+      "top_products": [
+        [
+          "IPAUPS",
+          1447
+        ],
+        [
+          "EBR-P1",
+          930.6
+        ],
+        [
+          "NBAC-P1",
+          343.8
+        ],
+        [
+          "CPNE4",
+          330.7
+        ],
+        [
+          "NSE-1106A",
+          325.3
+        ],
+        [
+          "CPNE3(T)",
+          272.7
+        ],
+        [
+          "IPAHW",
+          180.4
+        ],
+        [
+          "IPAHQ",
+          148.4
+        ]
+      ],
+      "top_partners": [
+        [
+          "勝一化工股份有限公司",
+          3113.8
+        ],
+        [
+          "關東鑫林科技股份有限公司",
+          859.6
+        ],
+        [
+          "綠美企業股份有限公司",
+          169.7
+        ],
+        [
+          "台灣巴斯夫股份有限公司",
+          168.5
+        ],
+        [
+          "金鼎浩股份有限公司",
+          162.3
+        ],
+        [
+          "允森國際貿易有限公司",
+          110.1
+        ],
+        [
+          "台塑生醫科技股份有限公司",
+          92.3
+        ],
+        [
+          "復興科技有限公司",
+          87.9
+        ]
+      ],
+      "prefixes": {
+        "ESXM201": {
+          "mt": 3778.53,
+          "trips": 471
+        },
+        "ESXM209": {
+          "mt": 921.6,
+          "trips": 196
+        },
+        "ESXM210": {
+          "mt": 403.18,
+          "trips": 31
+        },
+        "ESXM205": {
+          "mt": 104.54,
+          "trips": 25
+        },
+        "ESXM208": {
+          "mt": 1.07,
+          "trips": 30
+        },
+        "ESXM211": {
+          "mt": 182.75,
+          "trips": 20
+        }
+      },
+      "_filename": "07.月報表-月出貨明細日報表-ALL 2026.11.xlsx"
+    }
+  },
+  {
+    "ym": "2026-11",
+    "category": "transfer",
+    "source": "BI_EXCEL",
+    "mt": 420.25,
+    "trips": 66,
+    "pallets": null,
+    "rows": 66,
+    "breakdown": {
+      "top_products": [
+        [
+          "NSE-1106A",
+          190.2
+        ],
+        [
+          "NSE-115",
+          107
+        ],
+        [
+          "NSE-115A",
+          62.7
+        ],
+        [
+          "NSE-1106",
+          44.3
+        ],
+        [
+          "TMAH-LT",
+          16
+        ]
+      ],
+      "top_partners": [],
+      "prefixes": {},
+      "_filename": "2026.11倉庫-季報用.xlsx"
+    }
+  },
+  {
+    "ym": "2026-11",
+    "category": "warehouse",
+    "source": "BI_EXCEL",
+    "mt": null,
+    "trips": null,
+    "pallets": 4600,
+    "rows": 658,
+    "breakdown": {
+      "出貨": 1310,
+      "原料進貨": 1657,
+      "自用包材進貨": 650,
+      "客供包材進貨": 456,
+      "調撥": 527,
+      "_autoEstimated": true,
+      "_filename": "2026.11倉庫-季報用1.xlsx"
+    }
+  }
+]

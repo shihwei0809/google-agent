@@ -405,7 +405,12 @@
       <div class="glass rounded-2xl p-5">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h2 class="text-base font-bold text-white">🔍 BI 明細深度鑽取 (Top 5 進貨品名 & 出貨客戶)</h2>
-          <span class="text-xs text-slate-400">當選定期間具備 BI 原始明細時，自動呈現主要品名與交易對象佔比</span>
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="text-xs text-slate-400">當選定期間具備 BI 原始明細時，自動呈現主要品名與交易對象佔比</span>
+            <button id="btnEditBiBreakdown" type="button" class="no-print px-3 py-1.5 rounded-lg bg-sky-600/80 hover:bg-sky-500 text-white text-xs font-semibold transition">
+              ✏️ 修正品名 / 客戶明細
+            </button>
+          </div>
         </div>
         <div id="drilldownBox" class="grid grid-cols-1 lg:grid-cols-2 gap-6 text-sm"></div>
       </div>
@@ -1084,6 +1089,11 @@
           <label class="block text-xs text-slate-400 mb-1">倉庫棧板數</label>
           <input id="edPallets" type="number" step="1" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
         </div>
+        <div id="editMetricBiWrap" class="pt-2 border-t border-slate-800">
+          <button id="btnJumpBiEditFromMetric" type="button" class="w-full py-2 rounded-xl bg-sky-600/20 hover:bg-sky-600/40 text-sky-300 border border-sky-500/40 text-xs font-bold transition">
+            📦 單獨編輯此月「品名 / 客戶明細」數值（支援 ÷1000 與差額連動）
+          </button>
+        </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeEditMetricModal()" class="px-4 py-2 rounded-xl bg-slate-700 text-slate-200 text-xs">取消</button>
           <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs">💾 儲存修改</button>
@@ -1162,6 +1172,49 @@
     </div>
   </div>
 
+  <!-- BI 明細修正 Modal -->
+  <div id="biEditModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <div class="glass rounded-2xl max-w-2xl w-full flex flex-col max-h-[88vh] overflow-hidden border border-slate-700">
+      <div class="flex-shrink-0 flex items-center justify-between px-5 py-4 border-b border-slate-700">
+        <h3 class="text-base font-bold text-white">✏️ 單獨修正 BI 品名 / 客戶數值</h3>
+        <button id="btnBiEditClose" type="button" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
+      </div>
+      <div class="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">選擇月份</label>
+            <select id="biEditYm" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">明細類別</label>
+            <select id="biEditTarget" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+              <option value="inbound|top_products">進貨品名 (inbound · top_products)</option>
+              <option value="outbound|top_partners">出貨客戶 (outbound · top_partners)</option>
+              <option value="outbound|top_products">出貨品名 (outbound · top_products)</option>
+              <option value="inbound|top_partners">進貨供應商 (inbound · top_partners)</option>
+            </select>
+          </div>
+        </div>
+        <div id="biEditMeta" class="text-xs text-slate-400 bg-slate-900/60 border border-slate-800 rounded-lg px-3 py-2"></div>
+        <div id="biEditRows" class="space-y-2"></div>
+        <button id="btnBiEditAdd" type="button" class="w-full py-2 rounded-xl border border-dashed border-slate-600 hover:border-sky-500 text-xs text-sky-300 hover:text-sky-200 transition">
+          ➕ 新增一筆品名 / 客戶
+        </button>
+      </div>
+      <div class="flex-shrink-0 px-5 py-3.5 border-t border-slate-700 bg-slate-900/60 flex flex-wrap items-center justify-between gap-3">
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input id="biEditRecalcMt" type="checkbox" checked class="accent-sky-500" />
+          <span>儲存時自動依差額連動調整該月總噸數 (MT)</span>
+          <span id="biEditSumPreview" class="font-mono text-sky-300 font-bold"></span>
+        </label>
+        <div class="flex items-center gap-2">
+          <button id="btnBiEditCancel" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">取消</button>
+          <button id="btnBiEditSave" type="button" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs text-white font-bold">💾 儲存並同步雲端 D1</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 輕量 Toast 容器 -->
   <div id="toastBox" class="fixed bottom-5 right-5 z-50 space-y-2"></div>
 
@@ -1169,7 +1222,7 @@
   <script src="pwa_offline_sync.js"></script>
   <script src="app.js"></script>
   <footer class="max-w-7xl mx-auto px-4 pb-6 pt-2 text-right text-[11px] text-slate-400 no-print">
-    v1.10.3 ｜ 製作人 shihwei0809
+    v1.10.6 ｜ 製作人 shihwei0809
   </footer>
 </body>
 </html>

@@ -2815,6 +2815,7 @@
     const iSpec = findColIndex(headers, ['規格', '包裝', '包裝規格', '容器']);
     const iLoc = findColIndex(headers, ['儲位', '限定儲位']);
     const iWh = findColIndex(headers, ['庫位']);
+    const iUnit = findColIndex(headers, ['單位', '計量單位', '庫存單位', '單據單位', '進貨單位', '出貨單位', 'UOM']);
 
     const knownSet = [
       '單據日期(C)', '單據日期', '出貨日期', '進貨日期', '調撥日期', '預計出貨日期', '過磅日期', '異動日期', '日期(C)', '日期',
@@ -2835,7 +2836,7 @@
     }
 
     const valid = iNet >= 0 && (iDate >= 0 || iWeigh >= 0) && hitCount >= 3;
-    return { valid, headers, iDate, iDateAlt, iNet, isMtUnit, iWeigh, iPlate, iProd, iMat, iPartner, iNote, iQty, iSpec, iLoc, iWh, hitCount };
+    return { valid, headers, iDate, iDateAlt, iNet, isMtUnit, iWeigh, iPlate, iProd, iMat, iPartner, iNote, iQty, iSpec, iLoc, iWh, iUnit, hitCount };
   }
 
   function matchHeaderRow(rows, idx) {
@@ -3067,7 +3068,15 @@
             };
           }
           const b = fileBuckets[bKey];
-          const mtAdd = netVal / unitDivisor;
+          const unitStr = hdr.iUnit >= 0 ? String(row[hdr.iUnit] ?? '').trim().toUpperCase() : '';
+          const prodUpper = String(prod || '').trim().toUpperCase();
+          const isGramRow =
+            /^(G|GM|GMS|GRAM|GRAMS|克|公克)$/.test(unitStr) ||
+            (!unitStr && ['RSK-718', 'RSK718', 'GLC250', 'GLC-250'].some((p) => prodUpper.includes(p)));
+          const isMtRow = hdr.isMtUnit || /^(MT|TON|T|噸|公噸)$/.test(unitStr);
+          const rowDivisor = isGramRow ? 1000000 : (isMtRow ? 1 : 1000);
+          const netKg = isGramRow ? netVal / 1000 : (isMtRow ? netVal * 1000 : netVal);
+          const mtAdd = netVal / rowDivisor;
           b.mt += mtAdd;
           b.rows++;
 
@@ -3098,35 +3107,35 @@
               whItem = '出貨';
               if (rule && rule.perPallet > 0) {
                 perPallet = rule.perPallet;
-                units = !Number.isNaN(qtyVal) && qtyVal > 0 ? qtyVal : (rule.kgPerUnit > 0 ? netVal / rule.kgPerUnit : 0);
+                units = !Number.isNaN(qtyVal) && qtyVal > 0 ? qtyVal : (rule.kgPerUnit > 0 ? netKg / rule.kgPerUnit : 0);
               }
             } else if (category === 'transfer') {
               whItem = '調撥';
               if (rule && rule.perPallet > 0 && rule.kgPerUnit > 0) {
                 perPallet = rule.perPallet;
-                units = netVal / rule.kgPerUnit;
+                units = netKg / rule.kgPerUnit;
               }
             } else if (category === 'inbound') {
               if (/^501/.test(mat)) {
                 whItem = '自用包材進貨';
                 if (rule && (rule.emptyPerPallet || rule.perPallet) > 0) {
                   perPallet = rule.emptyPerPallet || rule.perPallet;
-                  units = netVal;
+                  units = netKg;
                 }
               } else if (/^50[9A]/i.test(mat)) {
                 whItem = '客供包材進貨';
                 if (rule && rule.perPallet > 0) {
                   perPallet = rule.perPallet;
-                  units = netVal;
+                  units = netKg;
                 }
               } else {
                 whItem = '原料進貨';
                 if (rule && rule.perPallet > 0 && rule.kgPerUnit > 0) {
                   perPallet = rule.perPallet;
-                  units = netVal / rule.kgPerUnit;
-                } else if (!rule && netVal > 0 && palletCfg.defaultRawKgPerPallet > 0) {
+                  units = netKg / rule.kgPerUnit;
+                } else if (!rule && netKg > 0 && palletCfg.defaultRawKgPerPallet > 0) {
                   perPallet = 1;
-                  units = netVal / palletCfg.defaultRawKgPerPallet;
+                  units = netKg / palletCfg.defaultRawKgPerPallet;
                 }
               }
             }
@@ -3165,8 +3174,8 @@
         rows: b.rows,
         filename: fname,
         breakdown: {
-          top_products: Object.entries(b.products).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => [k, Math.round(v * 10) / 10]),
-          top_partners: Object.entries(b.partners).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => [k, Math.round(v * 10) / 10]),
+          top_products: Object.entries(b.products).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, Number(v.toFixed(4))]),
+          top_partners: Object.entries(b.partners).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, Number(v.toFixed(4))]),
           prefixes: Object.fromEntries(Object.entries(b.prefixes).map(([k, v]) => [k, { mt: Math.round(v.mt * 100) / 100, trips: v.weigh.size }])),
         },
       }));
@@ -4879,6 +4888,8 @@
     document.getElementById('edTrips').value = rec.trips ?? '';
     document.getElementById('edPallets').value = rec.pallets ?? '';
     document.getElementById('editMetricMeta').textContent = `目標紀錄：${ym} ｜ ${category} ｜ 口徑：${source}`;
+    const biWrap = document.getElementById('editMetricBiWrap');
+    if (biWrap) biWrap.classList.toggle('hidden', category === 'warehouse');
     document.getElementById('editMetricModal').classList.remove('hidden');
   };
 
@@ -5209,6 +5220,164 @@
     bindUpload('dropZone', 'fileInput', handleFiles);
     bindUpload('mgmtDropZone', 'mgmtFileInput', (files) => handleStructuredFiles(files, 'mgmt'));
     bindUpload('projDropZone', 'projFileInput', (files) => handleStructuredFiles(files, 'proj'));
+
+    // ==================== BI 明細單筆修正 Modal ====================
+    let biEditItems = [];
+    let biEditOrigSum = 0;
+    const biEditModal = document.getElementById('biEditModal');
+    const biEditYmEl = document.getElementById('biEditYm');
+    const biEditTargetEl = document.getElementById('biEditTarget');
+    const biEditRowsEl = document.getElementById('biEditRows');
+    const biEditMetaEl = document.getElementById('biEditMeta');
+    const biEditSumEl = document.getElementById('biEditSumPreview');
+
+    function findEditableBiRecord(ym, category) {
+      const order = { BI_EXCEL: 1, BI_PDF: 2, MANUAL: 3, OFFICIAL_PPT: 4 };
+      const cands = state.metrics
+        .filter((r) => r.ym === ym && r.category === category)
+        .sort((a, b) => (order[a.source] || 9) - (order[b.source] || 9));
+      return cands[0] || null;
+    }
+
+    function updateBiEditSum() {
+      const total = biEditItems.reduce((s, [, v]) => s + (Number(v) || 0), 0);
+      if (biEditSumEl) biEditSumEl.textContent = `(合計 ${fmtNum(total, 1)} MT)`;
+    }
+
+    function renderBiEditRows() {
+      if (!biEditRowsEl) return;
+      if (!biEditItems.length) {
+        biEditRowsEl.innerHTML = '<div class="text-xs text-slate-400 text-center py-4">此月份尚無明細，請點下方「➕ 新增一筆品名 / 客戶」</div>';
+        updateBiEditSum();
+        return;
+      }
+      biEditRowsEl.innerHTML = biEditItems
+        .map(
+          ([name, val], idx) => `
+          <div class="flex items-center gap-2">
+            <input type="text" data-bi-idx="${idx}" data-bi-field="name" value="${String(name || '').replace(/"/g, '&quot;')}"
+              placeholder="品名 / 客戶名稱" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+            <input type="number" step="0.0001" data-bi-idx="${idx}" data-bi-field="val" value="${Number(val) || 0}"
+              placeholder="MT" class="w-28 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-right font-mono text-white" />
+            <span class="text-xs text-slate-400">MT</span>
+            <button type="button" data-bi-div1000="${idx}" title="克誤當公斤：除以 1000 轉成正確 MT" class="px-2 py-1.5 rounded-lg bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 text-xs font-mono">÷1000</button>
+            <button type="button" data-bi-del="${idx}" class="px-2.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 text-xs">✕</button>
+          </div>`
+        )
+        .join('');
+
+      biEditRowsEl.querySelectorAll('input[data-bi-idx]').forEach((inp) => {
+        inp.addEventListener('input', () => {
+          const i = Number(inp.dataset.biIdx);
+          const f = inp.dataset.biField;
+          if (f === 'name') biEditItems[i][0] = inp.value;
+          else {
+            biEditItems[i][1] = Number(inp.value) || 0;
+            updateBiEditSum();
+          }
+        });
+      });
+      biEditRowsEl.querySelectorAll('button[data-bi-div1000]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.dataset.biDiv1000);
+          biEditItems[i][1] = Number(((Number(biEditItems[i][1]) || 0) / 1000).toFixed(4));
+          renderBiEditRows();
+        });
+      });
+      biEditRowsEl.querySelectorAll('button[data-bi-del]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          biEditItems.splice(Number(btn.dataset.biDel), 1);
+          renderBiEditRows();
+        });
+      });
+      updateBiEditSum();
+    }
+
+    function loadBiEditSelection() {
+      const ym = biEditYmEl.value;
+      const [category, field] = biEditTargetEl.value.split('|');
+      const rec = findEditableBiRecord(ym, category);
+      const list = rec?.breakdown?.[field];
+      biEditItems = Array.isArray(list) ? list.map(([k, v]) => [String(k), Number(v) || 0]) : [];
+      biEditOrigSum = biEditItems.reduce((s, [, v]) => s + (Number(v) || 0), 0);
+      biEditMetaEl.textContent = rec
+        ? `來源口徑：${rec.source}｜目前月總噸數：${fmtNum(rec.mt || 0, 1)} MT｜明細筆數：${biEditItems.length} 筆`
+        : '此月份尚無對應紀錄，儲存時將自動建立 BI_EXCEL 紀錄。';
+      renderBiEditRows();
+    }
+
+    function openBiEditModalFor(targetYm, targetCategory) {
+      const yms = [...new Set(state.metrics.map((r) => r.ym).filter(Boolean))].sort().reverse();
+      if (!yms.length) {
+        showToast('目前尚無任何月份資料可編輯', 'error');
+        return;
+      }
+      biEditYmEl.innerHTML = yms.map((ym) => `<option value="${ym}">${ym}</option>`).join('');
+      biEditYmEl.value = targetYm && yms.includes(targetYm) ? targetYm : yms[0];
+      if (targetCategory === 'outbound') biEditTargetEl.value = 'outbound|top_products';
+      else if (targetCategory === 'inbound') biEditTargetEl.value = 'inbound|top_products';
+      loadBiEditSelection();
+      biEditModal.classList.remove('hidden');
+    }
+
+    function openBiEditModal() {
+      const yms = [...new Set(state.metrics.map((r) => r.ym).filter(Boolean))].sort().reverse();
+      const withBd = yms.find((ym) => {
+        const r = findEditableBiRecord(ym, 'inbound');
+        return r && Array.isArray(r.breakdown?.top_products) && r.breakdown.top_products.length > 0;
+      });
+      openBiEditModalFor(withBd || yms[0], 'inbound');
+    }
+
+    document.getElementById('btnJumpBiEditFromMetric')?.addEventListener('click', () => {
+      const ym = document.getElementById('edYm')?.value;
+      const cat = document.getElementById('edCat')?.value;
+      closeEditMetricModal();
+      openBiEditModalFor(ym, cat);
+    });
+
+    document.getElementById('btnEditBiBreakdown')?.addEventListener('click', openBiEditModal);
+    document.getElementById('btnBiEditClose')?.addEventListener('click', () => biEditModal.classList.add('hidden'));
+    document.getElementById('btnBiEditCancel')?.addEventListener('click', () => biEditModal.classList.add('hidden'));
+    biEditYmEl?.addEventListener('change', loadBiEditSelection);
+    biEditTargetEl?.addEventListener('change', loadBiEditSelection);
+    document.getElementById('btnBiEditAdd')?.addEventListener('click', () => {
+      biEditItems.push(['', 0]);
+      renderBiEditRows();
+    });
+    document.getElementById('btnBiEditSave')?.addEventListener('click', async () => {
+      const ym = biEditYmEl.value;
+      const [category, field] = biEditTargetEl.value.split('|');
+      const merged = new Map();
+      biEditItems.forEach(([k, v]) => {
+        const name = String(k || '').trim();
+        const num = Number(v);
+        if (!name || !Number.isFinite(num)) return;
+        merged.set(name, Number(((merged.get(name) || 0) + num).toFixed(4)));
+      });
+      const cleaned = Array.from(merged.entries()).sort((a, b) => b[1] - a[1]);
+
+      let rec = findEditableBiRecord(ym, category);
+      if (!rec) {
+        rec = { ym, category, source: 'BI_EXCEL', mt: 0, trips: 0, pallets: null, rows: cleaned.length, breakdown: {} };
+        state.metrics.push(rec);
+      }
+      rec.breakdown = { ...(rec.breakdown || {}), [field]: cleaned };
+      if (document.getElementById('biEditRecalcMt')?.checked) {
+        const newSum = cleaned.reduce((s, [, v]) => s + v, 0);
+        const delta = newSum - biEditOrigSum;
+        if (Number(rec.mt || 0) > 0 && biEditOrigSum > 0) {
+          rec.mt = Math.max(0, Number((Number(rec.mt) + delta).toFixed(2)));
+        } else {
+          rec.mt = Number(newSum.toFixed(2));
+        }
+      }
+      saveLocalState();
+      await pushMetricsBatch([rec], rec.breakdown?._filename || 'MANUAL_EDIT');
+      biEditModal.classList.add('hidden');
+      renderAll();
+      showToast(`✅ 已更新 ${ym} ${category === 'inbound' ? '進貨' : '出貨'}明細並同步雲端 D1`);
+    });
 
     initPwa();
     applyTheme(localStorage.getItem(STORAGE_KEYS.THEME) || 'dark', false);
