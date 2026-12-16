@@ -37,24 +37,207 @@
       { id: "溶七", plantId: "plant2", enabled: false, flow: 1.5, yieldRate: 91.5, source: "TK618", scrap: "TK613", autoSwitch: false }
     ];
 
-    // 預設真實儲槽號碼
+    // 預設真實儲槽號碼 (含滿槽容積 capacity 單位: kL，依 IPA 比重 0.78 換算滿槽重量 T)
+    const DEFAULT_IPA_SG = 0.78;
     const DEFAULT_TANKS = [
-      { id: "TK604A", plantId: "plant1", name: "TK604A 原料槽 (一廠池 1)", type: "SUPPLY", isSharedPool: true, color: "blue", defaultInit: 300 },
-      { id: "TK604B", plantId: "plant1", name: "TK604B 原料槽 (一廠池 2)", type: "SUPPLY", isSharedPool: true, color: "indigo", defaultInit: 250 },
-      { id: "TK696",  plantId: "plant1", name: "TK696 原料槽 (一廠池 3)", type: "SUPPLY", isSharedPool: true, color: "sky", defaultInit: 200 },
-      { id: "TK697",  plantId: "plant1", name: "TK697 原料槽 (一廠池 4)", type: "SUPPLY", isSharedPool: true, color: "cyan", defaultInit: 180 },
-      { id: "TK693",  plantId: "plant1", name: "TK693 原料槽 (一廠池 5)", type: "SUPPLY", isSharedPool: true, color: "teal", defaultInit: 150 },
-      { id: "TK652",  plantId: "plant1", name: "TK652 下腳料槽 (一廠)", type: "SCRAP", canRecycle: false, color: "emerald", defaultInit: 100 },
+      { id: "TK604A", plantId: "plant1", name: "TK604A 原料槽 (一廠池 1)", type: "SUPPLY", isSharedPool: true, color: "blue", defaultInit: 300, capacity: 500 },
+      { id: "TK604B", plantId: "plant1", name: "TK604B 原料槽 (一廠池 2)", type: "SUPPLY", isSharedPool: true, color: "indigo", defaultInit: 250, capacity: 500 },
+      { id: "TK696",  plantId: "plant1", name: "TK696 原料槽 (一廠池 3)", type: "SUPPLY", isSharedPool: true, color: "sky", defaultInit: 200, capacity: 300 },
+      { id: "TK697",  plantId: "plant1", name: "TK697 原料槽 (一廠池 4)", type: "SUPPLY", isSharedPool: true, color: "cyan", defaultInit: 180, capacity: 300 },
+      { id: "TK693",  plantId: "plant1", name: "TK693 原料槽 (一廠池 5)", type: "SUPPLY", isSharedPool: true, color: "teal", defaultInit: 150, capacity: 300 },
+      { id: "TK652",  plantId: "plant1", name: "TK652 下腳料槽 (一廠)", type: "SCRAP", canRecycle: false, color: "emerald", defaultInit: 100, capacity: 200 },
 
-      { id: "TK617", plantId: "plant2", name: "TK617 原料槽 (LG)", type: "SUPPLY", isSharedPool: false, color: "blue", defaultInit: 335 },
-      { id: "TK618", plantId: "plant2", name: "TK618 原料槽 (日本)", type: "SUPPLY", isSharedPool: false, color: "indigo", defaultInit: 150 },
-      { id: "TK611", plantId: "plant2", name: "TK611 下腳料槽 (可回吃 🔄)", type: "SCRAP", canRecycle: true, color: "emerald", defaultInit: 100 },
-      { id: "TK613", plantId: "plant2", name: "TK613 下腳料槽 (不可回吃 ⛔)", type: "SCRAP", canRecycle: false, color: "teal", defaultInit: 100 }
+      { id: "TK617", plantId: "plant2", name: "TK617 原料槽 (LG)", type: "SUPPLY", isSharedPool: false, color: "blue", defaultInit: 335, capacity: 800 },
+      { id: "TK618", plantId: "plant2", name: "TK618 原料槽 (日本)", type: "SUPPLY", isSharedPool: false, color: "indigo", defaultInit: 150, capacity: 500 },
+      { id: "TK611", plantId: "plant2", name: "TK611 下腳料槽 (可回吃 🔄)", type: "SCRAP", canRecycle: true, color: "emerald", defaultInit: 100, capacity: 200 },
+      { id: "TK613", plantId: "plant2", name: "TK613 下腳料槽 (不可回吃 ⛔)", type: "SCRAP", canRecycle: false, color: "teal", defaultInit: 100, capacity: 200 }
     ];
 
     const DEFAULT_TANK_INITS = {
       TK604A: 300, TK604B: 250, TK696: 200, TK697: 180, TK693: 150, TK652: 100, TK617: 335, TK618: 150, TK611: 100, TK613: 100
     };
+
+    // 🫧 儲槽液位視覺化卡片元件 (圓形波浪液位計 + 狀態警戒 + 空槽/滿槽時間預測，含 IPA 比重換算)
+    function TankLiquidCard({ tank, dayData, baseDate, safetyStock, unit, sg }) {
+      const effectiveSG = (sg && sg > 0) ? Number(sg) : DEFAULT_IPA_SG;
+      const capacityKL = Math.max(1, Number(tank.capacity) || (tank.type === 'SUPPLY' ? 500 : 200));
+      const maxTons = capacityKL * effectiveSG; // 滿槽重量 (T) = 容積 (kL) × 比重
+      const currentVal = dayData ? Number(dayData.end) : 0;
+      const safeCurrent = Math.max(0, currentVal);
+      const remainCap = Math.max(0, maxTons - safeCurrent);
+      const rawPct = (safeCurrent / maxTons) * 100;
+      const clampedPct = Math.min(100, Math.max(0, rawPct));
+
+      // 依儲槽類別計算每小時變化速率 (公噸/小時)
+      const isSupply = tank.type === 'SUPPLY';
+      const dailyRate = dayData
+        ? (isSupply ? (Number(dayData.use) || 0) : (Number(dayData.autoIn) || 0))
+        : 0;
+      const hourlyRate = dailyRate / 24;
+
+      let hoursLeft = null;
+      let targetTimeStr = '';
+      let targetDateStr = '';
+      if (hourlyRate > 0.0001) {
+        hoursLeft = isSupply ? (safeCurrent / hourlyRate) : (remainCap / hourlyRate);
+        const projected = new Date(baseDate.getTime() + hoursLeft * 3600 * 1000);
+        const mm = String(projected.getMonth() + 1).padStart(2, '0');
+        const dd = String(projected.getDate()).padStart(2, '0');
+        const hh = String(projected.getHours()).padStart(2, '0');
+        const min = String(projected.getMinutes()).padStart(2, '0');
+        targetDateStr = `${mm}/${dd}`;
+        targetTimeStr = `${hh}:${min}`;
+      }
+
+      // 警戒狀態判定 (critical 紅 / warning 黃 / normal 白)
+      let status = 'normal';
+      if (isSupply) {
+        if (currentVal < (safetyStock || 50) || (hoursLeft !== null && hoursLeft < 24)) {
+          status = 'critical';
+        } else if (hoursLeft !== null && hoursLeft < 72) {
+          status = 'warning';
+        }
+      } else {
+        if (clampedPct >= 85 || (hoursLeft !== null && hoursLeft < 12)) {
+          status = 'critical';
+        } else if (clampedPct >= 70 || (hoursLeft !== null && hoursLeft < 24)) {
+          status = 'warning';
+        }
+      }
+
+      const cardTheme = {
+        critical: 'bg-[#fdf0f0] border-red-200 border-l-red-700',
+        warning:  'bg-[#fdf6e4] border-amber-200 border-l-amber-600',
+        normal:   'bg-white border-slate-200 border-l-[#c86432]'
+      }[status];
+
+      const hourColor = {
+        critical: 'text-red-700',
+        warning:  'text-amber-700',
+        normal:   'text-slate-900'
+      }[status];
+
+      const formatQty = (tons) => {
+        if (unit === 'kg') {
+          return `${Math.round(tons * 1000).toLocaleString()} kg`;
+        }
+        return `${(Math.round(tons * 10) / 10).toLocaleString()} T`;
+      };
+
+      // 解析括號內的補充標籤 (例如 LG、日本、一廠池 1、可回吃)
+      const tagMatch = tank.name.match(/\(([^)]+)\)/);
+      const tagText = tagMatch ? tagMatch[1] : (tank.isSharedPool ? '一廠共用池' : '');
+      const plantLabel = (tank.plantId || 'plant1') === 'plant1' ? '一廠' : '二廠';
+      const subLabel = `${plantLabel} ${isSupply ? '原料' : '下腳料'}`;
+
+      // 圓形液位波浪 SVG 座標 (圓內有效區 y=10 ~ y=110)
+      const waveY = 110 - (clampedPct / 100) * 100;
+      const pctDisplay = clampedPct === 0 ? '0.0%' : `${Math.round(clampedPct)}%`;
+      const clipId = `tank-clip-${tank.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+      return (
+        <div className={`rounded-xl border border-l-[5px] shadow-sm hover:shadow-md transition-all p-3.5 flex flex-col justify-between min-h-[305px] ${cardTheme}`}>
+          {/* 頂部槽號與標籤 */}
+          <div>
+            <div className="flex items-baseline justify-between gap-1">
+              <div className="text-base font-black text-slate-900 tracking-tight leading-tight">{tank.id}</div>
+              <div className="text-[10px] font-bold text-slate-400" title={`容積 ${capacityKL} kL × 比重 ${effectiveSG} = 滿槽 ${Math.round(maxTons * 10) / 10} T`}>
+                {capacityKL} kL ({Math.round(maxTons)}T)
+              </div>
+            </div>
+            <div className="text-xs text-slate-500 font-medium mt-0.5">{subLabel}</div>
+            <div className="text-xs font-bold text-[#2b7a9b] mt-0.5 min-h-[18px] truncate" title={tagText}>
+              {tagText}
+            </div>
+          </div>
+
+          {/* 圓形波浪液位計 */}
+          <div className="my-2 flex justify-center">
+            <svg viewBox="0 0 120 120" className="w-28 h-28 drop-shadow-xs">
+              <defs>
+                <clipPath id={clipId}>
+                  <circle cx="60" cy="60" r="49" />
+                </clipPath>
+              </defs>
+              {/* 外圓底色與邊框 */}
+              <circle cx="60" cy="60" r="52" fill="#ffffff" stroke="#525a65" strokeWidth="2.5" />
+              {/* 內部液位波浪 */}
+              <g clipPath={`url(#${clipId})`}>
+                {clampedPct > 0.1 && (
+                  clampedPct >= 99.5 ? (
+                    <rect x="0" y="0" width="120" height="120" fill="#5da6bf" />
+                  ) : (
+                    <path
+                      d={`M -10 ${waveY} Q 25 ${waveY - 6}, 60 ${waveY} T 130 ${waveY} L 130 125 L -10 125 Z`}
+                      fill="#5da6bf"
+                    />
+                  )
+                )}
+              </g>
+              {/* 中央百分比文字 (白邊防撞色) */}
+              <text
+                x="60"
+                y="67"
+                textAnchor="middle"
+                fontSize="23"
+                fontWeight="800"
+                fill="#1e293b"
+                stroke="#ffffff"
+                strokeWidth="4.5"
+                style={{ paintOrder: 'stroke' }}
+              >
+                {pctDisplay}
+              </text>
+            </svg>
+          </div>
+
+          {/* 存量與可裝空間 */}
+          <div className="space-y-1.5 border-t border-slate-200/70 pt-2">
+            <div>
+              <div className={`text-[11px] font-bold ${isSupply && status === 'normal' ? 'text-[#c85a28]' : 'text-slate-500'}`}>
+                {isSupply ? '剩餘可使用' : '質量'}
+              </div>
+              <div className={`text-right text-sm font-black tabular-nums ${currentVal < 0 ? 'text-red-600' : (isSupply && status === 'normal' ? 'text-[#c85a28]' : 'text-slate-800')}`}>
+                {formatQty(currentVal)}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] font-bold text-slate-500">
+                {isSupply ? '可裝(估)' : '可裝'}
+              </div>
+              <div className="text-right text-sm font-black tabular-nums text-[#3585a3]">
+                {formatQty(remainCap)}
+              </div>
+            </div>
+          </div>
+
+          {/* 空槽 / 滿槽倒數預測 */}
+          <div className="mt-2.5 pt-2 border-t border-slate-200/70">
+            {hoursLeft !== null ? (
+              <div>
+                <div className={`text-2xl font-black tracking-tight tabular-nums leading-none ${hourColor}`}>
+                  {hoursLeft.toFixed(1)} <span className="text-base font-bold">h</span>
+                </div>
+                <div className="text-xs text-slate-600 font-bold mt-1 tabular-nums">
+                  ≈ {(hoursLeft / 24).toFixed(1)} 天
+                </div>
+                <div className="text-[11px] text-slate-500 font-mono mt-0.5 leading-tight">
+                  <div>{isSupply ? '空槽' : '滿槽'} {targetDateStr}</div>
+                  <div>{targetTimeStr}</div>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div className="text-lg font-black text-slate-400 leading-none">待機中</div>
+                <div className="text-[11px] text-slate-400 mt-1.5">
+                  {isSupply ? '當日無製程耗用' : '當日無下腳料進料'}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
 
     function IPASystemApp() {
       const [isDataLoaded, setIsDataLoaded] = useState(false);
@@ -65,8 +248,14 @@
       const [selectedArchive, setSelectedArchive] = useState('');
       const [isRestoring, setIsRestoring] = useState(false);
 
-      // 第一層大分頁：("plant1" | "plant2" | "config")
+      // 第一層大分頁：("plant1" | "plant2" | "visual" | "config")
       const [activePlantId, setActivePlantId] = useState("plant1");
+
+      // 🫧 液位視覺化看板專屬狀態
+      const [visualPlantFilter, setVisualPlantFilter] = useState("all");
+      const [visualUnit, setVisualUnit] = useState("kg");
+      const [visualDayIdx, setVisualDayIdx] = useState(() => Math.max(0, new Date().getDate() - 1));
+      const [ipaSG, setIpaSG] = useState(DEFAULT_IPA_SG);
 
       // 全域動態儲槽清單與產線清單
       const [tanksList, setTanksList] = useState(DEFAULT_TANKS);
@@ -129,6 +318,7 @@
       const [newTankIsShared, setNewTankIsShared] = useState(true);
       const [newTankCanRecycle, setNewTankCanRecycle] = useState(false);
       const [newTankInit, setNewTankInit] = useState(150);
+      const [newTankCapacity, setNewTankCapacity] = useState(500);
 
       // 從 GAS 雲端載入資料
       const fetchAllData = () => {
@@ -156,11 +346,20 @@
 
       const applyDataToState = (data) => {
         if (data.safetyStock !== undefined) setSafetyStock(Number(data.safetyStock) || 50);
+        if (data.ipaSG !== undefined && Number(data.ipaSG) > 0) setIpaSG(Number(data.ipaSG));
         if (data.calcMode) setCalcMode(data.calcMode);
 
         let loadedTanks = data.tanksList;
         if (!loadedTanks || !Array.isArray(loadedTanks) || loadedTanks.some(t => t.id === 'TK617' && t.plantId === 'plant1')) {
           loadedTanks = DEFAULT_TANKS;
+        } else {
+          loadedTanks = loadedTanks.map(t => {
+            const def = DEFAULT_TANKS.find(d => d.id === t.id);
+            return {
+              ...t,
+              capacity: t.capacity !== undefined ? Number(t.capacity) : (def ? def.capacity : (t.type === 'SUPPLY' ? 500 : 200))
+            };
+          });
         }
         setTanksList(loadedTanks);
 
@@ -182,7 +381,7 @@
       }, []);
 
       const getCurrentPayload = () => ({
-        safetyStock, calcMode, tanksList, lines, tankInits, manualGridData, salesPlanData
+        safetyStock, ipaSG, calcMode, tanksList, lines, tankInits, manualGridData, salesPlanData
       });
 
       const handleSave = () => {
@@ -203,7 +402,7 @@
         if (!isDataLoaded || isRestoring) return;
         const timer = setTimeout(handleSave, 2000);
         return () => clearTimeout(timer);
-      }, [safetyStock, calcMode, tanksList, lines, tankInits, manualGridData, salesPlanData]);
+      }, [safetyStock, ipaSG, calcMode, tanksList, lines, tankInits, manualGridData, salesPlanData]);
 
       // 快照備份
       const handleArchiveOnly = () => {
@@ -265,6 +464,12 @@
         setTanksList(prev => prev.map(t => t.id === tId ? { ...t, canRecycle: !t.canRecycle } : t));
       };
 
+      // 更新儲槽滿槽容量 (T)
+      const updateTankCapacity = (tId, val) => {
+        const num = parseFloat(val);
+        setTanksList(prev => prev.map(t => t.id === tId ? { ...t, capacity: isNaN(num) ? 0 : Math.max(1, num) } : t));
+      };
+
       // 新增儲槽處理
       const handleAddTank = () => {
         if (!newTankId.trim()) return alert("請輸入儲槽代號！");
@@ -282,7 +487,8 @@
           isSharedPool: (newTankPlantId === 'plant1' && newTankType === 'SUPPLY') ? newTankIsShared : false,
           canRecycle: newTankType === 'SCRAP' ? newTankCanRecycle : false,
           color: randomColor,
-          defaultInit: parseFloat(newTankInit) || 100
+          defaultInit: parseFloat(newTankInit) || 100,
+          capacity: Math.max(1, parseFloat(newTankCapacity) || (newTankType === 'SUPPLY' ? 500 : 200))
         };
 
         setTanksList([...tanksList, newTank]);
@@ -302,7 +508,7 @@
 
       // 開啟新增產線 Modal
       const openAddLineModal = () => {
-        const defaultP = activePlantId === 'config' ? 'plant1' : activePlantId;
+        const defaultP = (activePlantId === 'config' || activePlantId === 'visual') ? 'plant1' : activePlantId;
         setNewLinePlantId(defaultP);
         const plantSupplyTanks = tanksList.filter(t => t.plantId === defaultP && t.type === 'SUPPLY');
         const plantScrapTanks = tanksList.filter(t => t.plantId === defaultP && t.type === 'SCRAP');
@@ -390,13 +596,13 @@
 
       // 當前廠區的原料槽選單
       const currentPlantSupplyTanks = useMemo(() => {
-        const targetP = activePlantId === 'config' ? newLinePlantId : activePlantId;
+        const targetP = (activePlantId === 'config' || activePlantId === 'visual') ? newLinePlantId : activePlantId;
         return tanksList.filter(t => (t.plantId || 'plant1') === targetP && t.type === 'SUPPLY');
       }, [tanksList, activePlantId, newLinePlantId]);
 
       // 當前廠區的下腳料槽選單
       const currentPlantScrapTanks = useMemo(() => {
-        const targetP = activePlantId === 'config' ? newLinePlantId : activePlantId;
+        const targetP = (activePlantId === 'config' || activePlantId === 'visual') ? newLinePlantId : activePlantId;
         return tanksList.filter(t => (t.plantId || 'plant1') === targetP && t.type === 'SCRAP');
       }, [tanksList, activePlantId, newLinePlantId]);
 
@@ -737,14 +943,14 @@
               </div>
             </div>
 
-            {/* 🌟 第一層大分頁：廠區切換 與 ⚙️ 儲槽與產線自由設定頁 */}
-            <div className="flex justify-between items-center border-b-2 border-slate-300 pb-1">
-              <div className="flex space-x-3">
+            {/* 🌟 第一層大分頁：廠區切換、🫧 液位視覺化看板 與 ⚙️ 儲槽與產線自由設定頁 */}
+            <div className="flex flex-wrap justify-between items-center gap-2 border-b-2 border-slate-300 pb-1">
+              <div className="flex flex-wrap gap-2">
                 {PLANTS.map(plant => (
                   <button
                     key={plant.id}
                     onClick={() => setActivePlantId(plant.id)}
-                    className={`px-6 py-3 font-black text-sm rounded-t-xl transition-all flex items-center space-x-2 shadow-sm ${activePlantId === plant.id ? 'bg-blue-700 text-white shadow-md scale-105' : 'bg-white text-slate-600 hover:bg-slate-200 border border-slate-300'}`}
+                    className={`px-5 py-3 font-black text-sm rounded-t-xl transition-all flex items-center space-x-2 shadow-sm ${activePlantId === plant.id ? 'bg-blue-700 text-white shadow-md scale-105' : 'bg-white text-slate-600 hover:bg-slate-200 border border-slate-300'}`}
                   >
                     <span className="text-base">{plant.name}</span>
                     <span className="text-[10px] bg-slate-800 text-white px-2 py-0.5 rounded-full font-normal">
@@ -752,6 +958,16 @@
                     </span>
                   </button>
                 ))}
+
+                <button
+                  onClick={() => setActivePlantId('visual')}
+                  className={`px-5 py-3 font-black text-sm rounded-t-xl transition-all flex items-center space-x-2 shadow-sm ${activePlantId === 'visual' ? 'bg-cyan-700 text-white shadow-md scale-105' : 'bg-white text-cyan-800 hover:bg-cyan-50 border border-cyan-300'}`}
+                >
+                  <span className="text-base">🫧 液位視覺化看板</span>
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${activePlantId === 'visual' ? 'bg-cyan-900 text-cyan-100' : 'bg-cyan-100 text-cyan-800'}`}>
+                    圖形監控
+                  </span>
+                </button>
               </div>
 
               <button
@@ -762,8 +978,204 @@
               </button>
             </div>
 
-            {/* ⚙️ 儲槽與產線維護視圖 (Config Tab View) */}
-            {activePlantId === 'config' ? (
+            {/* 🫧 液位視覺化看板視圖 (Visual Tank Dashboard View) */}
+            {activePlantId === 'visual' ? (() => {
+              const safeDayIdx = Math.min(Math.max(0, visualDayIdx), activeMonthObj.daysCount - 1);
+              const nowRef = new Date();
+              const isSelectedToday = (
+                activeMonthObj.year === nowRef.getFullYear() &&
+                activeMonthObj.month === (nowRef.getMonth() + 1) &&
+                (safeDayIdx + 1) === nowRef.getDate()
+              );
+              const baseDate = isSelectedToday
+                ? nowRef
+                : new Date(activeMonthObj.year, activeMonthObj.month - 1, safeDayIdx + 1, 8, 0, 0);
+
+              const plantGroups = visualPlantFilter === 'all'
+                ? PLANTS
+                : PLANTS.filter(p => p.id === visualPlantFilter);
+
+              return (
+                <div className="space-y-4">
+                  {/* 頂部控制條：月份、廠區篩選、檢視日期、單位切換 */}
+                  <div className="bg-white p-4 rounded-xl shadow border space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      {/* 月份切換 */}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-bold text-slate-500 mr-1">📅 月份：</span>
+                        {monthsList.map(m => (
+                          <button
+                            key={m.key}
+                            onClick={() => setActiveMonthKey(m.key)}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${activeMonthKey === m.key ? 'bg-cyan-700 text-white shadow' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                          >
+                            {m.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* 廠區篩選 */}
+                      <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg">
+                        {[
+                          { id: 'all', label: '🏭 全部廠區' },
+                          { id: 'plant1', label: '彰濱一廠' },
+                          { id: 'plant2', label: '彰濱二廠' }
+                        ].map(opt => (
+                          <button
+                            key={opt.id}
+                            onClick={() => setVisualPlantFilter(opt.id)}
+                            className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${visualPlantFilter === opt.id ? 'bg-white text-cyan-800 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* 比重、單位切換 & 調整槽容 */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex items-center gap-1 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
+                          <span className="text-[11px] font-bold text-amber-800">⚖️ IPA 比重：</span>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0.1"
+                            max="2.0"
+                            value={ipaSG}
+                            onChange={(e) => {
+                              const v = parseFloat(e.target.value);
+                              if (!isNaN(v) && v > 0) setIpaSG(v);
+                            }}
+                            className="w-14 bg-white border border-amber-300 rounded px-1 py-0.5 text-center text-xs font-black text-amber-900 focus:outline-none"
+                          />
+                        </div>
+                        <div className="flex items-center bg-slate-100 p-1 rounded-lg">
+                          <button
+                            onClick={() => setVisualUnit('kg')}
+                            className={`px-2.5 py-1 rounded text-xs font-bold transition-all ${visualUnit === 'kg' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+                          >
+                            公斤 (kg)
+                          </button>
+                          <button
+                            onClick={() => setVisualUnit('T')}
+                            className={`px-2.5 py-1 rounded text-xs font-bold transition-all ${visualUnit === 'T' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+                          >
+                            公噸 (T)
+                          </button>
+                        </div>
+                        <button
+                          onClick={() => setActivePlantId('config')}
+                          className="px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-lg text-xs font-bold transition-all"
+                          title="前往設定各儲槽滿槽容量"
+                        >
+                          ⚙️ 調整槽容
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 日期時間軸滑桿 + 前後一日切換 */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-slate-600">🕒 預估檢視日：</span>
+                        <button
+                          onClick={() => setVisualDayIdx(Math.max(0, safeDayIdx - 1))}
+                          disabled={safeDayIdx <= 0}
+                          className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 rounded font-bold text-xs text-slate-700"
+                        >
+                          ◀ 前一日
+                        </button>
+                        <select
+                          value={safeDayIdx}
+                          onChange={(e) => setVisualDayIdx(Number(e.target.value))}
+                          className="px-3 py-1 bg-cyan-50 border border-cyan-300 text-cyan-900 rounded font-black text-xs focus:outline-none"
+                        >
+                          {Array.from({ length: activeMonthObj.daysCount }, (_, i) => {
+                            const d = new Date(activeMonthObj.year, activeMonthObj.month - 1, i + 1);
+                            const wk = ['日','一','二','三','四','五','六'][d.getDay()];
+                            return (
+                              <option key={i} value={i}>
+                                {activeMonthObj.month}/{i + 1} (週{wk})
+                              </option>
+                            );
+                          })}
+                        </select>
+                        <button
+                          onClick={() => setVisualDayIdx(Math.min(activeMonthObj.daysCount - 1, safeDayIdx + 1))}
+                          disabled={safeDayIdx >= activeMonthObj.daysCount - 1}
+                          className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 rounded font-bold text-xs text-slate-700"
+                        >
+                          後一日 ▶
+                        </button>
+                      </div>
+
+                      <div className="flex-1 min-w-[180px] max-w-md flex items-center gap-2">
+                        <span className="text-[11px] font-bold text-slate-400">1日</span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={activeMonthObj.daysCount - 1}
+                          value={safeDayIdx}
+                          onChange={(e) => setVisualDayIdx(Number(e.target.value))}
+                          className="w-full accent-cyan-600 cursor-pointer"
+                        />
+                        <span className="text-[11px] font-bold text-slate-400">{activeMonthObj.daysCount}日</span>
+                      </div>
+
+                      {/* 狀態圖例 */}
+                      <div className="flex items-center gap-3 text-[11px] font-bold text-slate-600">
+                        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-red-600 inline-block"></span>緊急警戒</span>
+                        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span>預警留意</span>
+                        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-[#c86432] inline-block"></span>正常運作</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 依廠區分組呈現儲槽液位卡片 */}
+                  {plantGroups.map(plant => {
+                    const pTanks = tanksList.filter(t => (t.plantId || 'plant1') === plant.id);
+                    const pLines = lines.filter(l => (l.plantId || 'plant1') === plant.id && l.enabled);
+                    return (
+                      <div key={plant.id} className="bg-white/80 p-4 rounded-xl shadow border border-slate-200 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                          <div className="flex items-center gap-2">
+                            <h2 className="text-sm font-black text-slate-800">{plant.name}</h2>
+                            <span className="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-bold">
+                              共 {pTanks.length} 槽
+                            </span>
+                            <span className="text-[11px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-bold">
+                              運轉中產線：{pLines.length > 0 ? pLines.map(l => `${l.id}(${l.flow}T/h)`).join('、') : '無'}
+                            </span>
+                          </div>
+                          <button
+                            onClick={() => setActivePlantId(plant.id)}
+                            className="text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline"
+                          >
+                            📊 切回 {plant.id === 'plant1' ? '一廠' : '二廠'} 數字預估表 →
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+                          {pTanks.map(tank => {
+                            const monthTankArr = (calculatedData.result[activeMonthKey] && calculatedData.result[activeMonthKey][tank.id]) || [];
+                            const dayData = monthTankArr[safeDayIdx] || null;
+                            return (
+                              <TankLiquidCard
+                                key={tank.id}
+                                tank={tank}
+                                dayData={dayData}
+                                baseDate={baseDate}
+                                safetyStock={safetyStock}
+                                unit={visualUnit}
+                                sg={ipaSG}
+                              />
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })() : activePlantId === 'config' ? (
               <div className="space-y-4">
                 
                 {/* 1. 儲槽管理卡片 */}
@@ -791,6 +1203,7 @@
                           <th className="p-2.5">一廠共用池?</th>
                           <th className="p-2.5">下腳料允許回吃?</th>
                           <th className="p-2.5">初始庫存 (T)</th>
+                          <th className="p-2.5">滿槽容積 (kL / 比重 {ipaSG})</th>
                           <th className="p-2.5">操作</th>
                         </tr>
                       </thead>
@@ -843,6 +1256,20 @@
                             </td>
                             <td className="p-2.5 font-bold text-slate-800">
                               {tankInits[t.id] !== undefined ? tankInits[t.id] : t.defaultInit} T
+                            </td>
+                            <td className="p-2.5">
+                              <div className="inline-flex items-center gap-1.5">
+                                <input
+                                  type="number"
+                                  min="1"
+                                  value={t.capacity !== undefined ? t.capacity : (t.type === 'SUPPLY' ? 500 : 200)}
+                                  onChange={(e) => updateTankCapacity(t.id, e.target.value)}
+                                  className="w-20 p-1 border border-slate-300 rounded text-center font-bold text-cyan-800 bg-cyan-50/50 focus:outline-none focus:border-cyan-500"
+                                />
+                                <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">
+                                  kL (≈ {Math.round((t.capacity !== undefined ? t.capacity : (t.type === 'SUPPLY' ? 500 : 200)) * ipaSG)}T)
+                                </span>
+                              </div>
                             </td>
                             <td className="p-2.5">
                               <button onClick={() => handleDeleteTank(t.id)} className="bg-red-50 hover:bg-red-100 text-red-600 px-3 py-1 rounded text-xs font-bold border border-red-200">
@@ -1605,14 +2032,26 @@
                     </div>
                   )}
 
-                  <div>
-                    <label className="block font-bold mb-1">預設初始庫存 (T)</label>
-                    <input 
-                      type="number" 
-                      value={newTankInit} 
-                      onChange={e => setNewTankInit(e.target.value)}
-                      className="w-full p-2 border rounded font-bold text-center"
-                    />
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-bold mb-1">預設初始庫存 (T)</label>
+                      <input 
+                        type="number" 
+                        value={newTankInit} 
+                        onChange={e => setNewTankInit(e.target.value)}
+                        className="w-full p-2 border rounded font-bold text-center"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold mb-1">滿槽容積 (kL，約 {Math.round((parseFloat(newTankCapacity) || 0) * ipaSG)} T)</label>
+                      <input 
+                        type="number" 
+                        min="1"
+                        value={newTankCapacity} 
+                        onChange={e => setNewTankCapacity(e.target.value)}
+                        className="w-full p-2 border rounded font-bold text-center"
+                      />
+                    </div>
                   </div>
                 </div>
 
