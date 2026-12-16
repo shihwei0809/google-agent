@@ -422,7 +422,7 @@ function initPad(key, canvasId) {
   const move = e => {
     if (!down) return; e.preventDefault();
     const p = pt(e);
-    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = canvas.width >= 600 ? 4 : 2.5; ctx.lineCap = 'round';
     ctx.lineTo(p.x, p.y); ctx.stroke();
   };
   const end = () => { down = false; if (key.startsWith('stage1_')) validateCheckForm(); };
@@ -448,6 +448,90 @@ function drawDemoSig(key, label = '示範簽名') {
     if (key.startsWith('stage1_')) validateCheckForm();
   };
   img.src = makeDemoSig(label);
+}
+
+// 放大手寫簽名板 Modal
+let activeSigModal = null;
+
+function openSigModal(opts) {
+  activeSigModal = opts;
+  const titleEl = document.getElementById('sig-modal-title');
+  const saveVaultBtn = document.getElementById('sig-modal-save-vault-btn');
+  const confirmBtn = document.getElementById('sig-modal-confirm-btn');
+  const modal = document.getElementById('sig-modal');
+  if (!modal) return;
+
+  if (titleEl) titleEl.textContent = `✍️ ${opts.label || '人員'} — 放大手寫簽名`;
+  if (saveVaultBtn) saveVaultBtn.classList.toggle('hidden', !(opts.mode === 'review' && opts.vaultKey));
+  if (confirmBtn) confirmBtn.textContent = opts.mode === 'review' ? '✅ 確認並完成簽核' : '✅ 套用簽名';
+
+  modal.classList.remove('hidden');
+  initPad('modal_sig', 'sig-modal-canvas');
+  pads['modal_sig'].clear();
+
+  // 若原小畫布已有筆跡，帶入放大畫布供檢視或續簽
+  const srcPad = opts.padKey && pads[opts.padKey];
+  if (srcPad && !srcPad.isEmpty()) {
+    const img = new Image();
+    img.onload = () => {
+      pads['modal_sig'].ctx.drawImage(img, 0, 0, pads['modal_sig'].canvas.width, pads['modal_sig'].canvas.height);
+      pads['modal_sig'].mark();
+    };
+    img.src = srcPad.toDataURL();
+  }
+}
+
+function closeSigModal() {
+  const modal = document.getElementById('sig-modal');
+  if (modal) modal.classList.add('hidden');
+  activeSigModal = null;
+}
+
+function clearSigModal() {
+  clearSig('modal_sig');
+}
+
+function saveSigModalToVault() {
+  if (!activeSigModal || !activeSigModal.vaultKey) return;
+  const pad = pads['modal_sig'];
+  if (!pad || pad.isEmpty()) return showToast('請先在畫布手寫再存入', '⚠️');
+  const role = activeSigModal.vaultKey;
+  if (!savedSigs[role]) return;
+  savedSigs[role].dataUrl = pad.toDataURL();
+  savedSigs[role].updatedAt = nowTaipei();
+  saveLocal();
+  if (isCloudEnabled() && isOnline) {
+    apiFetch('/api/signatures', { method: 'POST', body: JSON.stringify({ role, ...savedSigs[role] }) }).catch(() => {});
+  }
+  renderSigVault();
+  showToast(`已存成「${savedSigs[role].name}」常用簽名檔`, '💾');
+}
+
+function confirmSigModal() {
+  if (!activeSigModal) return;
+  const pad = pads['modal_sig'];
+  if (!pad || pad.isEmpty()) return showToast('請先在畫布手寫簽名', '⚠️');
+  const dataUrl = pad.toDataURL();
+  const { mode, padKey, label, recId, signerKey } = activeSigModal;
+
+  if (mode === 'stage1') {
+    const targetPad = pads[padKey];
+    if (targetPad) {
+      const img = new Image();
+      img.onload = () => {
+        targetPad.clear();
+        targetPad.ctx.drawImage(img, 0, 0, targetPad.canvas.width, targetPad.canvas.height);
+        targetPad.mark();
+        validateCheckForm();
+      };
+      img.src = dataUrl;
+    }
+    closeSigModal();
+    showToast(`已套用「${label}」簽名`, '✍️');
+  } else if (mode === 'review') {
+    closeSigModal();
+    commitSignature(recId, signerKey, label, dataUrl);
+  }
 }
 
 // -------------------- ROLE AUTH GATE (保護 Tab 2 主管頁 & Tab 3 模板頁) --------------------
@@ -1043,12 +1127,13 @@ function renderCheckTab() {
     <div class="space-y-1.5">
       <div class="flex items-center justify-between gap-2">
         <span class="text-xs font-bold">✍️ ${s.label}手寫簽名</span>
-        <div class="flex gap-2">
+        <div class="flex gap-1.5">
           ${CONFIG.demoMode ? `<button type="button" onclick="drawDemoSig('stage1_${s.key}','${s.label.slice(0,3)}')" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-[11px]">✨ 示範簽名</button>` : ''}
+          <button type="button" onclick="openSigModal({ mode:'stage1', padKey:'stage1_${s.key}', label:'${s.label}' })" class="px-2.5 py-0.5 rounded border border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold text-[11px] hover:opacity-90">🔍 放大簽名</button>
           <button type="button" onclick="clearSig('stage1_${s.key}')" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-[11px]">清除</button>
         </div>
       </div>
-      <div class="rounded-lg border border-[var(--border)] bg-white p-1.5 max-w-md">
+      <div class="relative rounded-lg border border-[var(--border)] bg-white p-1.5 max-w-md">
         <canvas id="canvas-stage1-${s.key}" width="400" height="100" class="sig-canvas w-full h-[90px] rounded border border-dashed border-gray-300"></canvas>
       </div>
     </div>
@@ -1924,8 +2009,11 @@ function renderReviewTab() {
                 ${vaultKey ? `<button type="button" onclick="savePadToVault('rev_${s.key}','${vaultKey}')" class="underline text-emerald-500">💾 存入常用</button>` : ''}
                 <button type="button" onclick="clearSig('rev_${s.key}')" class="underline text-[var(--muted-foreground)]">清除</button>
               </div>
-              <div class="bg-white rounded p-1 border border-gray-300"><canvas id="sig-rev-${s.key}" width="220" height="68" class="sig-canvas w-full h-[58px]"></canvas></div>
-              <button onclick="signReviewPad('${rec.id}','${s.key}','${s.label}')" class="w-full py-1 rounded bg-emerald-600 text-white font-bold text-xs">以手寫確認簽核</button>
+              <div class="bg-white rounded p-1 border border-gray-300 relative cursor-pointer group hover:border-blue-400 transition" title="點擊開啟放大簽名板" onclick="openSigModal({ mode:'review', padKey:'rev_${s.key}', label:'${s.label}', recId:'${rec.id}', signerKey:'${s.key}', vaultKey:'${vaultKey || ''}' })">
+                <canvas id="sig-rev-${s.key}" width="220" height="68" class="sig-canvas w-full h-[58px] pointer-events-none"></canvas>
+                <span class="absolute inset-0 flex items-center justify-center text-[11px] font-semibold text-slate-400 group-hover:text-blue-500 pointer-events-none select-none">🔍 點此放大手寫簽名</span>
+              </div>
+              <button type="button" onclick="signReviewPad('${rec.id}','${s.key}','${s.label}','${vaultKey || ''}')" class="w-full py-1.5 rounded bg-emerald-600 text-white font-bold text-xs hover:opacity-90">✍️ 放大手寫並確認簽核</button>
             `}
           </div>
         `;
@@ -2071,9 +2159,12 @@ function applyVaultSig(recId, signerKey, vaultKey) {
   commitSignature(recId, signerKey, s.name, s.dataUrl);
 }
 
-function signReviewPad(recId, signerKey, label) {
+function signReviewPad(recId, signerKey, label, vaultKey = '') {
   const pad = pads['rev_' + signerKey];
-  if (!pad || pad.isEmpty()) return showToast('請先手寫簽名或點示範手寫', '⚠️');
+  if (!pad || pad.isEmpty()) {
+    openSigModal({ mode: 'review', padKey: 'rev_' + signerKey, label, recId, signerKey, vaultKey });
+    return;
+  }
   commitSignature(recId, signerKey, label, pad.toDataURL());
 }
 

@@ -16,6 +16,17 @@
 
 ---
 
+## 今日進度與交接事項 (2026-12-16 IPA 儲槽液位視覺化卡片 v4.3.4 與 SOP/WI 放大手寫簽名板三軌同步)
+* **專案位置**：
+  - `IPA 專用動態生產排程與進耗存整合系統\2_PWA_App版\` 與 `第一類_核心網頁與互動系統\IPA生產與採購\src\Index.html`
+  - `SOP與WI 檢查表電子化檢點\`（三軌同步：`1_Web_網頁版\`、`2_PWA_App版\`、`3_Cloudflare_D1版\`）
+* **已完成**：
+  1. **IPA 動態生產排程系統 `v4.3.4`**：新增 `TankLiquidCard` 儲槽液位視覺化卡片（支援比重換算 `DEFAULT_IPA_SG = 0.78`、剩餘容量、日／時流速與預估滿槽／見底時間），同步更新 `2_PWA_App版/public/sw.js` 至 `ipa-pwa-v4.3.4` 與 GAS 版 `Index.html`。
+  2. **SOP 與 WI 檢查表電子化檢點系統**：三軌同步新增「放大手寫簽名板彈窗（`#sig-modal`）」，支援清除重簽、存入常用簽名與大畫布手寫確認，改善平板／手機簽核體驗。
+  3. **收工同步**：全專案未提交修改已完整提交並推送至 `origin main`，並執行 Google Drive 收工滾動備份。
+
+---
+
 ## 今日進度與交接事項 (2026-12-15 季年報資料 v1.10.5 → v1.10.6 克數單位修復、單品明細編修與上線)
 * **專案位置**：`季年報資料\`（三軌同步：`1_Web_網頁版\`、`2_PWA_App版\`、`3_Cloudflare_D1版\`）
 * **雲端架構**：Cloudflare Pages `https://hs-material-quarterly-report.pages.dev`（`457f56bc`）＋ D1 `hs-material-report-db`
