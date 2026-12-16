@@ -14,6 +14,7 @@
     THEME: 'hs_report_theme_v1',
     PALLET_CFG: 'hs_report_pallet_cfg_v1',
     VIEW_STATE: 'hs_report_view_state_v1',
+    SEEN_ALERTS: 'hs_report_seen_alerts_v1',
   };
 
   function loadViewState() {
@@ -2568,6 +2569,55 @@
   };
 
   // ==================== 異常波動預警 ====================
+  let lastAlertKeys = [];
+
+  function loadSeenAlertSet() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(STORAGE_KEYS.SEEN_ALERTS);
+        if (raw) {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) return new Set(arr);
+        }
+      }
+    } catch (_) {}
+    return new Set();
+  }
+
+  function saveSeenAlertSet(set) {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(STORAGE_KEYS.SEEN_ALERTS, JSON.stringify(Array.from(set).slice(-2000)));
+    } catch (_) {}
+  }
+
+  window.markAllAlertsSeen = function (notify = false) {
+    if (!lastAlertKeys.length) return;
+    const seen = loadSeenAlertSet();
+    let added = 0;
+    lastAlertKeys.forEach((k) => {
+      if (!seen.has(k)) {
+        seen.add(k);
+        added++;
+      }
+    });
+    if (added > 0) saveSeenAlertSet(seen);
+    const badge = document.getElementById('alertCountBadge');
+    if (badge) badge.classList.add('hidden');
+    if (notify) {
+      renderAll();
+      showToast('已將目前異常預警標記為已讀', 'success');
+    }
+  };
+
+  window.resetSeenAlerts = function () {
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.removeItem(STORAGE_KEYS.SEEN_ALERTS);
+    } catch (_) {}
+    renderAll();
+    showToast('已重設預警未讀狀態', 'info');
+  };
+
   function renderAnomalyAlerts(scoped) {
     const threshold = state.alertThreshold;
     document.getElementById('alertThresholdInfo').textContent = `目前警戒門檻：±${threshold}%（可於總覽表上方滑桿調整）`;
@@ -2596,15 +2646,20 @@
           if (!prev) continue;
           const pct = ((curr - prev) / Math.abs(prev)) * 100;
           if (Math.abs(pct) >= threshold) {
-            alerts.push({ ym, refYm, mode, label: ck.label, curr, prev, pct });
+            const key = `${ym}|${ck.cat}|${ck.field}|${mode}|${Math.round(curr * 10)}|${Math.round(prev * 10)}`;
+            alerts.push({ key, ym, refYm, mode, label: ck.label, curr, prev, pct });
           }
         }
       }
     }
 
+    lastAlertKeys = alerts.map((a) => a.key);
+    const seenSet = loadSeenAlertSet();
+    const unreadCount = alerts.filter((a) => !seenSet.has(a.key)).length;
+
     const badge = document.getElementById('alertCountBadge');
-    if (alerts.length) {
-      badge.textContent = alerts.length;
+    if (unreadCount > 0) {
+      badge.textContent = unreadCount;
       badge.classList.remove('hidden');
     } else {
       badge.classList.add('hidden');
@@ -2620,9 +2675,14 @@
       .slice(0, 40)
       .map((a) => {
         const up = a.pct > 0;
-        return `<div class="p-4 rounded-xl bg-slate-900/80 border ${up ? 'border-rose-500/40' : 'border-amber-500/40'} flex flex-wrap items-center justify-between gap-3">
+        const isUnread = !seenSet.has(a.key);
+        const newTag = isUnread
+          ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-300 text-[10px] font-bold">NEW</span>'
+          : '';
+        return `<div class="p-4 rounded-xl bg-slate-900/80 border ${up ? 'border-rose-500/40' : 'border-amber-500/40'} ${isUnread ? '' : 'opacity-75'} flex flex-wrap items-center justify-between gap-3">
           <div>
             <div class="flex items-center gap-2">
+              ${newTag}
               <span class="px-2 py-0.5 rounded text-xs font-bold ${up ? 'bg-rose-600 text-white' : 'bg-amber-600 text-white'}">${up ? '📈 暴增' : '📉 驟降'} ${a.pct > 0 ? '+' : ''}${a.pct.toFixed(1)}%</span>
               <span class="font-bold text-white">${a.ym}｜${a.label}</span>
               <span class="text-xs text-slate-400">(${a.mode} vs ${a.refYm})</span>
@@ -2698,6 +2758,9 @@
         if (seenFilename) {
           logs.push(`<div class="pl-5 text-amber-300">⚠️ 注意：檔名「${escHtml(file.name)}」先前已上傳過，下方預覽已標註新舊差異</div>`);
         }
+        if (/(棧板使用量|倉庫棧板)/i.test(file.name)) {
+          logs.push(`<div class="pl-5 text-sky-300">🛡️ 檔名含「棧板使用量／倉庫棧板」，已自動排除進／出貨類別，避免誤蓋大車進出貨</div>`);
+        }
       } catch (err) {
         logs.push(`❌ <strong>${escHtml(file.name)}</strong>：解析失敗 — ${escHtml(err.message)}`);
       }
@@ -2710,11 +2773,205 @@
     }
   }
 
+  function stripMetaFromBreakdown(bd) {
+    const out = {};
+    for (const [k, v] of Object.entries(bd || {})) {
+      if (k === '_filename' || k === '_files') continue;
+      out[k] = v;
+    }
+    return out;
+  }
+
+  function extractFileMap(rec) {
+    if (!rec) return {};
+    const files = rec.breakdown?._files;
+    if (files && typeof files === 'object' && !Array.isArray(files) && Object.keys(files).length > 0) {
+      const cloned = {};
+      for (const [fn, entry] of Object.entries(files)) {
+        cloned[fn] = {
+          mt: entry?.mt ?? null,
+          trips: entry?.trips ?? null,
+          pallets: entry?.pallets ?? null,
+          rows: entry?.rows || 0,
+          breakdown: stripMetaFromBreakdown(entry?.breakdown),
+        };
+      }
+      return cloned;
+    }
+    const fn = getRecordFilename(rec) || 'UPLOAD';
+    return {
+      [fn]: {
+        mt: rec.mt ?? null,
+        trips: rec.trips ?? null,
+        pallets: rec.pallets ?? null,
+        rows: rec.rows || 0,
+        breakdown: stripMetaFromBreakdown(rec.breakdown),
+      },
+    };
+  }
+
+  function mergeIncomingIntoFileMap(baseFileMap, incomingRec) {
+    const next = {};
+    for (const [fn, entry] of Object.entries(baseFileMap || {})) {
+      next[fn] = {
+        mt: entry?.mt ?? null,
+        trips: entry?.trips ?? null,
+        pallets: entry?.pallets ?? null,
+        rows: entry?.rows || 0,
+        breakdown: stripMetaFromBreakdown(entry?.breakdown),
+      };
+    }
+    const incFiles = incomingRec?.breakdown?._files;
+    if (incFiles && typeof incFiles === 'object' && !Array.isArray(incFiles) && Object.keys(incFiles).length > 0) {
+      for (const [fn, entry] of Object.entries(incFiles)) {
+        next[fn] = {
+          mt: entry?.mt ?? null,
+          trips: entry?.trips ?? null,
+          pallets: entry?.pallets ?? null,
+          rows: entry?.rows || 0,
+          breakdown: stripMetaFromBreakdown(entry?.breakdown),
+        };
+      }
+    } else {
+      const fn = incomingRec?.filename || incomingRec?.breakdown?._filename || 'UPLOAD';
+      next[fn] = {
+        mt: incomingRec?.mt ?? null,
+        trips: incomingRec?.trips ?? null,
+        pallets: incomingRec?.pallets ?? null,
+        rows: incomingRec?.rows || 0,
+        breakdown: stripMetaFromBreakdown(incomingRec?.breakdown),
+      };
+    }
+    return next;
+  }
+
+  function recomputeMergedRecord(ym, category, source, fileMap) {
+    const entries = Object.values(fileMap || {});
+    let totalRows = 0;
+    const filenames = Object.keys(fileMap || {});
+    const mergedFilename = filenames.join(' + ');
+
+    if (category === 'warehouse') {
+      let totalPallets = 0;
+      let hasExplicitPallets = false;
+      const bd = {};
+      let dailyAvg = null;
+      let allAuto = entries.length > 0;
+
+      for (const e of entries) {
+        totalRows += Number(e.rows || 0);
+        if (e.pallets != null && e.pallets !== '') {
+          totalPallets += Number(e.pallets || 0);
+          hasExplicitPallets = true;
+        }
+        const eBd = e.breakdown || {};
+        if (!eBd._autoEstimated) allAuto = false;
+        for (const [k, v] of Object.entries(eBd)) {
+          if (k.startsWith('_')) continue;
+          if (k === '平均工作日棧板數') {
+            if (v != null && v !== '') dailyAvg = Number(v);
+            continue;
+          }
+          const num = Number(v);
+          if (!Number.isNaN(num)) {
+            bd[k] = (bd[k] || 0) + num;
+          }
+        }
+      }
+      if (!hasExplicitPallets) {
+        totalPallets = Object.values(bd).reduce((s, v) => s + Number(v || 0), 0);
+      }
+      if (dailyAvg != null) bd['平均工作日棧板數'] = dailyAvg;
+      if (allAuto) bd._autoEstimated = true;
+      bd._files = fileMap;
+      bd._filename = mergedFilename;
+      return {
+        ym,
+        category,
+        source,
+        mt: null,
+        trips: null,
+        pallets: totalPallets,
+        rows: totalRows,
+        filename: mergedFilename,
+        breakdown: bd,
+      };
+    }
+
+    let totalMt = 0;
+    let totalTrips = 0;
+    const prodMap = {};
+    const partnerMap = {};
+    const prefixMap = {};
+
+    for (const e of entries) {
+      totalRows += Number(e.rows || 0);
+      totalMt += Number(e.mt || 0);
+      totalTrips += Number(e.trips || 0);
+      const eBd = e.breakdown || {};
+      if (Array.isArray(eBd.top_products)) {
+        for (const [k, v] of eBd.top_products) {
+          prodMap[k] = (prodMap[k] || 0) + Number(v || 0);
+        }
+      }
+      if (Array.isArray(eBd.top_partners)) {
+        for (const [k, v] of eBd.top_partners) {
+          partnerMap[k] = (partnerMap[k] || 0) + Number(v || 0);
+        }
+      }
+      if (eBd.prefixes && typeof eBd.prefixes === 'object') {
+        for (const [pfx, pv] of Object.entries(eBd.prefixes)) {
+          if (!prefixMap[pfx]) prefixMap[pfx] = { mt: 0, trips: 0 };
+          prefixMap[pfx].mt += Number(pv?.mt || 0);
+          prefixMap[pfx].trips += Number(pv?.trips || 0);
+        }
+      }
+    }
+
+    const bd = {};
+    if (Object.keys(prodMap).length) {
+      bd.top_products = Object.entries(prodMap)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => [k, Number(v.toFixed(4))]);
+    }
+    if (Object.keys(partnerMap).length) {
+      bd.top_partners = Object.entries(partnerMap)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => [k, Number(v.toFixed(4))]);
+    }
+    if (Object.keys(prefixMap).length) {
+      bd.prefixes = Object.fromEntries(
+        Object.entries(prefixMap).map(([k, v]) => [k, { mt: Math.round(v.mt * 100) / 100, trips: v.trips }])
+      );
+    }
+    bd._files = fileMap;
+    bd._filename = mergedFilename;
+
+    return {
+      ym,
+      category,
+      source,
+      mt: Math.round(totalMt * 100) / 100,
+      trips: totalTrips,
+      pallets: null,
+      rows: totalRows,
+      filename: mergedFilename,
+      breakdown: bd,
+    };
+  }
+
   function mergePreviewRecords(list) {
     const map = new Map();
     for (const r of list) {
       const key = `${r.ym}|${r.category}`;
-      map.set(key, r);
+      const existing = map.get(key);
+      if (!existing) {
+        map.set(key, r);
+        continue;
+      }
+      const nextFileMap = mergeIncomingIntoFileMap(extractFileMap(existing), r);
+      const merged = recomputeMergedRecord(r.ym, r.category, r.source || existing.source || 'BI_EXCEL', nextFileMap);
+      map.set(key, merged);
     }
     return Array.from(map.values()).sort((a, b) => a.ym.localeCompare(b.ym));
   }
@@ -2950,6 +3207,8 @@
 
     const fileBuckets = {}; // key: `${ym}|${category}`
     const palletCfg = getPalletConfig();
+    const isPalletOnlyFile = /(棧板使用量|倉庫棧板)/i.test(fname);
+    const runPalletEst = palletCfg.enabled || isPalletOnlyFile;
     const whBuckets = {}; // key: ym -> { rows, groups: Map, items: {} }
     let hasSpecOrQtyCol = false;
     let hasPkgMatCode = false;
@@ -3092,7 +3351,7 @@
           if (partner) b.partners[partner] = (b.partners[partner] || 0) + mtAdd;
 
           // Auto pallet estimation accumulation
-          if (palletCfg.enabled) {
+          if (runPalletEst) {
             const spec = hdr.iSpec >= 0 ? String(row[hdr.iSpec] ?? '').trim() : '';
             const loc = hdr.iLoc >= 0 ? String(row[hdr.iLoc] ?? '').trim() : '';
             const qtyVal = hdr.iQty >= 0 ? Number(String(row[hdr.iQty] ?? '').replace(/,/g, '')) : NaN;
@@ -3163,7 +3422,7 @@
       }
     }
 
-    const detailResults = Object.values(fileBuckets)
+    let detailResults = Object.values(fileBuckets)
       .sort((a, b) => a.ym.localeCompare(b.ym) || a.category.localeCompare(b.category))
       .map((b) => ({
         ym: b.ym,
@@ -3180,7 +3439,11 @@
         },
       }));
 
-    if (palletCfg.enabled && (hasSpecOrQtyCol || hasPkgMatCode)) {
+    if (isPalletOnlyFile) {
+      detailResults = detailResults.filter((r) => r.category !== 'inbound' && r.category !== 'outbound');
+    }
+
+    if (runPalletEst && (hasSpecOrQtyCol || hasPkgMatCode)) {
       for (const ym of Object.keys(whBuckets).sort()) {
         const wbBucket = whBuckets[ym];
         const bd = {};
@@ -3446,13 +3709,94 @@
       .filter((m) => m.ym === r.ym && m.category === r.category && m.source !== targetSource)
       .map((m) => m.source);
 
-    if (!existing) return { status: 'new', existing: null, otherSources };
-    const isSame =
-      sameMetricNum(r.mt, existing.mt) &&
-      sameMetricNum(r.trips, existing.trips) &&
-      sameMetricNum(r.pallets, existing.pallets);
-    return { status: isSame ? 'same' : 'changed', existing, otherSources };
+    if (!existing) {
+      return {
+        status: 'new',
+        existing: null,
+        otherSources,
+        existingFilename: '',
+        existingFiles: [],
+        hasSameFileInExisting: false,
+        isCrossFile: false,
+        isEstimatedOverwriteOfficial: false,
+        mergedPreview: null,
+      };
+    }
+    const existingFileMap = extractFileMap(existing);
+    const existingFiles = Object.keys(existingFileMap);
+    const existingFilename = getRecordFilename(existing) || '';
+    const incomingFiles =
+      r.breakdown?._files && Object.keys(r.breakdown._files).length
+        ? Object.keys(r.breakdown._files)
+        : [r.filename || 'UPLOAD'];
+    const hasSameFileInExisting = incomingFiles.some((fn) =>
+      Object.prototype.hasOwnProperty.call(existingFileMap, fn)
+    );
+    const isCrossFile = incomingFiles.some(
+      (fn) => !Object.prototype.hasOwnProperty.call(existingFileMap, fn)
+    );
+    const isEstimatedOverwriteOfficial = Boolean(
+      r.category === 'warehouse' &&
+      r.breakdown?._autoEstimated &&
+      !existing.breakdown?._autoEstimated
+    );
+    const mergedPreview = recomputeMergedRecord(
+      r.ym,
+      r.category,
+      targetSource,
+      mergeIncomingIntoFileMap(existingFileMap, r)
+    );
+
+    let isSame;
+    if (hasSameFileInExisting && !isCrossFile && incomingFiles.length === 1) {
+      const oldEntry = existingFileMap[incomingFiles[0]];
+      isSame =
+        sameMetricNum(r.mt, oldEntry?.mt) &&
+        sameMetricNum(r.trips, oldEntry?.trips) &&
+        sameMetricNum(r.pallets, oldEntry?.pallets);
+    } else {
+      isSame =
+        sameMetricNum(r.mt, existing.mt) &&
+        sameMetricNum(r.trips, existing.trips) &&
+        sameMetricNum(r.pallets, existing.pallets);
+    }
+
+    return {
+      status: isSame ? 'same' : 'changed',
+      existing,
+      otherSources,
+      existingFilename,
+      existingFiles,
+      hasSameFileInExisting,
+      isCrossFile,
+      isEstimatedOverwriteOfficial,
+      mergedPreview,
+    };
   }
+
+  function shouldWritePreviewRow(r, info, policy) {
+    if (r._userSelected !== undefined) return Boolean(r._userSelected);
+    if (policy === 'merge_diff_file') {
+      if (info.status === 'new') return true;
+      if (info.isCrossFile) return true;
+      return info.status !== 'same';
+    }
+    if (info.isEstimatedOverwriteOfficial) return false;
+    if (policy === 'protect_diff_file') {
+      return info.status === 'new' || (info.status === 'changed' && !info.isCrossFile);
+    }
+    if (policy === 'skip_same') return info.status !== 'same';
+    if (policy === 'overwrite_all') return true;
+    if (policy === 'skip_all') return info.status === 'new';
+    return info.status !== 'same';
+  }
+
+  window.togglePreviewRowWrite = function (idx, checked) {
+    if (state.parsedPreview[idx]) {
+      state.parsedPreview[idx]._userSelected = Boolean(checked);
+      renderPreviewTable();
+    }
+  };
 
   function renderPreviewTable() {
     const panel = document.getElementById('previewPanel');
@@ -3466,42 +3810,64 @@
     panel.classList.remove('hidden');
 
     const targetSource = document.getElementById('selTargetSource')?.value || 'BI_EXCEL';
-    const policy = document.getElementById('selMetricDupPolicy')?.value || 'skip_same';
+    const policy = document.getElementById('selMetricDupPolicy')?.value || 'merge_diff_file';
     const catName = { inbound: '📦 進貨', outbound: '🚚 出貨', transfer: '🔄 調撥', warehouse: '🏭 倉庫棧板' };
 
     let newCnt = 0;
     let changedCnt = 0;
     let sameCnt = 0;
+    let mergeCnt = 0;
+    let crossFileCnt = 0;
+    let estBlockedCnt = 0;
     const dupFiles = new Set();
 
     const rowsHtml = state.parsedPreview
       .map((r, idx) => {
         const info = analyzeMetricPreviewRow(r, targetSource);
+        const isMergeMode = policy === 'merge_diff_file' && info.existing && info.isCrossFile;
         if (info.status === 'new') newCnt++;
+        else if (isMergeMode) mergeCnt++;
         else if (info.status === 'changed') changedCnt++;
         else sameCnt++;
+        if (info.isCrossFile && !isMergeMode) crossFileCnt++;
+        if (info.isEstimatedOverwriteOfficial && !isMergeMode) estBlockedCnt++;
 
-        if (r.filename && state.metrics.some((m) => getRecordFilename(m) === r.filename)) {
+        if (r.filename && state.metrics.some((m) => getRecordFilenames(m).includes(r.filename))) {
           dupFiles.add(r.filename);
         }
 
-        const willSkip =
-          (policy === 'skip_same' && info.status === 'same') ||
-          (policy === 'skip_all' && info.status !== 'new');
+        const willWrite = shouldWritePreviewRow(r, info, policy);
+        const willSkip = !willWrite;
 
-        const badge =
-          info.status === 'new'
-            ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[11px]">🟢 全新</span>'
-            : info.status === 'changed'
-            ? '<span class="px-2 py-0.5 rounded bg-amber-500/25 text-amber-300 font-bold text-[11px]">🟠 覆蓋變更</span>'
-            : '<span class="px-2 py-0.5 rounded bg-yellow-500/20 text-yellow-200 font-bold text-[11px]">🟡 重複(相同)</span>';
+        let badge;
+        if (isMergeMode) {
+          badge = '<span class="px-2 py-0.5 rounded bg-cyan-500/25 text-cyan-300 font-bold text-[11px]">➕ 異檔名加總合併</span>';
+        } else if (info.isEstimatedOverwriteOfficial) {
+          badge = '<span class="px-2 py-0.5 rounded bg-rose-500/25 text-rose-300 font-bold text-[11px]">🛑 估算值不蓋正式檔</span>';
+        } else if (info.status === 'changed' && info.isCrossFile) {
+          badge = '<span class="px-2 py-0.5 rounded bg-rose-500/25 text-rose-300 font-bold text-[11px]">🚨 異檔名衝突</span>';
+        } else if (info.status === 'new') {
+          badge = '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[11px]">🟢 全新</span>';
+        } else if (info.status === 'changed') {
+          badge = '<span class="px-2 py-0.5 rounded bg-amber-500/25 text-amber-300 font-bold text-[11px]">🟠 同檔名更新</span>';
+        } else {
+          badge = '<span class="px-2 py-0.5 rounded bg-yellow-500/20 text-yellow-200 font-bold text-[11px]">🟡 重複(相同)</span>';
+        }
 
         const otherNote = info.otherSources.length
           ? `<div class="text-[10px] text-slate-400 mt-0.5">他口徑已有: ${escHtml(info.otherSources.join(', '))}</div>`
           : '';
         const skipNote = willSkip ? '<div class="text-[10px] text-slate-400 mt-0.5">⏭️ 寫入時略過</div>' : '';
+        const origFileNote = isMergeMode
+          ? `<div class="text-[10px] text-cyan-300 mt-0.5">將與原檔合併：${escHtml(info.existingFiles.join(' + '))}</div>`
+          : info.isCrossFile
+          ? `<div class="text-[10px] text-rose-300 mt-0.5">原檔：${escHtml(info.existingFilename)}</div>`
+          : '';
 
-        const diffCell = (newVal, oldVal, dec) => {
+        const diffCell = (newVal, oldVal, mergedVal, dec) => {
+          if (isMergeMode && mergedVal != null) {
+            return `<span class="text-slate-400">${fmtNum(oldVal, dec)}</span> + <span class="text-sky-300">${fmtNum(newVal, dec)}</span> = <span class="text-cyan-300 font-bold">${fmtNum(mergedVal, dec)}</span>`;
+          }
           if (info.status === 'changed' && !sameMetricNum(newVal, oldVal)) {
             return `<span class="text-slate-500 line-through">${fmtNum(oldVal, dec)}</span> → <span class="text-amber-300 font-bold">${fmtNum(newVal, dec)}</span>`;
           }
@@ -3509,14 +3875,15 @@
         };
 
         return `<tr class="hover:bg-slate-800/40 ${willSkip ? 'opacity-45' : ''}">
+          <td class="py-2 px-2 text-center"><input type="checkbox" ${willWrite ? 'checked' : ''} onchange="togglePreviewRowWrite(${idx}, this.checked)" class="rounded border-slate-600 bg-slate-900 text-emerald-500 cursor-pointer" /></td>
           <td class="py-2 px-3">${badge}${otherNote}${skipNote}</td>
           <td class="py-2 px-3 font-bold text-white font-mono">${escHtml(r.ym)}</td>
           <td class="py-2 px-3">${catName[r.category] || escHtml(r.category)}</td>
-          <td class="py-2 px-3 text-right font-mono">${diffCell(r.mt, info.existing?.mt, 2)}</td>
-          <td class="py-2 px-3 text-right font-mono">${diffCell(r.trips, info.existing?.trips, 0)}</td>
-          <td class="py-2 px-3 text-right font-mono">${diffCell(r.pallets, info.existing?.pallets, 0)}</td>
+          <td class="py-2 px-3 text-right font-mono">${diffCell(r.mt, info.existing?.mt, info.mergedPreview?.mt, 2)}</td>
+          <td class="py-2 px-3 text-right font-mono">${diffCell(r.trips, info.existing?.trips, info.mergedPreview?.trips, 0)}</td>
+          <td class="py-2 px-3 text-right font-mono">${diffCell(r.pallets, info.existing?.pallets, info.mergedPreview?.pallets, 0)}</td>
           <td class="py-2 px-3 text-right text-slate-400">${fmtNum(r.rows, 0)}</td>
-          <td class="py-2 px-3 text-xs text-slate-400">${escHtml(r.filename || '')}</td>
+          <td class="py-2 px-3 text-xs text-slate-400">${escHtml(r.filename || '')}${origFileNote}</td>
           <td class="py-2 px-2 text-center"><button type="button" onclick="removeMetricPreviewItem(${idx})" class="text-slate-400 hover:text-rose-400">🗑️</button></td>
         </tr>`;
       })
@@ -3525,15 +3892,19 @@
     tbody.innerHTML = rowsHtml;
 
     if (banner) {
-      if (changedCnt > 0 || sameCnt > 0 || dupFiles.size > 0) {
+      if (mergeCnt > 0 || changedCnt > 0 || sameCnt > 0 || dupFiles.size > 0 || crossFileCnt > 0 || estBlockedCnt > 0) {
         const policyHint =
-          policy === 'skip_same'
+          policy === 'merge_diff_file'
+            ? '目前策略為「異檔名分開記錄並自動加總」，不同檔名會合併相加且保留各自明細；同檔名重傳只更新該檔部分。'
+            : policy === 'protect_diff_file'
+            ? '目前策略保護不同檔名（異檔名衝突與估算值預設不勾選，可自行勾選強制覆蓋）。'
+            : policy === 'skip_same'
             ? '目前策略將寫入「全新 + 覆蓋變更」，並自動略過完全相同的月份。'
             : policy === 'overwrite_all'
             ? '目前策略將全部覆蓋寫入目標口徑。'
             : '目前策略僅寫入全新月份，所有已存在月份都會略過。';
         const lines = [
-          `<div>⚠️ <strong>重複／覆蓋判讀（目標口徑：${escHtml(targetSource)}）</strong>：🟢 全新 <strong>${newCnt}</strong> 筆 ｜ 🟠 數值變更 <strong>${changedCnt}</strong> 筆 ｜ 🟡 完全重複 <strong>${sameCnt}</strong> 筆。${policyHint}</div>`,
+          `<div>⚠️ <strong>重複／合併判讀（目標口徑：${escHtml(targetSource)}）</strong>：🟢 全新 <strong>${newCnt}</strong> 筆${mergeCnt ? ` ｜ ➕ 異檔名自動加總合併 <strong>${mergeCnt}</strong> 筆` : ''} ｜ 🟠 更新 <strong>${changedCnt}</strong> 筆 ｜ 🟡 完全重複 <strong>${sameCnt}</strong> 筆${crossFileCnt ? ` ｜ 🚨 異檔名衝突 <strong>${crossFileCnt}</strong> 筆` : ''}${estBlockedCnt ? ` ｜ 🛑 估算擋下 <strong>${estBlockedCnt}</strong> 筆` : ''}。${policyHint}</div>`,
         ];
         if (dupFiles.size > 0) {
           lines.push(`<div>📁 偵測到同名檔案先前已上傳：<strong>${escHtml(Array.from(dupFiles).join('、'))}</strong></div>`);
@@ -3561,40 +3932,55 @@
   window.commitParsedRecords = async function () {
     if (!state.parsedPreview.length) return;
     const targetSource = document.getElementById('selTargetSource').value;
-    const policy = document.getElementById('selMetricDupPolicy')?.value || 'skip_same';
+    const policy = document.getElementById('selMetricDupPolicy')?.value || 'merge_diff_file';
 
     const toSave = [];
     let newWriteCnt = 0;
+    let mergeWriteCnt = 0;
     let overwriteCnt = 0;
     let skippedCnt = 0;
+    const crossFileItems = [];
 
     for (const r of state.parsedPreview) {
       const info = analyzeMetricPreviewRow(r, targetSource);
-      const shouldSkip =
-        (policy === 'skip_same' && info.status === 'same') ||
-        (policy === 'skip_all' && info.status !== 'new');
-      if (shouldSkip) {
+      if (!shouldWritePreviewRow(r, info, policy)) {
         skippedCnt++;
         continue;
       }
-      if (info.status === 'new') newWriteCnt++;
-      else overwriteCnt++;
+      const { _userSelected, ...cleanRec } = r;
+      if (policy === 'merge_diff_file' && info.existing) {
+        const nextFileMap = mergeIncomingIntoFileMap(extractFileMap(info.existing), cleanRec);
+        const merged = recomputeMergedRecord(r.ym, r.category, targetSource, nextFileMap);
+        if (info.isCrossFile) mergeWriteCnt++;
+        else overwriteCnt++;
+        toSave.push(merged);
+        continue;
+      }
 
-      toSave.push({
-        ...r,
-        source: targetSource,
-        breakdown: { ...(r.breakdown || {}), _filename: r.filename || 'UPLOAD' },
-      });
+      if (info.status === 'new') {
+        newWriteCnt++;
+      } else {
+        overwriteCnt++;
+        if (info.isCrossFile) {
+          crossFileItems.push(`${r.ym} ${r.category}: ${info.existingFilename} → ${r.filename}`);
+        }
+      }
+
+      const freshFileMap = mergeIncomingIntoFileMap({}, cleanRec);
+      toSave.push(recomputeMergedRecord(r.ym, r.category, targetSource, freshFileMap));
     }
 
     if (!toSave.length) {
-      showToast('所有資料皆與資料庫重複，未執行寫入（如需覆蓋請切換上方策略）', 'warning');
+      showToast('沒有已勾選可寫入的資料（異檔名衝突／重複已自動略過，如需覆蓋請勾選列前核取方塊）', 'warning');
       return;
     }
 
-    if (overwriteCnt > 0) {
+    if (overwriteCnt > 0 || mergeWriteCnt > 0) {
+      const crossNote = crossFileItems.length
+        ? `\n\n🚨 含異檔名覆蓋 (${crossFileItems.length} 筆)：\n${crossFileItems.slice(0, 8).join('\n')}${crossFileItems.length > 8 ? '\n...' : ''}`
+        : '';
       const ok = confirm(
-        `準備寫入目標口徑：${targetSource}\n\n🟢 全新寫入：${newWriteCnt} 筆\n🟠 覆蓋更新：${overwriteCnt} 筆\n⏭️ 略過重複：${skippedCnt} 筆\n\n確定執行嗎？`
+        `準備寫入目標口徑：${targetSource}\n\n🟢 全新寫入：${newWriteCnt} 筆\n➕ 異檔名加總合併：${mergeWriteCnt} 筆\n🟠 同檔名更新／覆蓋：${overwriteCnt} 筆\n⏭️ 略過：${skippedCnt} 筆${crossNote}\n\n確定執行嗎？`
       );
       if (!ok) return;
     }
@@ -4793,6 +5179,16 @@
     return r.filename || r.breakdown?._filename || (r.source === 'OFFICIAL_PPT' ? '預載官方基準' : '預載BI資料');
   }
 
+  function getRecordFilenames(r) {
+    const files = r?.breakdown?._files;
+    if (files && typeof files === 'object' && !Array.isArray(files)) {
+      const keys = Object.keys(files);
+      if (keys.length) return keys;
+    }
+    const single = getRecordFilename(r);
+    return single ? [single] : [];
+  }
+
   function renderAdminTable() {
     const tbody = document.getElementById('adminTableBody');
     if (!tbody) return;
@@ -4809,8 +5205,9 @@
     const prevFile = fileSel.value;
     const fileCounts = {};
     for (const m of state.metrics) {
-      const fn = getRecordFilename(m);
-      fileCounts[fn] = (fileCounts[fn] || 0) + 1;
+      for (const fn of getRecordFilenames(m)) {
+        fileCounts[fn] = (fileCounts[fn] || 0) + 1;
+      }
     }
     const fileEntries = Object.entries(fileCounts).sort((a, b) => a[0].localeCompare(b[0]));
     fileSel.innerHTML =
@@ -4830,7 +5227,8 @@
         if (fSrc !== 'ALL' && m.source !== fSrc) return false;
         if (fQuery) {
           const fn = getRecordFilename(m).toLowerCase();
-          if (!m.ym.toLowerCase().includes(fQuery) && !fn.includes(fQuery)) return false;
+          const fns = getRecordFilenames(m).join(' ').toLowerCase();
+          if (!m.ym.toLowerCase().includes(fQuery) && !fn.includes(fQuery) && !fns.includes(fQuery)) return false;
         }
         return true;
       })
@@ -4844,6 +5242,16 @@
       .map((m) => {
         const key = `${m.ym}|${m.category}|${m.source}`;
         const fn = getRecordFilename(m);
+        const fns = getRecordFilenames(m);
+        const filesHtml =
+          fns.length > 1
+            ? `<div class="flex flex-wrap gap-1">${fns
+                .map(
+                  (f) =>
+                    `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[11px] text-slate-200 max-w-[170px]" title="${escHtml(f)}"><span class="truncate">${escHtml(f)}</span><button type="button" onclick="removeSingleFileFromMetric('${m.ym}','${m.category}','${m.source}', decodeURIComponent('${encodeURIComponent(f)}'))" class="text-rose-400 hover:text-rose-300 font-bold" title="只撤銷此檔案">✕</button></span>`
+                )
+                .join('')}</div>`
+            : `<span class="block max-w-[200px] truncate" title="${escHtml(fn)}">${escHtml(fn)}</span>`;
         return `<tr class="hover:bg-slate-800/50 transition">
           <td class="py-2 px-2 text-center">
             <input type="checkbox" class="adm-row-chk accent-rose-500" data-key="${key}" onchange="updateSelectedAdminCount()" />
@@ -4851,7 +5259,7 @@
           <td class="py-2 px-3 font-bold text-white font-mono">${m.ym}</td>
           <td class="py-2 px-3">${catMap[m.category] || m.category}</td>
           <td class="py-2 px-3"><span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-sky-300">${m.source}</span></td>
-          <td class="py-2 px-3 text-xs text-slate-300 max-w-[180px] truncate" title="${fn}">${fn}</td>
+          <td class="py-2 px-3 text-xs text-slate-300">${filesHtml}</td>
           <td class="py-2 px-3 text-right font-mono">${fmtNum(m.mt, 2)}</td>
           <td class="py-2 px-3 text-right font-mono">${fmtNum(m.trips, 0)}</td>
           <td class="py-2 px-3 text-right font-mono">${fmtNum(m.pallets, 0)}</td>
@@ -4948,17 +5356,56 @@
     await executeBatchDelete(keys);
   };
 
+  window.removeSingleFileFromMetric = async function (ym, category, source, fname) {
+    const rec = state.metrics.find((m) => m.ym === ym && m.category === category && m.source === source);
+    if (!rec) return;
+    const fMap = extractFileMap(rec);
+    if (!Object.prototype.hasOwnProperty.call(fMap, fname)) return;
+    const remainingCount = Object.keys(fMap).length - 1;
+    if (!confirm(`確定只撤銷「${fname}」在 ${ym} ${category} 的份額嗎？\n${remainingCount > 0 ? `（保留其餘 ${remainingCount} 個檔案並自動重算總計）` : '（無其他檔案，將整筆刪除）'}`)) {
+      return;
+    }
+    delete fMap[fname];
+    if (!Object.keys(fMap).length) {
+      await executeBatchDelete([{ ym, category, source }]);
+      return;
+    }
+    const updated = recomputeMergedRecord(ym, category, source, fMap);
+    upsertLocalMetrics([updated]);
+    await pushMetricsBatch([updated], updated.filename || 'ROLLBACK_ONE_FILE');
+    renderAdminTable();
+    renderAll();
+    showToast(`已撤銷「${fname}」並重算 ${ym} 總計`, 'success');
+  };
+
   window.rollbackByFilename = async function () {
     const fname = document.getElementById('admBatchFile').value;
     if (!fname) {
       showToast('請先選擇要整批撤銷的來源檔名', 'warning');
       return;
     }
-    const matched = state.metrics.filter((m) => getRecordFilename(m) === fname);
+    const matched = state.metrics.filter((m) => getRecordFilenames(m).includes(fname));
     if (!matched.length) return;
     const monthsPreview = matched.map((m) => m.ym).slice(0, 6).join(', ') + (matched.length > 6 ? '...' : '');
-    if (!confirm(`確定要一鍵撤銷整份檔案的上傳紀錄嗎？\n\n來源檔名：${fname}\n影響筆數：${matched.length} 筆（${monthsPreview}）`)) return;
-    await executeBatchDelete(matched.map((m) => ({ ym: m.ym, category: m.category, source: m.source })));
+    if (!confirm(`確定要一鍵撤銷整份檔案的上傳紀錄嗎？\n\n來源檔名：${fname}\n影響筆數：${matched.length} 筆（${monthsPreview}）\n（若該月另有其他檔案合併，只會抽掉此檔並重算總計）`)) return;
+    const toDelete = [];
+    const toUpdate = [];
+    for (const m of matched) {
+      const fMap = extractFileMap(m);
+      delete fMap[fname];
+      if (!Object.keys(fMap).length) {
+        toDelete.push({ ym: m.ym, category: m.category, source: m.source });
+      } else {
+        toUpdate.push(recomputeMergedRecord(m.ym, m.category, m.source, fMap));
+      }
+    }
+    if (toDelete.length) await executeBatchDelete(toDelete);
+    if (toUpdate.length) {
+      upsertLocalMetrics(toUpdate);
+      await pushMetricsBatch(toUpdate, 'BATCH_ROLLBACK_FILE');
+    }
+    renderAdminTable();
+    renderAll();
   };
 
   // ==================== 設定與 Tab 切換 ====================
@@ -4973,6 +5420,8 @@
     saveViewState({ tab: tabName });
     if (tabName === 'dashboard' || tabName === 'warehouse') {
       renderAll();
+    } else if (tabName === 'alerts') {
+      markAllAlertsSeen(false);
     }
   }
 

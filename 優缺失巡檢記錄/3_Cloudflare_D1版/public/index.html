@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>優缺失巡檢記錄系統｜Cloudflare D1 雲端正式版</title>
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+    };
+  </script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --card-sub: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --warning: #d97706;
+    }
+    html.dark {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-sub: #1e293b;
+      --border: #273449;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --danger: #f87171;
+      --success: #4ade80;
+      --warning: #fbbf24;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+    }
+    .surface { background: var(--card); border-color: var(--border); }
+    .surface-sub { background: var(--card-sub); border-color: var(--border); }
+    .txt-muted { color: var(--muted); }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      70% { transform: scale(1.25); opacity: 0; }
+      100% { transform: scale(1.25); opacity: 0; }
+    }
+    .rec-pulse::before {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      background: var(--danger);
+      animation: pulseRing 1.3s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+      z-index: 0;
+    }
+    .wave-bar { animation: wave 0.9s ease-in-out infinite; }
+    .wave-bar:nth-child(2) { animation-delay: 0.15s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.3s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.45s; }
+    .wave-bar:nth-child(5) { animation-delay: 0.2s; }
+    @keyframes wave {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+  <!-- PWA 智慧安裝橫幅（強制可關閉，支援窄螢幕換行） -->
+  <div id="pwa-install-banner" class="hidden bg-blue-600 text-white px-4 py-2.5 text-xs">
+    <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <span class="font-medium">📲 將「優缺失巡檢記錄」安裝到手機桌面，現場巡檢秒開又支援斷網記錄！</span>
+      <div class="flex items-center gap-2">
+        <button id="btnPwaInstall" type="button" class="px-3 py-1.5 rounded-lg bg-white text-blue-700 font-bold hover:bg-blue-50 cursor-pointer">立即安裝</button>
+        <button id="btnPwaDismiss" type="button" class="px-3 py-1.5 rounded-lg border border-white/50 text-white hover:bg-white/10 cursor-pointer">稍後</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PWA 新版本更新橫幅 -->
+  <div id="updateBanner" onclick="window.location.reload()" class="hidden bg-emerald-600 text-white px-4 py-2.5 text-xs font-bold text-center cursor-pointer hover:bg-emerald-500 transition">
+    🎉 系統已發布新版本！點擊此處立即更新 🔄
+  </div>
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 surface border-b px-4 py-3 backdrop-blur">
+    <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white font-bold text-base flex items-center justify-center shrink-0 shadow">查</div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold leading-tight truncate">優缺失巡檢記錄系統</h1>
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs txt-muted">
+            <span>記錄人：<strong class="text-[var(--text)]">shihwei</strong></span>
+            <span>·</span>
+            <span id="clockText" class="font-mono tabular-nums">載入中...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="netBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs surface-sub border">
+          <span id="netDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="netText">雲端連線</span>
+        </span>
+        <button id="btnPendingSync" type="button" onclick="flushOfflineQueue(true)" class="hidden px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40 cursor-pointer">
+          ⏳ 待補傳 <span id="pendingCount">0</span>
+        </button>
+        <button type="button" onclick="toggleTheme()" title="切換深色/淺色" class="w-8 h-8 rounded-lg surface-sub border flex items-center justify-center text-sm cursor-pointer">
+          <span id="themeIcon">☀️</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 主分頁切換 -->
+    <div class="max-w-4xl mx-auto mt-3 grid grid-cols-2 gap-2">
+      <button id="tabBtnForm" type="button" onclick="switchTab('form')"
+        class="py-2 px-3 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white transition cursor-pointer">
+        📝 新增優缺失記錄
+      </button>
+      <button id="tabBtnList" type="button" onclick="switchTab('list')"
+        class="py-2 px-3 rounded-xl text-xs sm:text-sm font-bold surface-sub border txt-muted hover:text-[var(--text)] transition cursor-pointer">
+        📋 記錄清單與 Excel 匯出 (<span id="tabListCount">0</span>)
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 px-3 sm:px-6 py-4">
+    <div class="max-w-4xl mx-auto">
+
+      <!-- ==================== TAB 1: 新增表單 ==================== -->
+      <section id="tabForm" class="max-w-2xl mx-auto space-y-4">
+        <form id="inspectForm" onsubmit="handleSubmit(event)" class="surface border rounded-2xl overflow-hidden shadow-sm">
+          <!-- 1. 優點 / 缺失 -->
+          <div class="p-4 border-b border-[var(--border)]">
+            <div class="text-xs font-semibold txt-muted mb-2">1. 記錄性質 <span class="text-red-500">*</span></div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" id="typeDeficiency" onclick="setRecordType('deficiency')"
+                class="flex items-center justify-center gap-2 py-3 px-3 rounded-xl border-2 font-bold text-sm transition cursor-pointer">
+                <span>⚠️</span><span>缺失 / 待改善</span>
+              </button>
+              <button type="button" id="typeStrength" onclick="setRecordType('strength')"
+                class="flex items-center justify-center gap-2 py-3 px-3 rounded-xl border-2 font-bold text-sm transition cursor-pointer">
+                <span>✅</span><span>優點 / 亮點表揚</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. 區域、相關人員、事項分類（全部可原地編輯並同步雲端） -->
+          <div class="p-4 border-b border-[var(--border)] space-y-4">
+            <div class="text-xs font-semibold txt-muted">2. 區域、人員與事項分類</div>
+
+            <!-- 區域 -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="location" class="text-xs txt-muted">缺失 / 優點區域 <span class="text-red-500">*</span></label>
+                <button type="button" id="btnEditLoc" onclick="toggleEdit('locations')" class="text-xs text-blue-400 hover:underline cursor-pointer">✏️ 編輯區域</button>
+              </div>
+              <input id="location" type="text" value="地磅區" placeholder="點選下方或手動輸入區域" required oninput="renderChips()"
+                class="w-full px-3 py-2 rounded-lg surface-sub border text-sm focus:outline-none focus:border-blue-500" />
+              <div class="flex flex-wrap gap-1.5 pt-0.5" id="locationChips"></div>
+              <div id="locEditBar" class="hidden flex items-center gap-1.5 pt-1">
+                <input id="newLocInput" type="text" placeholder="輸入新區域名稱，按 Enter 新增..."
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();addOption('locations');}"
+                  class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg surface-sub border text-xs focus:outline-none focus:border-blue-500" />
+                <button type="button" onclick="addOption('locations')" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer shrink-0">+ 新增</button>
+                <button type="button" onclick="resetOptions('locations')" class="px-2 py-1.5 rounded-lg border border-[var(--border)] text-xs txt-muted hover:text-[var(--text)] cursor-pointer shrink-0" title="恢復預設">↺</button>
+              </div>
+            </div>
+
+            <!-- 相關人員 -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="targetPerson" class="text-xs txt-muted">相關人員 / 班別 <span class="text-red-500">*</span></label>
+                <button type="button" id="btnEditStaff" onclick="toggleEdit('staff')" class="text-xs text-blue-400 hover:underline cursor-pointer">✏️ 編輯人員</button>
+              </div>
+              <input id="targetPerson" type="text" placeholder="點選下方人員（可複選）或手動輸入" required oninput="renderChips()"
+                class="w-full px-3 py-2 rounded-lg surface-sub border text-sm focus:outline-none focus:border-blue-500" />
+              <div class="flex flex-wrap gap-1.5 pt-0.5" id="staffChips"></div>
+              <div id="staffEditBar" class="hidden flex items-center gap-1.5 pt-1">
+                <input id="newStaffInput" type="text" placeholder="輸入人員姓名或班別，按 Enter 新增..."
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();addOption('staff');}"
+                  class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg surface-sub border text-xs focus:outline-none focus:border-blue-500" />
+                <button type="button" onclick="addOption('staff')" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer shrink-0">+ 新增</button>
+                <button type="button" onclick="resetOptions('staff')" class="px-2 py-1.5 rounded-lg border border-[var(--border)] text-xs txt-muted hover:text-[var(--text)] cursor-pointer shrink-0" title="恢復預設">↺</button>
+              </div>
+            </div>
+
+            <!-- 事項分類 -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-xs txt-muted">事項分類</label>
+                <button type="button" id="btnEditCat" onclick="toggleEdit('categories')" class="text-xs text-blue-400 hover:underline cursor-pointer">✏️ 編輯分類</button>
+              </div>
+              <div class="flex flex-wrap gap-1.5" id="categoryChips"></div>
+              <div id="catEditBar" class="hidden flex items-center gap-1.5 pt-1">
+                <input id="newCatInput" type="text" placeholder="輸入新分類名稱，按 Enter 新增..."
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();addOption('categories');}"
+                  class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg surface-sub border text-xs focus:outline-none focus:border-blue-500" />
+                <button type="button" onclick="addOption('categories')" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer shrink-0">+ 新增</button>
+                <button type="button" onclick="resetOptions('categories')" class="px-2 py-1.5 rounded-lg border border-[var(--border)] text-xs txt-muted hover:text-[var(--text)] cursor-pointer shrink-0" title="恢復預設">↺</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. 語音 × 文字 × 拍照 -->
+          <div class="p-4 border-b border-[var(--border)] space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-semibold txt-muted">3. 現場記錄（語音 / 文字 / 拍照）<span class="text-red-500">*</span></div>
+              <span class="text-xs txt-muted">可同時並用</span>
+            </div>
+
+            <!-- 3A 語音輸入 + 真實錄音 -->
+            <div class="rounded-xl border surface-sub p-3 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="relative">
+                  <button type="button" id="voiceBtn" onclick="toggleVoice()"
+                    class="relative z-10 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold bg-blue-600 text-white hover:bg-blue-500 transition cursor-pointer">
+                    <span id="voiceIcon">🎙️</span>
+                    <span id="voiceBtnLabel">開始語音輸入</span>
+                  </button>
+                </div>
+                <label class="inline-flex items-center gap-1.5 text-xs txt-muted cursor-pointer select-none">
+                  <input id="keepAudio" type="checkbox" checked class="accent-blue-600" />
+                  <span>同步保留錄音檔</span>
+                </label>
+              </div>
+
+              <div id="voiceWave" class="hidden items-center justify-between gap-2 px-3 py-2 rounded-lg surface border">
+                <div class="flex items-center gap-2 text-xs font-medium text-red-400">
+                  <div class="flex items-center gap-0.5 h-4">
+                    <span class="wave-bar w-1 h-4 rounded-full bg-red-400"></span>
+                    <span class="wave-bar w-1 h-4 rounded-full bg-red-400"></span>
+                    <span class="wave-bar w-1 h-4 rounded-full bg-red-400"></span>
+                    <span class="wave-bar w-1 h-4 rounded-full bg-red-400"></span>
+                    <span class="wave-bar w-1 h-4 rounded-full bg-red-400"></span>
+                  </div>
+                  <span id="voiceStatusText">正在聆聽中文語音...</span>
+                </div>
+                <span id="voiceTimer" class="text-xs font-mono tabular-nums txt-muted">00:00</span>
+              </div>
+
+              <div id="audioClipBar" class="hidden flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg surface border text-xs">
+                <audio id="audioPreviewPlayer" controls class="h-8 max-w-full flex-1"></audio>
+                <button type="button" onclick="removeAudioClip()" class="text-red-400 hover:underline shrink-0 cursor-pointer font-semibold">移除錄音</button>
+              </div>
+            </div>
+
+            <!-- 3B 文字內容 + 常用片語 -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="description" class="text-xs txt-muted">事項內容（語音辨識會自動填入，可再手動修改）</label>
+                <button type="button" onclick="document.getElementById('description').value=''" class="text-xs txt-muted hover:text-[var(--text)] cursor-pointer">清空</button>
+              </div>
+              <textarea id="description" rows="4" required
+                placeholder="點上方「開始語音輸入」直接用說的，或手動輸入現場事項..."
+                class="w-full px-3 py-2.5 rounded-xl surface-sub border text-sm leading-relaxed focus:outline-none focus:border-blue-500 resize-y"></textarea>
+
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs txt-muted">常用快選片語（點擊追加）：</span>
+                  <button type="button" id="btnEditPhrase" onclick="toggleEdit('phrases')" class="text-xs text-blue-400 hover:underline cursor-pointer">✏️ 編輯片語</button>
+                </div>
+                <div id="phraseChips" class="flex flex-wrap gap-1.5"></div>
+                <div id="phraseEditBar" class="hidden flex items-center gap-1.5 pt-1">
+                  <input id="newPhraseInput" type="text" placeholder="輸入新常用片語，按 Enter 新增..."
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();addOption('phrases');}"
+                    class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg surface-sub border text-xs focus:outline-none focus:border-blue-500" />
+                  <button type="button" onclick="addOption('phrases')" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer shrink-0">+ 新增</button>
+                  <button type="button" onclick="resetOptions('phrases')" class="px-2 py-1.5 rounded-lg border border-[var(--border)] text-xs txt-muted hover:text-[var(--text)] cursor-pointer shrink-0" title="恢復預設">↺</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3C 拍照 / 相簿上傳（自動壓縮） -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs txt-muted">現場照片（最多 4 張，自動壓縮省流量）</span>
+                <span id="photoCount" class="text-xs font-mono txt-muted">0 / 4</span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border surface-sub hover:border-blue-500 text-xs font-semibold cursor-pointer transition">
+                  <span>📷</span><span>立即拍照</span>
+                  <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoFiles(event)" />
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border surface-sub hover:border-blue-500 text-xs font-semibold cursor-pointer transition">
+                  <span>🖼️</span><span>從相簿選擇</span>
+                  <input type="file" accept="image/*" multiple class="hidden" onchange="handlePhotoFiles(event)" />
+                </label>
+              </div>
+              <div id="photoGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 empty:hidden"></div>
+            </div>
+          </div>
+
+          <!-- 4A. 缺失追蹤 -->
+          <div id="deficiencySection" class="p-4 border-b border-[var(--border)] space-y-3">
+            <div class="text-xs font-semibold txt-muted">4. 缺失等級與改善期限</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+              <div>
+                <label class="block text-xs txt-muted mb-1.5">嚴重等級</label>
+                <div class="grid grid-cols-3 gap-2">
+                  <button type="button" data-sev="輕微" onclick="setSeverity('輕微')" class="sev-btn py-2 px-2 rounded-lg border text-xs font-semibold transition cursor-pointer">🟢 輕微</button>
+                  <button type="button" data-sev="一般" onclick="setSeverity('一般')" class="sev-btn py-2 px-2 rounded-lg border text-xs font-semibold transition cursor-pointer">🟡 一般</button>
+                  <button type="button" data-sev="嚴重" onclick="setSeverity('嚴重')" class="sev-btn py-2 px-2 rounded-lg border text-xs font-semibold transition cursor-pointer">🔴 嚴重</button>
+                </div>
+              </div>
+              <div>
+                <label for="dueDate" class="block text-xs txt-muted mb-1.5">預計改善期限</label>
+                <input id="dueDate" type="date" class="w-full px-3 py-2 rounded-lg surface-sub border text-sm focus:outline-none focus:border-blue-500" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 4B. 優點推廣 -->
+          <div id="strengthSection" class="hidden p-4 border-b border-[var(--border)] space-y-2.5">
+            <div class="text-xs font-semibold txt-muted">4. 表揚方式（選填）</div>
+            <select id="praiseAction" class="w-full px-3 py-2 rounded-lg surface-sub border text-sm focus:outline-none focus:border-blue-500">
+              <option value="早會公開表揚">早會公開表揚</option>
+              <option value="列為標準作業範例">列為標準作業範例</option>
+              <option value="納入月度績效加分">納入月度績效加分</option>
+            </select>
+          </div>
+
+          <!-- 送出列 -->
+          <div class="p-4 flex flex-wrap items-center justify-between gap-2">
+            <button type="button" onclick="resetForm()" class="px-4 py-2.5 rounded-xl border border-[var(--border)] text-xs font-semibold txt-muted hover:text-[var(--text)] cursor-pointer">重設</button>
+            <button id="submitBtn" type="submit" class="flex-1 sm:flex-none px-6 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold hover:bg-blue-500 transition cursor-pointer disabled:opacity-50">
+              💾 送出優缺失記錄
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ==================== TAB 2: 記錄清單與 Excel 匯出 ==================== -->
+      <section id="tabList" class="hidden space-y-4">
+        <!-- 統計卡 -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="surface border rounded-xl p-3">
+            <div class="text-xs txt-muted">總記錄筆數</div>
+            <div id="statTotal" class="text-xl font-bold mt-0.5 font-mono">0</div>
+          </div>
+          <div class="surface border rounded-xl p-3">
+            <div class="text-xs txt-muted">⚠️ 缺失（待改善）</div>
+            <div class="text-xl font-bold mt-0.5 font-mono text-red-400"><span id="statDef">0</span> <span class="text-xs font-normal txt-muted">(<span id="statOpen">0</span> 待辦)</span></div>
+          </div>
+          <div class="surface border rounded-xl p-3">
+            <div class="text-xs txt-muted">✅ 優點表揚</div>
+            <div id="statStr" class="text-xl font-bold mt-0.5 font-mono text-emerald-400">0</div>
+          </div>
+          <div class="surface border rounded-xl p-3">
+            <div class="text-xs txt-muted">✔️ 缺失已結案</div>
+            <div id="statClosed" class="text-xl font-bold mt-0.5 font-mono text-blue-400">0</div>
+          </div>
+        </div>
+
+        <!-- 篩選列 + Excel 匯出 -->
+        <div class="surface border rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-bold txt-muted">🔍 篩選條件（匯出 Excel 會依照目前篩選結果）</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="loadRecords()" class="px-3 py-1.5 rounded-lg border border-[var(--border)] surface-sub text-xs font-semibold hover:border-blue-500 cursor-pointer">🔄 重新整理</button>
+              <button type="button" onclick="exportExcel()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer shadow">
+                📊 匯出 Excel (.xlsx)
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+            <select id="fType" onchange="renderRecords()" class="px-2.5 py-1.5 rounded-lg surface-sub border text-xs">
+              <option value="">全部性質</option>
+              <option value="deficiency">⚠️ 僅缺失</option>
+              <option value="strength">✅ 僅優點</option>
+            </select>
+            <select id="fStatus" onchange="renderRecords()" class="px-2.5 py-1.5 rounded-lg surface-sub border text-xs">
+              <option value="">全部狀態</option>
+              <option value="open">待改善</option>
+              <option value="closed">已結案</option>
+            </select>
+            <select id="fLoc" onchange="renderRecords()" class="px-2.5 py-1.5 rounded-lg surface-sub border text-xs">
+              <option value="">全部區域</option>
+            </select>
+            <input id="fFrom" type="date" onchange="renderRecords()" title="起始日期" class="px-2.5 py-1.5 rounded-lg surface-sub border text-xs" />
+            <input id="fTo" type="date" onchange="renderRecords()" title="結束日期" class="px-2.5 py-1.5 rounded-lg surface-sub border text-xs" />
+            <input id="fQuery" type="text" oninput="renderRecords()" placeholder="搜尋人員/內容..." class="px-2.5 py-1.5 rounded-lg surface-sub border text-xs" />
+          </div>
+        </div>
+
+        <!-- 清單內容 -->
+        <div id="recordsList" class="space-y-3"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 結案改善 Modal -->
+  <div id="closeModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+    <div class="surface border rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">✔️ 缺失改善結案</h3>
+        <button type="button" onclick="closeModalDialog()" class="txt-muted hover:text-[var(--text)] cursor-pointer">✕</button>
+      </div>
+      <div id="closeModalTitle" class="text-xs txt-muted"></div>
+      <div class="space-y-2">
+        <label class="block text-xs txt-muted">改善措施 / 複查說明</label>
+        <textarea id="closeNoteInput" rows="3" placeholder="例：已清理完畢並確認恢復整潔..."
+          class="w-full px-3 py-2 rounded-xl surface-sub border text-sm focus:outline-none focus:border-blue-500"></textarea>
+      </div>
+      <div class="space-y-2">
+        <label class="block text-xs txt-muted">改善後照片（選填）</label>
+        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border surface-sub text-xs font-semibold cursor-pointer">
+          <span>📷 拍攝/上傳改善後照片</span>
+          <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleClosePhoto(event)" />
+        </label>
+        <div id="closePhotoPreview" class="hidden relative w-40 aspect-[4/3] rounded-lg overflow-hidden border border-[var(--border)]">
+          <img id="closePhotoImg" class="w-full h-full object-cover" />
+          <button type="button" onclick="clearClosePhoto()" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white text-xs">✕</button>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModalDialog()" class="px-4 py-2 rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer">取消</button>
+        <button type="button" onclick="submitCloseRecord()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-500 cursor-pointer">確認結案</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 照片燈箱 -->
+  <div id="lightbox" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-black/85 flex flex-col items-center justify-center p-4 cursor-pointer">
+    <img id="lightboxImg" class="max-h-[82vh] max-w-full rounded-xl shadow-2xl" />
+    <div id="lightboxCaption" class="text-xs text-white/80 mt-3"></div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-lg max-w-[90vw] text-center"></div>
+
+  <!-- 頁尾版次與環境標示 -->
+  <footer class="mt-8 border-t border-[var(--border)] py-3 px-4 text-xs txt-muted">
+    <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <span id="envBadge">☁️ Cloudflare D1 雲端正式版</span>
+      <span class="font-mono">v1.0.0 ｜ 製作人 shihwei0809</span>
+    </div>
+  </footer>
+
+  <script>
+    const APP_VERSION = 'v1.0.0';
+    const RECORDER = 'shihwei';
+    const STORAGE_OPT_KEY = 'insp_custom_options_v1';
+    const STORAGE_QUEUE_KEY = 'insp_offline_queue_v1';
+    const STORAGE_CACHE_RECORDS_KEY = 'insp_cached_records_v1';
+
+    const DEFAULT_OPTIONS = {
+      locations: ['地磅區', '廠區大門', '倉儲區', '作業現場', '停車場', '辦公區'],
+      staff: ['早班地磅組', '晚班地磅組', '現場班長', '倉管組', '維修組', '外包司機'],
+      categories: ['5S整理整頓', '工安環保', '設備保養', '作業流程', '服務態度'],
+      phrases_deficiency: [
+        '地面有油漬需立即清理',
+        '動線堆放雜物影響通行',
+        '未依規定配戴安全帽/反光背心',
+        '標示牌模糊脫落需更新',
+        '設備異常異音待檢修',
+      ],
+      phrases_strength: [
+        '作業區域整潔工具歸位確實',
+        '主動協助司機引導動線順暢',
+        '安全護具配戴完整標準',
+        '表單填寫詳實無缺漏',
+      ],
+    };
+
+    let customOptions = loadLocalOptions();
+    let editMode = { locations: false, staff: false, categories: false, phrases: false };
+    let editingTarget = null;
+    let timeOffsetMs = 0;
+    let cloudAvailable = true;
+    let closingRecordId = null;
+    let closePhotoDataUrl = '';
+
+    let state = {
+      type: 'deficiency',
+      category: '5S整理整頓',
+      severity: '一般',
+      photos: [],
+      audio: null, // { dataUrl, durationSec, mimeType }
+      isRecording: false,
+      recognition: null,
+      mediaRecorder: null,
+      audioChunks: [],
+      recSeconds: 0,
+      recTimerId: null,
+      records: [],
+    };
+
+    // ==================== 主題與工具 ====================
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('insp_theme', isDark ? 'dark' : 'light');
+      document.getElementById('themeIcon').textContent = isDark ? '☀️' : '🌙';
+    }
+    (function initTheme() {
+      const saved = localStorage.getItem('insp_theme');
+      if (saved === 'light') {
+        document.documentElement.classList.remove('dark');
+        document.getElementById('themeIcon').textContent = '🌙';
+      }
+    })();
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function showToast(msg, isErr = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `fixed bottom-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl text-white text-xs font-bold shadow-lg max-w-[90vw] text-center ${isErr ? 'bg-red-600' : 'bg-emerald-600'}`;
+      t.classList.remove('hidden');
+      clearTimeout(showToast._tid);
+      showToast._tid = setTimeout(() => t.classList.add('hidden'), 3200);
+    }
+
+    function getTaiwanDateObj() {
+      return new Date(Date.now() + timeOffsetMs);
+    }
+
+    function updateClock() {
+      const fmt = new Intl.DateTimeFormat('zh-TW', {
+        timeZone: 'Asia/Taipei',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hour12: false,
+      });
+      document.getElementById('clockText').textContent = fmt.format(getTaiwanDateObj());
+    }
+
+    function setDefaultDueDate() {
+      const d = new Date(Date.now() + timeOffsetMs + 3 * 86400000);
+      const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' });
+      document.getElementById('dueDate').value = fmt.format(d);
+    }
+
+    function switchTab(tab) {
+      const isForm = tab === 'form';
+      document.getElementById('tabForm').classList.toggle('hidden', !isForm);
+      document.getElementById('tabList').classList.toggle('hidden', isForm);
+      document.getElementById('tabBtnForm').className = isForm
+        ? 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white transition cursor-pointer'
+        : 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold surface-sub border txt-muted hover:text-[var(--text)] transition cursor-pointer';
+      document.getElementById('tabBtnList').className = !isForm
+        ? 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white transition cursor-pointer'
+        : 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold surface-sub border txt-muted hover:text-[var(--text)] transition cursor-pointer';
+      if (!isForm) renderRecords();
+    }
+
+    // ==================== PWA 安裝與更新 ====================
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (!sessionStorage.getItem('pwa_install_dismissed')) {
+        document.getElementById('pwa-install-banner').classList.remove('hidden');
+      }
+    });
+    document.getElementById('btnPwaInstall').addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('pwa-install-banner').classList.add('hidden');
+    });
+    document.getElementById('btnPwaDismiss').addEventListener('click', () => {
+      sessionStorage.setItem('pwa_install_dismissed', '1');
+      document.getElementById('pwa-install-banner').classList.add('hidden');
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').then((reg) => {
+          reg.update().catch(() => {});
+          reg.onupdatefound = () => {
+            const nw = reg.installing;
+            if (!nw) return;
+            nw.onstatechange = () => {
+              if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                document.getElementById('updateBanner').classList.remove('hidden');
+              }
+            };
+          };
+        }).catch(() => {});
+      });
+    }
+
+    // ==================== 自訂選單（雲端 + 本機雙軌） ====================
+    function loadLocalOptions() {
+      try {
+        const raw = localStorage.getItem(STORAGE_OPT_KEY);
+        if (!raw) return structuredClone(DEFAULT_OPTIONS);
+        const p = JSON.parse(raw);
+        return {
+          locations: Array.isArray(p.locations) ? p.locations : [...DEFAULT_OPTIONS.locations],
+          staff: Array.isArray(p.staff) ? p.staff : [...DEFAULT_OPTIONS.staff],
+          categories: Array.isArray(p.categories) ? p.categories : [...DEFAULT_OPTIONS.categories],
+          phrases_deficiency: Array.isArray(p.phrases_deficiency) ? p.phrases_deficiency : [...DEFAULT_OPTIONS.phrases_deficiency],
+          phrases_strength: Array.isArray(p.phrases_strength) ? p.phrases_strength : [...DEFAULT_OPTIONS.phrases_strength],
+        };
+      } catch {
+        return structuredClone(DEFAULT_OPTIONS);
+      }
+    }
+
+    function saveLocalOptions() {
+      try { localStorage.setItem(STORAGE_OPT_KEY, JSON.stringify(customOptions)); } catch {}
+    }
+
+    async function syncOptionsFromCloud() {
+      try {
+        const res = await fetch('/api/options');
+        if (!res.ok) throw new Error('no api');
+        const data = await res.json();
+        if (data.ok && data.options) {
+          customOptions = data.options;
+          saveLocalOptions();
+          renderChips();
+          renderPhrases();
+          updateFilterLocations();
+        }
+      } catch {
+        // 本機或離線時使用快取
+      }
+    }
+
+    async function pushOptionGroupToCloud(groupKey, items) {
+      saveLocalOptions();
+      if (!navigator.onLine || !cloudAvailable) return;
+      try {
+        await fetch('/api/options', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ group_key: groupKey, items }),
+        });
+      } catch {}
+    }
+
+    function resolveGroupKey(group) {
+      return group === 'phrases' ? (state.type === 'deficiency' ? 'phrases_deficiency' : 'phrases_strength') : group;
+    }
+
+    function toggleEdit(group) {
+      editMode[group] = !editMode[group];
+      editingTarget = null;
+      const map = {
+        locations: { btn: 'btnEditLoc', bar: 'locEditBar', label: '✏️ 編輯區域' },
+        staff: { btn: 'btnEditStaff', bar: 'staffEditBar', label: '✏️ 編輯人員' },
+        categories: { btn: 'btnEditCat', bar: 'catEditBar', label: '✏️ 編輯分類' },
+        phrases: { btn: 'btnEditPhrase', bar: 'phraseEditBar', label: '✏️ 編輯片語' },
+      }[group];
+      document.getElementById(map.btn).textContent = editMode[group] ? '✓ 完成編輯' : map.label;
+      document.getElementById(map.bar).classList.toggle('hidden', !editMode[group]);
+      renderChips();
+      renderPhrases();
+    }
+
+    function addOption(group) {
+      const inputId = { locations: 'newLocInput', staff: 'newStaffInput', categories: 'newCatInput', phrases: 'newPhraseInput' }[group];
+      const input = document.getElementById(inputId);
+      const val = input.value.trim();
+      if (!val) return;
+      const key = resolveGroupKey(group);
+      const list = customOptions[key];
+      if (!list.includes(val)) {
+        list.push(val);
+        pushOptionGroupToCloud(key, list);
+        if (group === 'locations') selectLocation(val);
+        if (group === 'staff') toggleStaff(val);
+        if (group === 'categories') state.category = val;
+      }
+      input.value = '';
+      renderChips();
+      renderPhrases();
+      updateFilterLocations();
+      input.focus();
+    }
+
+    function startInlineRename(group, idx) {
+      editingTarget = { group, idx };
+      renderChips();
+      renderPhrases();
+      const el = document.getElementById('inlineRenameInput');
+      if (el) { el.focus(); el.select(); }
+    }
+
+    function commitInlineRename(group, idx) {
+      const el = document.getElementById('inlineRenameInput');
+      if (!el) return;
+      const val = el.value.trim();
+      const key = resolveGroupKey(group);
+      const list = customOptions[key];
+      const oldVal = list[idx];
+      if (val && val !== oldVal) {
+        list[idx] = val;
+        if (group === 'locations' && document.getElementById('location').value === oldVal) {
+          document.getElementById('location').value = val;
+        }
+        if (group === 'categories' && state.category === oldVal) state.category = val;
+        pushOptionGroupToCloud(key, list);
+      }
+      editingTarget = null;
+      renderChips();
+      renderPhrases();
+      updateFilterLocations();
+    }
+
+    function deleteOption(group, idx) {
+      const key = resolveGroupKey(group);
+      const list = customOptions[key];
+      const removed = list[idx];
+      list.splice(idx, 1);
+      if (group === 'categories' && state.category === removed) state.category = list[0] || '';
+      pushOptionGroupToCloud(key, list);
+      editingTarget = null;
+      renderChips();
+      renderPhrases();
+      updateFilterLocations();
+    }
+
+    function resetOptions(group) {
+      const key = resolveGroupKey(group);
+      customOptions[key] = [...DEFAULT_OPTIONS[key]];
+      pushOptionGroupToCloud(key, customOptions[key]);
+      editingTarget = null;
+      renderChips();
+      renderPhrases();
+      updateFilterLocations();
+      showToast('已恢復預設選項');
+    }
+
+    function selectLocation(loc) {
+      document.getElementById('location').value = loc;
+      renderChips();
+    }
+
+    function toggleStaff(name) {
+      const input = document.getElementById('targetPerson');
+      const items = input.value.split(/[、,，\s]+/).map(s => s.trim()).filter(Boolean);
+      const idx = items.indexOf(name);
+      if (idx >= 0) items.splice(idx, 1);
+      else items.push(name);
+      input.value = items.join('、');
+      renderChips();
+    }
+
+    function selectCategory(cat) {
+      state.category = cat;
+      renderChips();
+    }
+
+    function renderEditableChip(group, idx, label, isActive, onClickCode, roundedClass) {
+      if (editingTarget && editingTarget.group === group && editingTarget.idx === idx) {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 ${roundedClass} border border-blue-500 surface-sub">
+          <input id="inlineRenameInput" type="text" value="${escapeHtml(label)}"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();commitInlineRename('${group}',${idx});}else if(event.key==='Escape'){editingTarget=null;renderChips();renderPhrases();}"
+            onblur="commitInlineRename('${group}',${idx})"
+            class="w-24 bg-transparent text-xs focus:outline-none" />
+        </span>`;
+      }
+      if (editMode[group]) {
+        return `<span class="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 ${roundedClass} text-xs border border-dashed border-blue-500 surface-sub">
+          <button type="button" onclick="startInlineRename('${group}',${idx})" class="hover:underline cursor-pointer">${escapeHtml(label)} ✎</button>
+          <button type="button" onclick="deleteOption('${group}',${idx})" class="w-4 h-4 rounded-full hover:bg-red-600 hover:text-white txt-muted flex items-center justify-center cursor-pointer">✕</button>
+        </span>`;
+      }
+      return `<button type="button" onclick="${onClickCode}"
+        class="px-2.5 py-1 ${roundedClass} text-xs border transition cursor-pointer ${
+          isActive
+            ? 'bg-blue-600 text-white border-blue-600 font-semibold'
+            : 'surface-sub txt-muted hover:text-[var(--text)] hover:border-blue-500'
+        }">${group === 'phrases' ? '+ ' : ''}${escapeHtml(label)}</button>`;
+    }
+
+    function renderChips() {
+      const currentLoc = document.getElementById('location').value.trim();
+      document.getElementById('locationChips').innerHTML = customOptions.locations.map((loc, idx) =>
+        renderEditableChip('locations', idx, loc, currentLoc === loc, `selectLocation('${escapeHtml(loc).replace(/'/g,"\\'")}')`, 'rounded-full')
+      ).join('') || '<span class="text-xs txt-muted">請點擊「編輯區域」新增</span>';
+
+      const selectedStaff = document.getElementById('targetPerson').value.split(/[、,，\s]+/).map(s => s.trim()).filter(Boolean);
+      document.getElementById('staffChips').innerHTML = customOptions.staff.map((name, idx) =>
+        renderEditableChip('staff', idx, name, selectedStaff.includes(name), `toggleStaff('${escapeHtml(name).replace(/'/g,"\\'")}')`, 'rounded-full')
+      ).join('') || '<span class="text-xs txt-muted">請點擊「編輯人員」新增</span>';
+
+      document.getElementById('categoryChips').innerHTML = customOptions.categories.map((cat, idx) =>
+        renderEditableChip('categories', idx, cat, state.category === cat, `selectCategory('${escapeHtml(cat).replace(/'/g,"\\'")}')`, 'rounded-full')
+      ).join('') || '<span class="text-xs txt-muted">請點擊「編輯分類」新增</span>';
+    }
+
+    function renderPhrases() {
+      const list = customOptions[resolveGroupKey('phrases')];
+      document.getElementById('phraseChips').innerHTML = list.map((p, idx) =>
+        renderEditableChip('phrases', idx, p, false, `appendText('${escapeHtml(p).replace(/'/g,"\\'")}')`, 'rounded-lg')
+      ).join('') || '<span class="text-xs txt-muted">請點擊「編輯片語」新增</span>';
+    }
+
+    function appendText(text) {
+      const ta = document.getElementById('description');
+      ta.value = ta.value.trim() ? `${ta.value.trim()}；${text}` : text;
+      ta.focus();
+    }
+
+    function setRecordType(type) {
+      state.type = type;
+      const btnD = document.getElementById('typeDeficiency');
+      const btnS = document.getElementById('typeStrength');
+      if (type === 'deficiency') {
+        btnD.style.borderColor = 'var(--danger)';
+        btnD.style.background = 'rgba(239,68,68,0.14)';
+        btnD.style.color = 'var(--danger)';
+        btnS.style.borderColor = 'var(--border)';
+        btnS.style.background = 'var(--card-sub)';
+        btnS.style.color = 'var(--muted)';
+        document.getElementById('deficiencySection').classList.remove('hidden');
+        document.getElementById('strengthSection').classList.add('hidden');
+      } else {
+        btnS.style.borderColor = 'var(--success)';
+        btnS.style.background = 'rgba(34,197,94,0.14)';
+        btnS.style.color = 'var(--success)';
+        btnD.style.borderColor = 'var(--border)';
+        btnD.style.background = 'var(--card-sub)';
+        btnD.style.color = 'var(--muted)';
+        document.getElementById('strengthSection').classList.remove('hidden');
+        document.getElementById('deficiencySection').classList.add('hidden');
+      }
+      renderPhrases();
+    }
+
+    function setSeverity(sev) {
+      state.severity = sev;
+      document.querySelectorAll('.sev-btn').forEach(btn => {
+        const active = btn.dataset.sev === sev;
+        const c = sev === '嚴重' ? '#ef4444' : sev === '一般' ? '#f59e0b' : '#22c55e';
+        if (active) {
+          btn.style.borderColor = c;
+          btn.style.background = c + '26';
+          btn.style.color = 'var(--text)';
+        } else {
+          btn.style.borderColor = 'var(--border)';
+          btn.style.background = 'var(--card-sub)';
+          btn.style.color = 'var(--muted)';
+        }
+      });
+    }
+
+    // ==================== 語音辨識 + 真實錄音 ====================
+    async function toggleVoice() {
+      if (state.isRecording) {
+        stopVoice();
+        return;
+      }
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const wantAudio = document.getElementById('keepAudio').checked;
+
+      if (!SpeechRecognition && !navigator.mediaDevices?.getUserMedia) {
+        showToast('此瀏覽器不支援語音輸入，請改用 Chrome / Safari / Edge', true);
+        return;
+      }
+
+      state.isRecording = true;
+      startVoiceUI('正在聆聽中文語音（再點一次停止）...');
+
+      // 啟動真實錄音（供留存重聽）
+      if (wantAudio && navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined') {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
+          const mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 24000 } : undefined);
+          state.audioChunks = [];
+          mr.ondataavailable = (ev) => { if (ev.data.size > 0) state.audioChunks.push(ev.data); };
+          mr.onstop = () => {
+            stream.getTracks().forEach(t => t.stop());
+            if (!state.audioChunks.length) return;
+            const blob = new Blob(state.audioChunks, { type: mr.mimeType || 'audio/webm' });
+            const reader = new FileReader();
+            reader.onload = () => {
+              state.audio = {
+                dataUrl: reader.result,
+                durationSec: state.recSeconds,
+                mimeType: blob.type,
+              };
+              const player = document.getElementById('audioPreviewPlayer');
+              player.src = reader.result;
+              document.getElementById('audioClipBar').classList.remove('hidden');
+              document.getElementById('audioClipBar').classList.add('flex');
+            };
+            reader.readAsDataURL(blob);
+          };
+          mr.start();
+          state.mediaRecorder = mr;
+        } catch {
+          // 麥克風拒絕或單獨語音辨識衝突時，不影響文字辨識
+        }
+      }
+
+      if (SpeechRecognition) {
+        try {
+          const rec = new SpeechRecognition();
+          rec.lang = 'zh-TW';
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.onresult = (e) => {
+            let finalText = '';
+            let interim = '';
+            for (let i = e.resultIndex; i < e.results.length; i++) {
+              const t = e.results[i][0].transcript;
+              if (e.results[i].isFinal) finalText += t;
+              else interim += t;
+            }
+            if (finalText) appendText(finalText);
+            if (interim) document.getElementById('voiceStatusText').textContent = `辨識中：${interim}`;
+          };
+          rec.onerror = (e) => {
+            if (e.error === 'not-allowed') showToast('請允許瀏覽器使用麥克風權限', true);
+          };
+          rec.onend = () => { if (state.isRecording) stopVoice(); };
+          rec.start();
+          state.recognition = rec;
+        } catch {}
+      }
+    }
+
+    function startVoiceUI(msg) {
+      const btn = document.getElementById('voiceBtn');
+      btn.classList.add('rec-pulse', 'bg-red-600');
+      btn.classList.remove('bg-blue-600');
+      document.getElementById('voiceIcon').textContent = '⏹️';
+      document.getElementById('voiceBtnLabel').textContent = '停止語音';
+      const w = document.getElementById('voiceWave');
+      w.classList.remove('hidden');
+      w.classList.add('flex');
+      document.getElementById('voiceStatusText').textContent = msg;
+      state.recSeconds = 0;
+      document.getElementById('voiceTimer').textContent = '00:00';
+      state.recTimerId = setInterval(() => {
+        state.recSeconds++;
+        const m = String(Math.floor(state.recSeconds / 60)).padStart(2, '0');
+        const s = String(state.recSeconds % 60).padStart(2, '0');
+        document.getElementById('voiceTimer').textContent = `${m}:${s}`;
+        if (state.recSeconds >= 60) stopVoice(); // 單段上限 60 秒控管檔案大小
+      }, 1000);
+    }
+
+    function stopVoice() {
+      state.isRecording = false;
+      clearInterval(state.recTimerId);
+      if (state.recognition) { try { state.recognition.stop(); } catch {} state.recognition = null; }
+      if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+        try { state.mediaRecorder.stop(); } catch {}
+      }
+      state.mediaRecorder = null;
+      const btn = document.getElementById('voiceBtn');
+      btn.classList.remove('rec-pulse', 'bg-red-600');
+      btn.classList.add('bg-blue-600');
+      document.getElementById('voiceIcon').textContent = '🎙️';
+      document.getElementById('voiceBtnLabel').textContent = '開始語音輸入';
+      const w = document.getElementById('voiceWave');
+      w.classList.add('hidden');
+      w.classList.remove('flex');
+    }
+
+    function removeAudioClip() {
+      state.audio = null;
+      document.getElementById('audioPreviewPlayer').src = '';
+      document.getElementById('audioClipBar').classList.add('hidden');
+      document.getElementById('audioClipBar').classList.remove('flex');
+    }
+
+    // ==================== 照片自動壓縮 ====================
+    function compressImageFile(file, maxSide = 1024, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxSide || height > maxSide) {
+              if (width >= height) {
+                height = Math.round(height * (maxSide / width));
+                width = maxSide;
+              } else {
+                width = Math.round(width * (maxSide / height));
+                height = maxSide;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handlePhotoFiles(e) {
+      const files = Array.from(e.target.files || []);
+      for (const file of files) {
+        if (state.photos.length >= 4) break;
+        try {
+          const dataUrl = await compressImageFile(file);
+          state.photos.push({ id: Date.now() + Math.random(), src: dataUrl, caption: '' });
+          renderPhotos();
+        } catch {
+          showToast('部分照片讀取失敗', true);
+        }
+      }
+      e.target.value = '';
+    }
+
+    function removePhoto(id) {
+      state.photos = state.photos.filter(p => p.id !== id);
+      renderPhotos();
+    }
+
+    function updateCaption(id, val) {
+      const p = state.photos.find(x => x.id === id);
+      if (p) p.caption = val;
+    }
+
+    function renderPhotos() {
+      document.getElementById('photoCount').textContent = `${state.photos.length} / 4`;
+      document.getElementById('photoGrid').innerHTML = state.photos.map(p => `
+        <div class="rounded-xl overflow-hidden border border-[var(--border)] surface-sub flex flex-col">
+          <div class="relative aspect-[4/3] bg-black/30">
+            <img src="${p.src}" onclick="openLightbox(this.src,'${escapeHtml(p.caption)}')" class="w-full h-full object-cover cursor-pointer" />
+            <button type="button" onclick="removePhoto(${p.id})" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 text-white text-xs font-bold flex items-center justify-center cursor-pointer">✕</button>
+          </div>
+          <input type="text" value="${escapeHtml(p.caption)}" oninput="updateCaption(${p.id}, this.value)" placeholder="照片備註..."
+            class="w-full px-2 py-1.5 text-xs surface-sub border-t border-[var(--border)] focus:outline-none" />
+        </div>
+      `).join('');
+    }
+
+    function openLightbox(src, caption = '') {
+      document.getElementById('lightboxImg').src = src;
+      document.getElementById('lightboxCaption').textContent = caption;
+      document.getElementById('lightbox').classList.remove('hidden');
+    }
+
+    // ==================== 離線佇列與雲端 API ====================
+    function getOfflineQueue() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_QUEUE_KEY) || '[]'); } catch { return []; }
+    }
+    function setOfflineQueue(q) {
+      try { localStorage.setItem(STORAGE_QUEUE_KEY, JSON.stringify(q)); } catch {}
+      updateNetworkUI();
+    }
+
+    function updateNetworkUI() {
+      const online = navigator.onLine;
+      const qLen = getOfflineQueue().length;
+      const dot = document.getElementById('netDot');
+      const txt = document.getElementById('netText');
+      if (!online) {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        txt.textContent = '離線模式';
+      } else if (!cloudAvailable) {
+        dot.className = 'w-2 h-2 rounded-full bg-sky-400';
+        txt.textContent = '本機模式';
+        document.getElementById('envBadge').textContent = '💻 本機 PWA 離線版';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        txt.textContent = '雲端同步';
+        document.getElementById('envBadge').textContent = '☁️ Cloudflare D1 雲端正式版';
+      }
+      const btn = document.getElementById('btnPendingSync');
+      if (qLen > 0) {
+        btn.classList.remove('hidden');
+        document.getElementById('pendingCount').textContent = qLen;
+      } else {
+        btn.classList.add('hidden');
+      }
+    }
+
+    async function flushOfflineQueue(manual = false) {
+      const queue = getOfflineQueue();
+      if (!queue.length || !navigator.onLine) return;
+      const remaining = [];
+      let synced = 0;
+      for (const item of queue) {
+        try {
+          const res = await fetch('/api/records', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(item),
+          });
+          if (!res.ok) throw new Error('http ' + res.status);
+          synced++;
+        } catch {
+          remaining.push(item);
+        }
+      }
+      setOfflineQueue(remaining);
+      if (synced > 0) {
+        showToast(`✅ 網路已恢復，自動補傳 ${synced} 筆離線記錄完成！`);
+        await loadRecords();
+      } else if (manual && remaining.length) {
+        showToast('目前尚無法連線雲端，待連線後會自動補傳', true);
+      }
+    }
+
+    async function loadRecords() {
+      try {
+        const res = await fetch('/api/records?limit=500');
+        if (!res.ok) throw new Error('api unavailable');
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+        cloudAvailable = true;
+        if (data.serverTimeMs) {
+          timeOffsetMs = data.serverTimeMs - Date.now();
+          updateClock();
+        }
+        state.records = data.records || [];
+        try { localStorage.setItem(STORAGE_CACHE_RECORDS_KEY, JSON.stringify(state.records.slice(0, 100))); } catch {}
+      } catch {
+        // 若在本機靜態伺服器或離線時，讀取本機快取
+        if (!location.hostname.includes('pages.dev') && location.protocol !== 'https:') {
+          cloudAvailable = false;
+        }
+        try {
+          state.records = JSON.parse(localStorage.getItem(STORAGE_CACHE_RECORDS_KEY) || '[]');
+        } catch {
+          state.records = [];
+        }
+      }
+      updateNetworkUI();
+      updateFilterLocations();
+      renderRecords();
+    }
+
+    async function handleSubmit(e) {
+      e.preventDefault();
+      if (state.isRecording) stopVoice();
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+
+      const payload = {
+        client_uid: `uid_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        type: state.type,
+        inspector: RECORDER,
+        location: document.getElementById('location').value.trim(),
+        target_person: document.getElementById('targetPerson').value.trim(),
+        category: state.category,
+        severity: state.type === 'deficiency' ? state.severity : '',
+        due_date: state.type === 'deficiency' ? document.getElementById('dueDate').value : '',
+        praise_action: state.type === 'strength' ? document.getElementById('praiseAction').value : '',
+        description: document.getElementById('description').value.trim(),
+        photos: state.photos.map(p => ({ src: p.src, caption: p.caption })),
+        audio: state.audio,
+      };
+
+      try {
+        if (!navigator.onLine) throw new Error('offline');
+        const res = await fetch('/api/records', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error('api error');
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+        state.records.unshift(data.record);
+        showToast(`✅ 已寫入雲端（單號 ${data.record.record_no}）`);
+        resetForm();
+        renderRecords();
+      } catch {
+        // 離線暫存佇列 + 立即顯示於清單
+        const q = getOfflineQueue();
+        q.push(payload);
+        setOfflineQueue(q);
+        const nowStr = new Intl.DateTimeFormat('zh-TW', {
+          timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+        }).format(getTaiwanDateObj());
+        const localRec = {
+          ...payload,
+          id: -Date.now(),
+          record_no: '離線暫存',
+          status: payload.type === 'strength' ? 'closed' : 'open',
+          record_date_tw: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(getTaiwanDateObj()),
+          created_at_tw: nowStr,
+          _offline: true,
+        };
+        state.records.unshift(localRec);
+        try { localStorage.setItem(STORAGE_CACHE_RECORDS_KEY, JSON.stringify(state.records.slice(0, 100))); } catch {}
+        showToast('📦 目前離線／無雲端連線，已暫存本機，連網後將自動補傳！');
+        resetForm();
+        renderRecords();
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function resetForm() {
+      document.getElementById('description').value = '';
+      document.getElementById('targetPerson').value = '';
+      state.photos = [];
+      renderPhotos();
+      renderChips();
+      removeAudioClip();
+    }
+
+    // ==================== 篩選、列表、結案、刪除 ====================
+    function updateFilterLocations() {
+      const sel = document.getElementById('fLoc');
+      const prev = sel.value;
+      const set = new Set([...customOptions.locations, ...state.records.map(r => r.location).filter(Boolean)]);
+      sel.innerHTML = '<option value="">全部區域</option>' + Array.from(set).map(l => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`).join('');
+      sel.value = prev;
+    }
+
+    function getFilteredRecords() {
+      const ft = document.getElementById('fType').value;
+      const fs = document.getElementById('fStatus').value;
+      const fl = document.getElementById('fLoc').value;
+      const ff = document.getElementById('fFrom').value;
+      const fto = document.getElementById('fTo').value;
+      const fq = document.getElementById('fQuery').value.trim().toLowerCase();
+
+      return state.records.filter(r => {
+        if (ft && r.type !== ft) return false;
+        if (fs && r.status !== fs) return false;
+        if (fl && r.location !== fl) return false;
+        if (ff && (r.record_date_tw || '') < ff) return false;
+        if (fto && (r.record_date_tw || '') > fto) return false;
+        if (fq) {
+          const hay = `${r.record_no} ${r.location} ${r.target_person} ${r.category} ${r.description} ${r.close_note || ''}`.toLowerCase();
+          if (!hay.includes(fq)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderRecords() {
+      const list = getFilteredRecords();
+      document.getElementById('tabListCount').textContent = state.records.length;
+      document.getElementById('statTotal').textContent = list.length;
+      const defs = list.filter(r => r.type === 'deficiency');
+      document.getElementById('statDef').textContent = defs.length;
+      document.getElementById('statOpen').textContent = defs.filter(r => r.status === 'open').length;
+      document.getElementById('statStr').textContent = list.filter(r => r.type === 'strength').length;
+      document.getElementById('statClosed').textContent = defs.filter(r => r.status === 'closed').length;
+
+      const box = document.getElementById('recordsList');
+      if (!list.length) {
+        box.innerHTML = '<div class="surface border rounded-2xl p-8 text-center text-xs txt-muted">目前沒有符合條件的優缺失記錄</div>';
+        return;
+      }
+
+      box.innerHTML = list.map(r => {
+        const isDef = r.type === 'deficiency';
+        const isOpen = r.status === 'open';
+        const photos = Array.isArray(r.photos) ? r.photos : [];
+        return `
+          <article class="surface border rounded-2xl p-4 space-y-2.5 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-md font-bold ${isDef ? 'bg-red-500/15 text-red-400' : 'bg-emerald-500/15 text-emerald-400'}">
+                  ${isDef ? '⚠️ 缺失' : '✅ 優點'}
+                </span>
+                ${isDef ? `<span class="px-2 py-0.5 rounded-md font-semibold ${isOpen ? 'bg-amber-500/15 text-amber-400' : 'bg-blue-500/15 text-blue-400'}">${isOpen ? '待改善' : '已結案'}</span>` : ''}
+                <span class="font-bold">${escapeHtml(r.location)}</span>
+                <span class="txt-muted">· 👤 ${escapeHtml(r.target_person)}</span>
+                <span class="txt-muted">· ${escapeHtml(r.category)}</span>
+                ${isDef && r.severity ? `<span class="txt-muted">· ${escapeHtml(r.severity)}</span>` : ''}
+              </div>
+              <span class="font-mono txt-muted">${escapeHtml(r.record_no || '')} · ${escapeHtml((r.created_at_tw || '').slice(0, 16))}</span>
+            </div>
+
+            <p class="text-sm leading-relaxed whitespace-pre-wrap">${escapeHtml(r.description)}</p>
+
+            ${photos.length ? `
+              <div class="flex flex-wrap gap-2 pt-1">
+                ${photos.map(p => `
+                  <img src="${p.src}" onclick="openLightbox(this.src,'${escapeHtml(p.caption || r.location)}')"
+                    class="w-20 h-16 object-cover rounded-lg border border-[var(--border)] cursor-pointer hover:opacity-85 transition" />
+                `).join('')}
+              </div>
+            ` : ''}
+
+            ${r.audio?.dataUrl ? `
+              <div class="pt-1">
+                <audio controls src="${r.audio.dataUrl}" class="h-8 max-w-full"></audio>
+              </div>
+            ` : ''}
+
+            ${r.close_note || r.close_photo ? `
+              <div class="rounded-xl surface-sub border p-2.5 text-xs space-y-1.5">
+                <div class="font-semibold text-emerald-400">✔️ 結案複查（${escapeHtml(r.closed_at_tw || '')}）</div>
+                ${r.close_note ? `<div>${escapeHtml(r.close_note)}</div>` : ''}
+                ${r.close_photo ? `<img src="${r.close_photo}" onclick="openLightbox(this.src,'改善後照片')" class="w-24 h-18 object-cover rounded-lg border border-[var(--border)] cursor-pointer" />` : ''}
+              </div>
+            ` : ''}
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border)] text-xs txt-muted">
+              <span>${isDef ? `改善期限：${escapeHtml(r.due_date || '未指定')}` : `建議：${escapeHtml(r.praise_action || '-')}`} · 記錄人：${escapeHtml(r.inspector || RECORDER)}</span>
+              <div class="flex items-center gap-2">
+                ${isDef && isOpen && r.id > 0 ? `<button type="button" onclick="openCloseModal(${r.id},'${escapeHtml(r.record_no)} ${escapeHtml(r.location)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600 hover:text-white font-semibold cursor-pointer transition">✔️ 結案</button>` : ''}
+                ${r.id > 0 ? `<button type="button" onclick="deleteRecord(${r.id},'${escapeHtml(r.record_no)}')" class="px-2.5 py-1 rounded-lg hover:bg-red-600/20 text-red-400 cursor-pointer transition">🗑️ 刪除</button>` : ''}
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function openCloseModal(id, title) {
+      closingRecordId = id;
+      closePhotoDataUrl = '';
+      document.getElementById('closeModalTitle').textContent = `單號與區域：${title}`;
+      document.getElementById('closeNoteInput').value = '';
+      document.getElementById('closePhotoPreview').classList.add('hidden');
+      document.getElementById('closeModal').classList.remove('hidden');
+    }
+
+    function closeModalDialog() {
+      document.getElementById('closeModal').classList.add('hidden');
+      closingRecordId = null;
+    }
+
+    async function handleClosePhoto(e) {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      closePhotoDataUrl = await compressImageFile(f);
+      document.getElementById('closePhotoImg').src = closePhotoDataUrl;
+      document.getElementById('closePhotoPreview').classList.remove('hidden');
+      e.target.value = '';
+    }
+
+    function clearClosePhoto() {
+      closePhotoDataUrl = '';
+      document.getElementById('closePhotoPreview').classList.add('hidden');
+    }
+
+    async function submitCloseRecord() {
+      if (!closingRecordId) return;
+      try {
+        const res = await fetch('/api/records', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: closingRecordId,
+            action: 'close',
+            close_note: document.getElementById('closeNoteInput').value.trim(),
+            close_photo: closePhotoDataUrl,
+          }),
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+        const idx = state.records.findIndex(r => r.id === closingRecordId);
+        if (idx >= 0) state.records[idx] = data.record;
+        closeModalDialog();
+        renderRecords();
+        showToast('✔️ 已完成結案更新');
+      } catch (err) {
+        showToast('結案失敗：' + err.message, true);
+      }
+    }
+
+    async function deleteRecord(id, recordNo) {
+      if (!confirm(`確定要刪除「${recordNo}」這筆記錄嗎？`)) return;
+      try {
+        const res = await fetch(`/api/records?id=${id}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+        state.records = state.records.filter(r => r.id !== id);
+        renderRecords();
+        showToast(`已刪除 ${recordNo}`);
+      } catch (err) {
+        showToast('刪除失敗：' + err.message, true);
+      }
+    }
+
+    // ==================== 匯出 Excel (.xlsx / CSV fallback) ====================
+    function exportExcel() {
+      const list = getFilteredRecords();
+      if (!list.length) {
+        showToast('目前篩選條件下沒有可匯出的記錄', true);
+        return;
+      }
+
+      const headers = ['單號', '記錄日期', '記錄時間', '性質', '狀態', '區域', '相關人員', '事項分類', '嚴重等級', '事項內容', '改善期限/推廣方式', '結案說明', '結案時間', '照片張數', '語音檔', '記錄人'];
+      const rows = list.map(r => [
+        r.record_no || '',
+        r.record_date_tw || '',
+        r.created_at_tw || '',
+        r.type === 'deficiency' ? '缺失' : '優點',
+        r.type === 'deficiency' ? (r.status === 'closed' ? '已結案' : '待改善') : '表揚',
+        r.location || '',
+        r.target_person || '',
+        r.category || '',
+        r.type === 'deficiency' ? (r.severity || '') : '-',
+        r.description || '',
+        r.type === 'deficiency' ? (r.due_date || '') : (r.praise_action || ''),
+        r.close_note || '',
+        r.closed_at_tw || '',
+        Array.isArray(r.photos) ? r.photos.length : 0,
+        r.audio?.dataUrl ? '有' : '無',
+        r.inspector || RECORDER,
+      ]);
+
+      const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(getTaiwanDateObj()).replace(/-/g, '');
+
+      if (typeof XLSX !== 'undefined') {
+        const wb = XLSX.utils.book_new();
+        const wsMain = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+        wsMain['!cols'] = [
+          { wch: 18 }, { wch: 12 }, { wch: 20 }, { wch: 8 }, { wch: 8 },
+          { wch: 12 }, { wch: 16 }, { wch: 14 }, { wch: 10 }, { wch: 42 },
+          { wch: 16 }, { wch: 26 }, { wch: 20 }, { wch: 9 }, { wch: 8 }, { wch: 10 },
+        ];
+        wsMain['!autofilter'] = { ref: `A1:P${rows.length + 1}` };
+        XLSX.utils.book_append_sheet(wb, wsMain, '優缺失巡檢記錄');
+
+        // Sheet 2: 統計彙總
+        const byLoc = {};
+        const byStaff = {};
+        for (const r of list) {
+          byLoc[r.location] = byLoc[r.location] || { def: 0, str: 0 };
+          r.type === 'deficiency' ? byLoc[r.location].def++ : byLoc[r.location].str++;
+          for (const p of (r.target_person || '').split(/[、,，\s]+/).filter(Boolean)) {
+            byStaff[p] = byStaff[p] || { def: 0, str: 0 };
+            r.type === 'deficiency' ? byStaff[p].def++ : byStaff[p].str++;
+          }
+        }
+        const summaryAoa = [
+          ['優缺失巡檢統計彙總表', `匯出日期：${todayStr}`, `記錄人：${RECORDER}`],
+          [],
+          ['統計項目', '筆數'],
+          ['總筆數', list.length],
+          ['缺失總數', list.filter(r => r.type === 'deficiency').length],
+          ['缺失－待改善', list.filter(r => r.type === 'deficiency' && r.status === 'open').length],
+          ['缺失－已結案', list.filter(r => r.type === 'deficiency' && r.status === 'closed').length],
+          ['優點表揚數', list.filter(r => r.type === 'strength').length],
+          [],
+          ['依區域統計', '缺失數', '優點數', '合計'],
+          ...Object.entries(byLoc).map(([k, v]) => [k, v.def, v.str, v.def + v.str]),
+          [],
+          ['依人員/班別統計', '缺失數', '優點數', '合計'],
+          ...Object.entries(byStaff).map(([k, v]) => [k, v.def, v.str, v.def + v.str]),
+        ];
+        const wsSum = XLSX.utils.aoa_to_sheet(summaryAoa);
+        wsSum['!cols'] = [{ wch: 22 }, { wch: 14 }, { wch: 14 }, { wch: 12 }];
+        XLSX.utils.book_append_sheet(wb, wsSum, '統計彙總');
+
+        XLSX.writeFile(wb, `優缺失巡檢記錄_${todayStr}.xlsx`);
+        showToast(`📊 已匯出 Excel（${list.length} 筆，含統計彙總分頁）`);
+      } else {
+        // 離線備用 UTF-8 BOM CSV
+        const csv = [headers, ...rows].map(c => c.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `優缺失巡檢記錄_${todayStr}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast(`📊 離線模式已匯出 CSV（${list.length} 筆）`);
+      }
+    }
+
+    // ==================== 啟動初始化 ====================
+    window.addEventListener('online', () => { updateNetworkUI(); flushOfflineQueue(); });
+    window.addEventListener('offline', updateNetworkUI);
+
+    updateClock();
+    setInterval(updateClock, 30000);
+    setInterval(() => flushOfflineQueue(false), 20000);
+    setDefaultDueDate();
+    renderChips();
+    setRecordType('deficiency');
+    setSeverity('一般');
+    updateNetworkUI();
+    syncOptionsFromCloud();
+    loadRecords().then(() => flushOfflineQueue(false));
+  </script>
+</body>
+</html>

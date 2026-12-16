@@ -563,6 +563,8 @@
                 <option value="BI_PDF">寫入為：BI PDF 解析口徑</option>
               </select>
               <select id="selMetricDupPolicy" onchange="renderPreviewTable()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white">
+                <option value="merge_diff_file" selected>➕ 不同檔名分開記錄並自動加總（同檔名更新）</option>
+                <option value="protect_diff_file">🛡️ 保護不同檔名（異檔名不自動覆蓋）</option>
                 <option value="skip_same">策略：覆蓋變更、略過相同</option>
                 <option value="overwrite_all">策略：全部覆蓋寫入</option>
                 <option value="skip_all">策略：僅寫入全新月份（略過已存在）</option>
@@ -580,6 +582,7 @@
             <table class="w-full text-sm text-left border-collapse">
               <thead>
                 <tr class="border-b border-slate-700 text-slate-400 text-xs">
+                  <th class="py-2 px-2 text-center w-10">寫入</th>
                   <th class="py-2 px-3">比對狀態</th>
                   <th class="py-2 px-3">月份 (YYYY-MM)</th>
                   <th class="py-2 px-3">類型</th>
@@ -722,7 +725,11 @@
             <h2 class="text-lg font-extrabold text-white">🚨 異常波動預警中心</h2>
             <p class="text-xs text-slate-400">自動偵測所有月度進貨 MT、進貨車次、出貨 MT、出貨車次、倉庫棧板數，超過設定門檻即標紅警示</p>
           </div>
-          <span id="alertThresholdInfo" class="text-xs px-3 py-1.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold"></span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="alertThresholdInfo" class="text-xs px-3 py-1.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold"></span>
+            <button type="button" onclick="markAllAlertsSeen(true)" class="text-xs px-3 py-1.5 rounded-full bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/30 font-bold transition">✅ 全部標記已讀</button>
+            <button type="button" onclick="resetSeenAlerts()" class="text-xs px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 transition">🔄 重設未讀</button>
+          </div>
         </div>
         <div id="alertList" class="space-y-3"></div>
       </div>
@@ -1222,7 +1229,7 @@
   <script src="pwa_offline_sync.js"></script>
   <script src="app.js"></script>
   <footer class="max-w-7xl mx-auto px-4 pb-6 pt-2 text-right text-[11px] text-slate-400 no-print">
-    v1.10.6 ｜ 製作人 shihwei0809
+    v1.10.7 ｜ 製作人 shihwei0809
   </footer>
 </body>
 </html>

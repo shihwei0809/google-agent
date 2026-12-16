@@ -1,5 +1,21 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-16 優缺失巡檢記錄系統 v1.0.0 全新開發、壓測與上線)
+* **專案位置**：`優缺失巡檢記錄\`（三軌同步：`1_Web_網頁版\`、`2_PWA_App版\`、`3_Cloudflare_D1版\`）
+* **雲端架構**：Cloudflare Pages `https://inspection-log-pwa.pages.dev`（`inspection-log-pwa`，`v1.0.0`）＋ 共用 D1 `hs-material-report-db`（`59cf5d46-4aa5-401a-bc57-29996b4b25c9`，Binding：`DB`）
+* **資料表前綴**：`insp_`（`insp_records`、`insp_options`）
+* **已完成**：
+  1. **互動式樣式設計與迭代確認**：確立固定記錄人 `shihwei`，聚焦「區域 × 相關人員（複選） × 事項分類 × 語音/文字/拍照」與「原地新增/改名/刪除自訂選項」。
+  2. **三軌系統與 Cloudflare D1 API 開發**：
+     - 後端 `functions/api/records.js` 與 `options.js` 採單列原子配號寫入、`client_uid` 冪等防重送與台灣時區（`Asia/Taipei`）校時。
+     - 前端支援 `zh-TW` 語音轉文字＋同步錄音留存、最多 4 張現場照片自動壓縮（1024px JPEG）、缺失結案複查、離線佇列自動補傳、PWA 智慧安裝/更新橫幅與雙分頁 `.xlsx` Excel 匯出（明細＋區域/人員統計彙總）。
+  3. **正式部署與高併發壓測**：完成 D1 Schema 套用與 Cloudflare Pages 部署；20 併發（`20/20`，`0.30s`）與 50 併發（`50/50`，`0.37s`）零失敗零撞號，壓測 70 筆已清空。
+  4. **四件套文件與全域登記**：建立 `README.md`、`SKILL.md`、`setup_env.ps1`、`build_manual_doc.py` 與 `優缺失巡檢記錄系統_操作手冊.docx`，並同步更新兩處 D1 對照總表、`說明書/index.html` 與編譯 `manuals_db.js`。
+* **避坑指南**：
+  - `build_manual_doc.py` 呼叫本機 Word COM 轉 PDF 時若在背景無介面環境可能卡住，Word `.docx` 本體已會先完成寫出；如需 PDF 可於桌面版 Word 另存或手動執行。
+
+---
+
 ## 今日進度與交接事項 (2026-12-15 季年報資料 v1.10.5 → v1.10.6 克數單位修復、單品明細編修與上線)
 * **專案位置**：`季年報資料\`（三軌同步：`1_Web_網頁版\`、`2_PWA_App版\`、`3_Cloudflare_D1版\`）
 * **雲端架構**：Cloudflare Pages `https://hs-material-quarterly-report.pages.dev`（`457f56bc`）＋ D1 `hs-material-report-db`

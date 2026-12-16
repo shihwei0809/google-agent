@@ -57,17 +57,27 @@
 
       display: none;
 
+      align-items: center;
+
+      justify-content: center;
+
+      flex-wrap: wrap;
+
+      gap: 10px;
+
       background: #3b82f6;
 
       color: white;
 
-      padding: 10px;
+      padding: 10px 14px;
 
       text-align: center;
 
       position: fixed;
 
       top: 0;
+
+      left: 0;
 
       width: 100%;
 
@@ -87,13 +97,35 @@
 
       padding: 5px 15px;
 
-      margin-left: 10px;
-
       border-radius: 4px;
 
       font-weight: bold;
 
       cursor: pointer;
+
+    }
+
+    #pwa-dismiss-btn {
+
+      background: rgba(255, 255, 255, 0.18);
+
+      color: white;
+
+      border: 1px solid rgba(255, 255, 255, 0.55);
+
+      padding: 5px 12px;
+
+      border-radius: 4px;
+
+      font-weight: 600;
+
+      cursor: pointer;
+
+    }
+
+    #pwa-dismiss-btn:hover {
+
+      background: rgba(255, 255, 255, 0.3);
 
     }
 
@@ -141,9 +173,11 @@
 
   <div id="pwa-install-banner">
 
-    📲 想要更順暢的體驗？安裝 PWA 桌面/手機版應用程式！
+    <span>📲 想要更順暢的體驗？安裝 PWA 桌面/手機版應用程式！</span>
 
     <button id="pwa-install-btn">立即安裝</button>
+
+    <button id="pwa-dismiss-btn">稍後</button>
 
   </div>
 
@@ -231,6 +265,8 @@
 
     // PWA Install Prompt Logic
 
+    const PWA_DISMISS_KEY = 'ipa_pwa_install_dismissed';
+
     let deferredPrompt;
 
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -239,7 +275,11 @@
 
       deferredPrompt = e;
 
-      document.getElementById('pwa-install-banner').style.display = 'block';
+      if (sessionStorage.getItem(PWA_DISMISS_KEY) !== '1') {
+
+        document.getElementById('pwa-install-banner').style.display = 'flex';
+
+      }
 
     });
 
@@ -267,6 +307,26 @@
 
     });
 
+
+
+    document.getElementById('pwa-dismiss-btn').addEventListener('click', () => {
+
+      sessionStorage.setItem(PWA_DISMISS_KEY, '1');
+
+      document.getElementById('pwa-install-banner').style.display = 'none';
+
+    });
+
+
+
+    window.addEventListener('appinstalled', () => {
+
+      deferredPrompt = null;
+
+      document.getElementById('pwa-install-banner').style.display = 'none';
+
+    });
+
   </script>
 
 
@@ -279,7 +339,7 @@
 
     // 系統最新版別標籤
 
-    const SYSTEM_VERSION = "v4.3.3 (支援單日使用量手動微調)";
+    const SYSTEM_VERSION = "v4.3.4 (PWA 安裝橫幅新增稍後關閉鈕)";
 
 
 
