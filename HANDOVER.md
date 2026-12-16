@@ -1,5 +1,17 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-16 晚間 新建 Outlook 365 每日重點整理 → Teams 推播機器人)
+* **專案位置**：`outlook-daily-brief\`（含標準三件套 `README.md`、`SKILL.md`、`setup_env.ps1` 與排程腳本 `setup_schedule.ps1`）
+* **已完成**：
+  1. **本機 Outlook 365 全信箱＋子資料夾遞迴掃描**：透過 `pywin32` 自動掃描 `asset@eshineac.com.tw` 與 `shihwei@eshineac.com.tw` 收件匣及所有自動分類子資料夾，單次上限 `150` 封，並支援排除資料夾（`系統信,進出貨明細,UOF通知,進出貨排程報表`）、類別標籤與主旨關鍵字。
+  2. **Gemini 多金鑰輪詢＋最新多模型降級備援**：預設依序使用 `gemini-3.8-flash` → `gemini-3.7-flash` → `gemini-3.5-flash-lite` → `gemini-flash-latest` 整理為「🔴 緊急／需立即回覆」、「📌 待辦與追蹤」、「📄 一般通知」Teams Adaptive Card 並實測推播成功（HTTP 202）。
+  3. **每日雙時段不重複自動排程**：Windows 工作排程器已建立 `OutlookDailyBriefToTeams`，每天 **08:30**（平日看近 16h、週一看近 64h 涵蓋週末）與 **16:30**（看近 9h 不重複）自動執行。
+* **避坑指南**：
+  - `outlook-daily-brief/.env`（含 Teams Webhook 與 Gemini API Key）及 `logs/` 已列入 `.gitignore`，絕不提交進 Git；跨電腦使用時請由 `.env.example` 複製並補填金鑰。
+  - PowerShell 5.1 `Set-Content -Encoding UTF8` 會寫入 UTF-8 BOM 導致 `python-dotenv` 讀不到第一行鍵名，主程式已改用 `load_dotenv(..., encoding="utf-8-sig")` 徹底防呆。
+
+---
+
 ## 今日進度與交接事項 (2026-12-16 優缺失巡檢記錄系統 v1.0.0 全新開發、壓測與上線)
 * **專案位置**：`優缺失巡檢記錄\`（三軌同步：`1_Web_網頁版\`、`2_PWA_App版\`、`3_Cloudflare_D1版\`）
 * **雲端架構**：Cloudflare Pages `https://inspection-log-pwa.pages.dev`（`inspection-log-pwa`，`v1.0.0`）＋ 共用 D1 `hs-material-report-db`（`59cf5d46-4aa5-401a-bc57-29996b4b25c9`，Binding：`DB`）
