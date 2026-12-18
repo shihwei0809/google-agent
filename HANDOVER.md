@@ -1,5 +1,17 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-18 回收液入料記錄 Cloudflare D1 版文件補齊與 Google Drive 維護收工)
+* **專案位置**：`回收液入料記錄\3_Cloudflare_D1版\`
+* **雲端架構**：Cloudflare Pages `https://recycle-portal.pages.dev`（`recycle-portal`）＋ D1 `egups-db`（`b87a145c-937d-430b-94f0-1962255abd04`，Binding：`DB`）＋ R2 `recycle-photos`（Binding：`PHOTOS`）
+* **已完成**：
+  1. **Google 雲端硬碟掛載診斷與補備份（12/17）**：確認未掛載原因為 `GoogleDriveFS.exe` 未在背景啟動；重新登入掛載於 `G:\` 後，已完成 `20261217_收工備份` 並將 12/16 缺漏的 4 個異動子專案（`儲位記錄`、`儲槽作業日報`、`季年報資料`、`第二類_生產管理與API串接`，共 20 檔）補備份至 `20261216_收工備份`。
+  2. **補齊 `回收液入料記錄\3_Cloudflare_D1版` 標準 Markdown 文件（12/18）**：依 Rule 1 與 Rule 9 建立 `README.md` 與 `SKILL.md`，完整記錄 Cloudflare D1/R2 綁定資訊、資料表 `recycle_records`、檔案結構、一鍵部署與手動同步 Google 試算表步驟。
+  3. **本機收工同步**：全專案已提交推送至 `origin main` 並執行 Google Drive 收工滾動備份，可直接切換至筆電執行開工對齊繼續作業。
+* **避坑指南**：
+  - `回收液入料記錄\3_Cloudflare_D1版` 部署 Cloudflare Pages 務必使用 `一鍵部署至Cloudflare.bat`（透過 `%TEMP%\recycle_portal_cf_stage` 純英文暫存目錄），避免 `wrangler` 於中文路徑編譯閃退。
+
+---
+
 ## 今日進度與交接事項 (2026-12-16 晚間 新建 Outlook 365 每日重點整理 → Teams 推播機器人)
 * **專案位置**：`outlook-daily-brief\`（含標準三件套 `README.md`、`SKILL.md`、`setup_env.ps1` 與排程腳本 `setup_schedule.ps1`）
 * **已完成**：
