@@ -1,5 +1,16 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-19 內網 ngrok 憑證攔截診斷、互動式網站 PWA 本機 HTTPS 升級與全域規範更新)
+* **專案位置**：`第一類_核心網頁與互動系統\互動式網站\2_PWA_App版\`、`.agents\AGENTS.md`、中央大腦 `INSTRUCTIONS.md`
+* **已完成**：
+  1. **內網 ngrok 連線失敗診斷實測**：確認公司內網防火牆對 ngrok 進行 SSL 憑證攔截（`x509: certificate signed by unknown authority`），即便於 ngrok v3 設定 `agent.connect_cas: host` 仍被阻斷；臨時對外測試需切換手機熱點，對外服務維持使用 Cloudflare Pages。
+  2. **互動式網站 `2_PWA_App版` 本機伺服器升級預設 HTTPS**：更新 `run_server.py` 自動偵測區網 IP 並產生含區網 IP SAN 的自簽憑證（優先 `cryptography`，備援 `openssl`），升級為 `ReusableThreadingTCPServer` 多執行緒架構；實測通過 `https://127.0.0.1:8089/` 與 `https://192.168.3.35:8089/` 回傳 HTTP 200（`data/ssl/` 已納入 `.gitignore` 防呆不提交私鑰）。
+  3. **更新全域開發規範（Rule 6 第 3 點）**：於中央大腦 `INSTRUCTIONS.md` 與 `.agents\AGENTS.md` 永久寫入「PWA 內網預設強制啟用 HTTPS」規範，往後所有 `2_PWA_App版` 或區網手機／平板連線本機伺服器皆預設綁定 `0.0.0.0` 並自動簽發含區網 IP SAN 的自簽 HTTPS 憑證。
+* **避坑指南**：
+  - 本機 Python 3.13 全域 `truststore` 對 `server_side=True` 呼叫 `_verify_peercerts` 會噴 `AttributeError`，包裝 SSL Socket 務必使用 `raw_ctx = getattr(ctx, "_ctx", ctx)` 繞過。
+
+---
+
 ## 今日進度與交接事項 (2026-12-18 回收液入料記錄 Cloudflare D1 版文件補齊與 Google Drive 維護收工)
 * **專案位置**：`回收液入料記錄\3_Cloudflare_D1版\`
 * **雲端架構**：Cloudflare Pages `https://recycle-portal.pages.dev`（`recycle-portal`）＋ D1 `egups-db`（`b87a145c-937d-430b-94f0-1962255abd04`，Binding：`DB`）＋ R2 `recycle-photos`（Binding：`PHOTOS`）

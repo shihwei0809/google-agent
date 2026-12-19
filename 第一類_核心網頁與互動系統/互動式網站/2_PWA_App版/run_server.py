@@ -1,12 +1,16 @@
-"""本機 PWA 測試伺服器 (零外部依賴，自動切換可用 Port 並顯示區網 IP，支援 SQLite + Rule 10 動態 Gemini 模型查詢)"""
+"""本機 PWA 測試伺服器 (支援自動自簽 HTTPS、區網 IP、自動切換可用 Port、SQLite + Rule 10 動態 Gemini 模型查詢)"""
 import base64
 import http.server
+import ipaddress
 import json
 import os
 import re
+import shutil
 import socket
 import socketserver
 import sqlite3
+import ssl
+import subprocess
 import threading
 import time
 import urllib.error
@@ -18,6 +22,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
+SSL_DIR = DATA_DIR / "ssl"
 DB_PATH = DATA_DIR / "edu_local.db"
 DEFAULT_PORT = 8088
 TAIPEI_TZ = timezone(timedelta(hours=8))
@@ -416,19 +421,125 @@ def find_port(start: int) -> int:
     return start
 
 
+def ensure_https_cert(ip: str):
+    """自動產生含區網 IP SAN 的本機自簽 HTTPS 憑證 (優先 cryptography，備援 openssl)。"""
+    SSL_DIR.mkdir(parents=True, exist_ok=True)
+    cert_path = SSL_DIR / "cert.pem"
+    key_path = SSL_DIR / "key.pem"
+    ip_marker = SSL_DIR / "cert_ip.txt"
+
+    if cert_path.exists() and key_path.exists() and ip_marker.exists():
+        if ip_marker.read_text(encoding="utf-8", errors="ignore").strip() == ip:
+            return cert_path, key_path
+
+    # 方式 1：使用 Python cryptography 產生自簽憑證（含 IP SAN）
+    try:
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from cryptography.x509.oid import NameOID
+
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        subject = issuer = x509.Name([
+            x509.NameAttribute(NameOID.COMMON_NAME, ip if ip != "127.0.0.1" else "localhost"),
+            x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Enterprise SOP PWA Local"),
+        ])
+        san_entries = [
+            x509.DNSName("localhost"),
+            x509.IPAddress(ipaddress.ip_address("127.0.0.1")),
+        ]
+        if ip and ip != "127.0.0.1":
+            try:
+                san_entries.append(x509.IPAddress(ipaddress.ip_address(ip)))
+            except ValueError:
+                pass
+
+        now_utc = datetime.now(timezone.utc)
+        cert = (
+            x509.CertificateBuilder()
+            .subject_name(subject)
+            .issuer_name(issuer)
+            .public_key(key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now_utc - timedelta(days=1))
+            .not_valid_after(now_utc + timedelta(days=825))
+            .add_extension(x509.SubjectAlternativeName(san_entries), critical=False)
+            .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+            .sign(key, hashes.SHA256())
+        )
+        key_path.write_bytes(
+            key.private_bytes(
+                encoding=serialization.Encoding.PEM,
+                format=serialization.PrivateFormat.TraditionalOpenSSL,
+                encryption_algorithm=serialization.NoEncryption(),
+            )
+        )
+        cert_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+        ip_marker.write_text(ip, encoding="utf-8")
+        return cert_path, key_path
+    except Exception as e:
+        print(f"⚠️ cryptography 產生憑證失敗，嘗試 openssl 備援：{e}")
+
+    # 方式 2：備援呼叫系統 openssl
+    openssl_bin = shutil.which("openssl")
+    if openssl_bin:
+        san = f"DNS:localhost,IP:127.0.0.1" + (f",IP:{ip}" if ip and ip != "127.0.0.1" else "")
+        try:
+            subprocess.run(
+                [
+                    openssl_bin, "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                    "-keyout", str(key_path), "-out", str(cert_path),
+                    "-days", "825", "-subj", f"/CN={ip}",
+                    "-addext", f"subjectAltName={san}",
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+            )
+            ip_marker.write_text(ip, encoding="utf-8")
+            return cert_path, key_path
+        except Exception as e:
+            print(f"⚠️ openssl 產生憑證失敗：{e}")
+
+    print("⚠️ 無法自動產生 HTTPS 憑證（請安裝 `pip install cryptography` 或 openssl），已自動降級為 HTTP 模式。")
+    return None
+
+
+class ReusableThreadingTCPServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
 def main():
     init_db()
     port = find_port(DEFAULT_PORT)
     if port != DEFAULT_PORT:
         print(f"⚠️ 預設 Port {DEFAULT_PORT} 已被佔用，已自動切換至可用 Port: {port}")
     ip = get_local_ip()
+
+    use_https = os.environ.get("NO_HTTPS", "").strip() not in ("1", "true", "TRUE")
+    cert_pair = ensure_https_cert(ip) if use_https else None
+    scheme = "https" if cert_pair else "http"
+
     print("=" * 60)
-    print("🚀 企業 SOP 互動影音教學平台 (PWA App 本機伺服器) 已啟動")
-    print(f"💻 本機網址：http://localhost:{port}")
-    print(f"📱 區網平板/手機連線網址：http://{ip}:{port}")
+    print(f"🚀 企業 SOP 互動影音教學平台 (PWA App 本機伺服器 - {scheme.upper()}) 已啟動")
+    print(f"💻 本機網址：{scheme}://localhost:{port}")
+    print(f"📱 區網平板/手機連線網址：{scheme}://{ip}:{port}")
+    if cert_pair:
+        print("🔒 已啟用自動自簽 HTTPS 憑證（含區網 IP SAN）")
+        print("💡 首次開啟若瀏覽器出現「連線不安全」警告，請點「進階」→「繼續前往」即可正常使用")
     print("=" * 60)
-    threading.Timer(1.5, lambda: webbrowser.open(f"http://localhost:{port}")).start()
-    with socketserver.TCPServer(("0.0.0.0", port), EduHandler) as httpd:
+
+    if os.environ.get("NO_OPEN_BROWSER", "").strip() not in ("1", "true", "TRUE"):
+        threading.Timer(1.5, lambda: webbrowser.open(f"{scheme}://localhost:{port}")).start()
+
+    with ReusableThreadingTCPServer(("0.0.0.0", port), EduHandler) as httpd:
+        if cert_pair:
+            cert_path, key_path = cert_pair
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            raw_ctx = getattr(ctx, "_ctx", ctx)  # 避免全域 truststore monkey-patch 干擾 server_side=True
+            raw_ctx.load_cert_chain(certfile=str(cert_path), keyfile=str(key_path))
+            httpd.socket = raw_ctx.wrap_socket(httpd.socket, server_side=True)
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:

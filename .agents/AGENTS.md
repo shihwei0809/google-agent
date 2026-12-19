@@ -86,8 +86,9 @@
 
 ## 6. 本機 Server 啟動與 Port 佔用自動處理規範
 凡是在本機執行的 Web / API 伺服器專案，其啟動腳本或主程式必須遵循以下規範：
-1. **顯示本機 IP 與網址**：啟動時除了顯示 `http://localhost:[PORT]` 外，**必須自動抓取並顯示本機實體 IP 位址**（例如 `http://192.168.x.x:[PORT]`），方便提供給區域網路同伴使用。
+1. **顯示本機 IP 與網址**：啟動時除了顯示 `http(s)://localhost:[PORT]` 外，**必須自動抓取並顯示本機實體 IP 位址**（例如 `https://192.168.x.x:[PORT]`），方便提供給區域網路同伴使用。
 2. **Port 佔用自動切換 (Port Fallback)**：當預設 Port（如 8002）已被其他程式佔用時，系統**不得崩潰中斷**，必須自動搜尋並切換至下一個可用的 Port（如 8003, 8004...），並在主控台上明確提示「*預設 Port [原Port] 已被佔用，已自動切換至可用 Port: [新Port]*」。
+3. **PWA 內網預設強制啟用 HTTPS**：凡建立或修改 `2_PWA_App版` 或需供區網手機／平板連線（含拍照、麥克風、PWA 功能）之本機伺服器，**必須綁定 `0.0.0.0`**（不可只綁 `127.0.0.1`），並**預設自動產生含 `localhost`、`127.0.0.1` 與目前區網 IP SAN 的自簽 HTTPS 憑證**（優先 Python `cryptography`，備援 `openssl`；若皆無則安全降級 HTTP，且換 IP 時自動重簽）。伺服器須使用多執行緒（`ThreadingTCPServer`），包裝 SSL Socket 時須以 `raw_ctx = getattr(ctx, "_ctx", ctx)` 避開 Python 全域 `truststore` 對 `server_side=True` 的相容性錯誤，並於啟動畫面提示首次開啟點「進階 → 繼續前往」（同時保留 `NO_HTTPS=1` 環境變數供臨時關閉）。
 
 ## 7. 跨電腦交接與錯誤防呆日誌 (Cross-Device Handover)
 為避免在公司與家中多台電腦切換時發生覆蓋錯誤，AI 必須維護根目錄的 **`HANDOVER.md`**：

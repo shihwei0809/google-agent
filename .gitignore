@@ -122,3 +122,6 @@ blender_3d_demo/**/flow_clips*/
 
 
 Cloudflare_備份/
+
+# Local auto-generated self-signed SSL certs & keys
+**/data/ssl/
