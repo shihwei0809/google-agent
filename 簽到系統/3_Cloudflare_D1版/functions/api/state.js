@@ -50,6 +50,17 @@ function rowToRosterItem(r) {
   };
 }
 
+let _surveyEventColChecked = false;
+async function ensureSurveyEventColumn(db) {
+  if (_surveyEventColChecked) return;
+  try {
+    await db.prepare("ALTER TABLE surveys ADD COLUMN event_name TEXT DEFAULT ''").run();
+  } catch (_) {
+    // Column already exists
+  }
+  _surveyEventColChecked = true;
+}
+
 function rowToSurveyItem(r) {
   let favorites = [];
   try { favorites = JSON.parse(r.favorites_json || '[]'); } catch {}
@@ -64,13 +75,20 @@ function rowToSurveyItem(r) {
     service: Number(r.service || 5),
     favorites,
     comment: r.comment || '',
+    eventName: r.event_name || '',
     submittedAt: r.submitted_at
   };
+}
+
+function verifySuperAdmin(env, providedPwd) {
+  const expected = String((env && env.SUPER_ADMIN_PWD) || 'admin');
+  return String(providedPwd || '') === expected;
 }
 
 export async function onRequestGet({ env }) {
   try {
     if (!env.DB) return fail('D1 binding DB not configured', 500);
+    await ensureSurveyEventColumn(env.DB);
 
     const [settingsRow, rosterRes, surveyRes] = await Promise.all([
       env.DB.prepare("SELECT value FROM event_settings WHERE key = 'main'").first(),
@@ -250,12 +268,14 @@ export async function onRequestPost({ request, env }) {
     }
 
     if (action === 'submit_survey') {
+      await ensureSurveyEventColumn(env.DB);
       const s = body.survey || {};
-      await env.DB.prepare(`
+      const inserted = await env.DB.prepare(`
         INSERT INTO surveys (
           emp_id, name, dept, overall, venue, activity, service,
-          favorites_json, comment, submitted_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          favorites_json, comment, event_name, submitted_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        RETURNING id, submitted_at
       `).bind(
         String(s.empId || '匿名'),
         String(s.name || '匿名填答'),
@@ -266,12 +286,47 @@ export async function onRequestPost({ request, env }) {
         Number(s.service || 5),
         JSON.stringify(Array.isArray(s.favorites) ? s.favorites : []),
         String(s.comment || ''),
+        String(s.eventName || ''),
         String(s.submittedAt || formatTaiwanNow())
-      ).run();
-      return ok({ action });
+      ).first();
+      return ok({ action, id: inserted ? Number(inserted.id) : null, submittedAt: inserted ? inserted.submitted_at : null });
+    }
+
+    if (action === 'delete_survey') {
+      if (!verifySuperAdmin(env, body.superAdminPwd)) {
+        return fail('僅最高權限管理員可執行刪除操作', 403);
+      }
+      await ensureSurveyEventColumn(env.DB);
+      const idNum = Number(body.id);
+      if (Number.isInteger(idNum) && idNum > 0) {
+        await env.DB.prepare('DELETE FROM surveys WHERE id = ?').bind(idNum).run();
+        return ok({ action, id: idNum });
+      }
+      const empId = String(body.empId || '').trim();
+      const submittedAt = String(body.submittedAt || '').trim();
+      if (empId && submittedAt) {
+        await env.DB.prepare('DELETE FROM surveys WHERE emp_id = ? AND submitted_at = ?').bind(empId, submittedAt).run();
+        return ok({ action, empId, submittedAt });
+      }
+      return fail('Missing survey id', 400);
+    }
+
+    if (action === 'delete_surveys_by_event') {
+      if (!verifySuperAdmin(env, body.superAdminPwd)) {
+        return fail('僅最高權限管理員可執行清空操作', 403);
+      }
+      await ensureSurveyEventColumn(env.DB);
+      const eventName = String(body.eventName ?? '');
+      if (eventName === '__LEGACY__' || eventName === '') {
+        await env.DB.prepare("DELETE FROM surveys WHERE COALESCE(TRIM(event_name), '') = ''").run();
+      } else {
+        await env.DB.prepare('DELETE FROM surveys WHERE TRIM(event_name) = ?').bind(eventName.trim()).run();
+      }
+      return ok({ action, eventName });
     }
 
     if (action === 'seed_or_reset') {
+      await ensureSurveyEventColumn(env.DB);
       const stmts = [
         env.DB.prepare('DELETE FROM roster'),
         env.DB.prepare('DELETE FROM surveys'),
@@ -311,8 +366,8 @@ export async function onRequestPost({ request, env }) {
           env.DB.prepare(`
             INSERT INTO surveys (
               emp_id, name, dept, overall, venue, activity, service,
-              favorites_json, comment, submitted_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              favorites_json, comment, event_name, submitted_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).bind(
             String(s.empId || '匿名'),
             String(s.name || '匿名填答'),
@@ -323,6 +378,7 @@ export async function onRequestPost({ request, env }) {
             Number(s.service || 5),
             JSON.stringify(Array.isArray(s.favorites) ? s.favorites : []),
             String(s.comment || ''),
+            String(s.eventName || ''),
             String(s.submittedAt || formatTaiwanNow())
           )
         );

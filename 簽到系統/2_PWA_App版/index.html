@@ -670,8 +670,15 @@
     .kpi-label { font-size: 12.5px; color: var(--text-sub); font-weight: 700; }
     .kpi-val { font-size: 27px; font-weight: 900; margin-top: 3px; }
     .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
-    .dept-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px; margin-bottom: 16px; }
-    .dept-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; }
+    .dept-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .dept-head-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .dept-mode-switch { display: inline-flex; align-items: center; gap: 2px; padding: 3px; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; }
+    .dept-mode-btn { border: none; background: transparent; color: var(--text-sub); font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 7px; cursor: pointer; font-family: inherit; transition: all 0.15s; white-space: nowrap; }
+    .dept-mode-btn:hover { color: var(--text-main); }
+    .dept-mode-btn.active { background: var(--primary); color: #fff; }
+    .dept-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
+    .dept-card:hover { border-color: var(--primary); }
+    .dept-card.active { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(23, 114, 101, 0.18); }
     .progress-track { height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 8px; }
     .progress-fill { height: 100%; background: var(--primary); border-radius: 999px; transition: width 0.3s; }
     .table-wrap { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; overflow-x: auto; }
@@ -1177,7 +1184,7 @@
       <div class="fee-inner" id="feeDetailsBox" style="white-space: pre-line;"></div>
     </section>
     </div> <!-- /#activeEventWrap -->
-    <div style="text-align:right;font-size:12px;color:var(--text-muted);padding:6px 4px 12px;font-weight:600;">v2.1.1 ｜ 製作人 shihwei0809</div>
+    <div style="text-align:right;font-size:12px;color:var(--text-muted);padding:6px 4px 12px;font-weight:600;">v2.1.3 ｜ 製作人 shihwei0809</div>
   </main>
 
   <!-- Fixed Bottom Bar -->
@@ -1234,7 +1241,7 @@
       <div style="display: flex; align-items: center; gap: 10px;">
         <span style="font-size: 20px;">📊</span>
         <div>
-          <div style="font-weight: 900; font-size: 16px;">家庭日簽到管理後台 <span style="font-size:11px;font-weight:800;background:rgba(16,185,129,0.22);color:#6ee7b7;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle;">v2.1.1</span></div>
+          <div style="font-weight: 900; font-size: 16px;">家庭日簽到管理後台 <span style="font-size:11px;font-weight:800;background:rgba(16,185,129,0.22);color:#6ee7b7;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle;">v2.1.3</span><span id="adminRoleBadge" style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle;"></span></div>
           <div style="font-size: 12px; opacity: 0.82;">📱 PWA 離線版（本機儲存）</div>
         </div>
       </div>
@@ -1252,7 +1259,16 @@
       <!-- Tab 1: Dashboard -->
       <div id="adminTab-dashboard">
         <div class="kpi-grid" id="adminKpis"></div>
-        <div style="font-weight: 800; font-size: 14px; margin-bottom: 8px; color: var(--text-sub);">各部門報到進度（依名單動態統計）</div>
+        <div class="dept-head-bar">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-weight: 800; font-size: 14px; color: var(--text-sub);">報到進度（依名單動態統計）</span>
+            <span id="adminDeptCountBadge" style="font-size:11.5px;font-weight:700;color:var(--text-muted);background:#fff;border:1px solid #e2e8f0;padding:2px 8px;border-radius:999px;"></span>
+          </div>
+          <div class="dept-mode-switch" role="tablist" aria-label="報到進度檢視方式">
+            <button type="button" class="dept-mode-btn" data-mode="group" onclick="setAdminDeptViewMode('group')">依組別彙整</button>
+            <button type="button" class="dept-mode-btn" data-mode="raw" onclick="setAdminDeptViewMode('raw')">原始明細</button>
+          </div>
+        </div>
         <div class="dept-grid" id="adminDeptStats"></div>
 
         <div class="card" style="padding: 16px;">
@@ -1547,17 +1563,35 @@
 
       <!-- Tab 4: Survey Results -->
       <div id="adminTab-survey" class="hidden">
+        <div class="card" style="padding: 14px 16px; margin-bottom: 14px; border: 1.5px solid var(--primary-border);">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;min-width:220px;">
+              <label for="surveyEventSelect" style="font-size:13.5px;font-weight:800;color:var(--text-main);white-space:nowrap;">📅 檢視活動場次：</label>
+              <select id="surveyEventSelect" class="select" style="max-width:340px;padding:7px 11px;font-size:13px;font-weight:700;" onchange="onSurveyEventFilterChange(this.value)"></select>
+            </div>
+            <button type="button" class="btn btn-orange btn-sm" onclick="startNewSurveyEvent()">✨ 開啟新活動調查</button>
+          </div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:8px;">
+            目前前台問卷收件歸屬：<strong id="currentSurveyEventLabel" style="color:var(--primary);"></strong>（開啟新活動會建立全新場次並從 0 開始統計，舊場次紀錄完整保留於下拉選單中）
+          </div>
+        </div>
         <div class="kpi-grid" id="surveyKpis"></div>
         <div class="card" style="padding: 16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-            <h3 style="font-size:16px;font-weight:900;">📝 滿意度問卷填答明細</h3>
-            <button type="button" class="btn btn-primary btn-sm" onclick="exportSurveyExcel()">⬇️ 匯出滿意度統計 Excel (.xlsx)</button>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h3 style="font-size:16px;font-weight:900;">📝 滿意度問卷填答明細</h3>
+              <span id="surveyViewScopeBadge" style="font-size:11.5px;font-weight:700;color:var(--text-muted);background:#f8fafc;border:1px solid #e2e8f0;padding:2px 9px;border-radius:999px;"></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="clearSurveyEventBtn" class="btn btn-danger-soft btn-sm" onclick="clearCurrentSurveyEvent()">🗑️ 清空此場次</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="exportSurveyExcel()">⬇️ 匯出滿意度統計 Excel (.xlsx)</button>
+            </div>
           </div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>填寫時間</th><th>工號 / 姓名</th><th>部門</th><th>整體</th><th>場地餐食</th><th>流程DIY</th><th>HR服務</th><th>最喜歡環節</th><th>建議與留言</th>
+                  <th>填寫時間</th><th>活動場次</th><th>工號 / 姓名</th><th>部門</th><th>整體</th><th>場地餐食</th><th>流程DIY</th><th>HR服務</th><th>最喜歡環節</th><th>建議與留言</th><th id="surveyActionTh" class="hidden">操作</th>
                 </tr>
               </thead>
               <tbody id="surveyTableBody"></tbody>
@@ -1886,7 +1920,7 @@
       const bottomBarInner = document.getElementById('bottomBarInner');
       const pulseDot = document.querySelector('.pulse-dot');
 
-      document.getElementById('surveyCountPill').textContent = `已收集 ${surveys.length} 份`;
+      updateSurveyCountPill();
       document.getElementById('heroSurveyDeadline').textContent = settings.surveyDeadline || DEFAULT_SETTINGS.surveyDeadline;
       document.getElementById('heroSurveyNotice').textContent = settings.surveyNotice || DEFAULT_SETTINGS.surveyNotice;
       document.getElementById('surveyQ1Label').textContent = settings.surveyQ1 || DEFAULT_SETTINGS.surveyQ1;
@@ -1992,7 +2026,8 @@
 
       const hit = findEmployee(q, dept);
       if (hit && !hit.ambiguous) {
-        const dup = surveys.find(s => normalizeId(s.empId) === normalizeId(hit.id));
+        const curEv = getCurrentSurveyEventName();
+        const dup = surveys.find(s => normalizeId(s.empId) === normalizeId(hit.id) && getSurveyEventLabel(s) === curEv);
         if (dup) {
           errEl.textContent = `工號 ${hit.id}（${maskName(hit.name)}）已於 ${dup.submittedAt} 完成填答，感謝您的參與！`;
           errEl.classList.remove('hidden');
@@ -2017,6 +2052,7 @@
     function submitSurvey(e) {
       e.preventDefault();
       const rec = {
+        id: -Date.now(),
         empId: surveyResponder?.empId || '匿名',
         name: surveyResponder?.name || '匿名填答',
         dept: surveyResponder?.dept || '未指定',
@@ -2026,11 +2062,12 @@
         service: surveyRatings.service,
         favorites: Array.from(surveyFavs),
         comment: document.getElementById('surveyComment').value.trim(),
+        eventName: getCurrentSurveyEventName(),
         submittedAt: formatNow()
       };
       surveys.unshift(rec);
       try { localStorage.setItem(STORAGE_KEYS.SURVEYS, JSON.stringify(surveys)); } catch {}
-      document.getElementById('surveyCountPill').textContent = `已收集 ${surveys.length} 份`;
+      updateSurveyCountPill();
       showSurveyStep('surveyStepDone');
       showToast('滿意度問卷已送出，感謝您的回饋！');
     }
@@ -2418,20 +2455,47 @@
     }
     function closeAdminLogin() { document.getElementById('adminLoginModal').classList.remove('open'); }
 
+    const INTERNAL_SUPER_PWD = 'admin';
+    let currentAdminRole = null;
+
+    function updateAdminRoleBadge() {
+      const badge = document.getElementById('adminRoleBadge');
+      if (!badge) return;
+      if (currentAdminRole === 'super') {
+        badge.textContent = '👑 最高權限';
+        badge.style.display = 'inline-block';
+        badge.style.background = 'rgba(245, 158, 11, 0.25)';
+        badge.style.color = '#fde68a';
+      } else {
+        badge.textContent = '';
+        badge.style.display = 'none';
+      }
+    }
+
     function handleAdminLogin(e) {
       e.preventDefault();
-      if (document.getElementById('adminPwdInput').value !== settings.adminPwd) {
+      const inputPwd = document.getElementById('adminPwdInput').value;
+      const normalPwd = settings.adminPwd || DEFAULT_SETTINGS.adminPwd;
+      if (inputPwd === INTERNAL_SUPER_PWD) {
+        currentAdminRole = 'super';
+      } else if (inputPwd === normalPwd) {
+        currentAdminRole = 'admin';
+      } else {
         const err = document.getElementById('adminLoginErr');
         err.textContent = '管理密碼錯誤，請重新輸入。';
         err.classList.remove('hidden');
         return;
       }
+      updateAdminRoleBadge();
       closeAdminLogin();
       document.getElementById('adminOverlay').classList.add('open');
       renderAdminAll();
     }
 
-    function closeAdmin() { document.getElementById('adminOverlay').classList.remove('open'); }
+    function closeAdmin() {
+      currentAdminRole = null;
+      document.getElementById('adminOverlay').classList.remove('open');
+    }
 
     function switchAdminTab(tab, btnEl) {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -2443,13 +2507,127 @@
       if (tab === 'survey') renderSurveyAdmin();
     }
 
+    const LEGACY_SURVEY_EVENT = '歷史／先前場次';
+    let selectedSurveyEvent = '__CURRENT__';
+
+    function getCurrentSurveyEventName() {
+      const custom = (settings.currentSurveyEvent || '').trim();
+      if (custom) return custom;
+      const title = (settings.title || DEFAULT_SETTINGS.title || '企業活動').trim();
+      const date = (settings.date || '').trim();
+      return date ? `${title}（${date}）` : title;
+    }
+
+    function getSurveyEventLabel(s) {
+      const ev = (s && s.eventName != null) ? String(s.eventName).trim() : '';
+      return ev || LEGACY_SURVEY_EVENT;
+    }
+
+    function getActiveSurveyFilterName() {
+      return selectedSurveyEvent === '__CURRENT__' ? getCurrentSurveyEventName() : selectedSurveyEvent;
+    }
+
+    function getFilteredSurveys() {
+      if (selectedSurveyEvent === '__ALL__') return surveys;
+      const target = getActiveSurveyFilterName();
+      return surveys.filter(s => getSurveyEventLabel(s) === target);
+    }
+
+    function updateSurveyCountPill() {
+      const pill = document.getElementById('surveyCountPill');
+      if (!pill) return;
+      const curEv = getCurrentSurveyEventName();
+      const count = surveys.filter(s => getSurveyEventLabel(s) === curEv).length;
+      pill.textContent = `已收集 ${count} 份`;
+    }
+
+    function onSurveyEventFilterChange(val) {
+      selectedSurveyEvent = val || '__CURRENT__';
+      renderSurveyAdmin();
+    }
+
+    function startNewSurveyEvent() {
+      const today = new Date();
+      const ymd = `${today.getFullYear()}/${String(today.getMonth() + 1).padStart(2, '0')}/${String(today.getDate()).padStart(2, '0')}`;
+      const suggested = `${(settings.title || '企業活動').trim()}（${ymd}）`;
+      const name = prompt('請輸入新活動的調查場次名稱：\n（舊場次的滿意度紀錄會完整保留，不會被刪除）', suggested);
+      if (!name || !name.trim()) return;
+      settings.currentSurveyEvent = name.trim();
+      selectedSurveyEvent = '__CURRENT__';
+      try { localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings)); } catch {}
+      updateSurveyCountPill();
+      renderSurveyAdmin();
+      showToast(`已開啟新活動調查場次：「${settings.currentSurveyEvent}」`);
+    }
+
+    function deleteSurveyRecord(idx) {
+      if (currentAdminRole !== 'super') return showToast('僅最高權限管理員可刪除問卷紀錄');
+      const rec = surveys[idx];
+      if (!rec) return;
+      if (!confirm(`確定要刪除這筆滿意度問卷紀錄？\n\n場次：${getSurveyEventLabel(rec)}\n填答者：${rec.empId} / ${rec.name}\n時間：${rec.submittedAt}`)) return;
+      surveys.splice(idx, 1);
+      try { localStorage.setItem(STORAGE_KEYS.SURVEYS, JSON.stringify(surveys)); } catch {}
+      updateSurveyCountPill();
+      renderSurveyAdmin();
+      showToast('已刪除該筆滿意度問卷紀錄');
+    }
+
+    function clearCurrentSurveyEvent() {
+      if (currentAdminRole !== 'super') return showToast('僅最高權限管理員可清空場次資料');
+      if (selectedSurveyEvent === '__ALL__') return showToast('請先選擇單一活動場次再執行清空');
+      const target = getActiveSurveyFilterName();
+      const list = getFilteredSurveys();
+      if (!list.length) return showToast('此場次目前沒有問卷資料');
+      if (!confirm(`確定要清空「${target}」的全部 ${list.length} 筆問卷資料？\n（其他歷史場次的資料不受影響）`)) return;
+      surveys = surveys.filter(s => getSurveyEventLabel(s) !== target);
+      try { localStorage.setItem(STORAGE_KEYS.SURVEYS, JSON.stringify(surveys)); } catch {}
+      updateSurveyCountPill();
+      renderSurveyAdmin();
+      showToast(`已清空「${target}」共 ${list.length} 筆問卷紀錄`);
+    }
+
     function renderSurveyAdmin() {
-      const n = surveys.length;
-      const avg = key => n ? (surveys.reduce((s, r) => s + (Number(r[key]) || 0), 0) / n).toFixed(1) : '0.0';
+      const curEv = getCurrentSurveyEventName();
+      const curLabelEl = document.getElementById('currentSurveyEventLabel');
+      if (curLabelEl) curLabelEl.textContent = curEv;
+
+      const countByEv = {};
+      surveys.forEach(s => {
+        const label = getSurveyEventLabel(s);
+        countByEv[label] = (countByEv[label] || 0) + 1;
+      });
+      const otherEvents = Object.keys(countByEv).filter(ev => ev !== curEv);
+      const selEl = document.getElementById('surveyEventSelect');
+      if (selEl) {
+        const validValues = new Set(['__CURRENT__', '__ALL__', ...otherEvents]);
+        if (!validValues.has(selectedSurveyEvent)) selectedSurveyEvent = '__CURRENT__';
+        selEl.innerHTML = [
+          `<option value="__CURRENT__">📌 本次活動：${escapeHtml(curEv)}（${countByEv[curEv] || 0} 份）</option>`,
+          ...otherEvents.map(ev => `<option value="${escapeHtml(ev)}">📁 歷史場次：${escapeHtml(ev)}（${countByEv[ev]} 份）</option>`),
+          `<option value="__ALL__">🗂️ 全部場次彙整（共 ${surveys.length} 份）</option>`
+        ].join('');
+        selEl.value = selectedSurveyEvent;
+      }
+
+      const list = getFilteredSurveys();
+      const n = list.length;
+      const avg = key => n ? (list.reduce((s, r) => s + (Number(r[key]) || 0), 0) / n).toFixed(1) : '0.0';
       const rate = roster.length ? Math.round((n / roster.length) * 100) : 0;
 
+      const isSuper = currentAdminRole === 'super';
+      const scopeBadge = document.getElementById('surveyViewScopeBadge');
+      if (scopeBadge) {
+        scopeBadge.textContent = selectedSurveyEvent === '__ALL__' ? `全部場次（${n} 份）` : `${getActiveSurveyFilterName()}（${n} 份）`;
+      }
+      const clearBtn = document.getElementById('clearSurveyEventBtn');
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', !isSuper || selectedSurveyEvent === '__ALL__' || n === 0);
+      }
+      const actionTh = document.getElementById('surveyActionTh');
+      if (actionTh) actionTh.classList.toggle('hidden', !isSuper);
+
       document.getElementById('surveyKpis').innerHTML = `
-        <div class="kpi-card"><div class="kpi-label">問卷回收份數</div><div class="kpi-val" style="color:var(--primary);">${n} 份</div><div class="kpi-sub">回收率參考約 ${rate}%</div></div>
+        <div class="kpi-card"><div class="kpi-label">問卷回收份數</div><div class="kpi-val" style="color:var(--primary);">${n} 份</div><div class="kpi-sub">${selectedSurveyEvent === '__CURRENT__' ? `回收率參考約 ${rate}%` : '依所選場次統計'}</div></div>
         <div class="kpi-card"><div class="kpi-label">整體滿意度平均</div><div class="kpi-val" style="color:#d97706;">★ ${avg('overall')}</div><div class="kpi-sub">滿分 5.0 分</div></div>
         <div class="kpi-card"><div class="kpi-label">場地與餐食平均</div><div class="kpi-val">★ ${avg('venue')}</div><div class="kpi-sub">竹筒飯與農場環境</div></div>
         <div class="kpi-card"><div class="kpi-label">流程 DIY / HR 服務</div><div class="kpi-val">★ ${avg('activity')} / ${avg('service')}</div><div class="kpi-sub">體驗流程 / 現場服務</div></div>
@@ -2457,12 +2635,16 @@
 
       const tbody = document.getElementById('surveyTableBody');
       if (!n) {
-        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--text-muted);">尚無滿意度問卷填答資料</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${isSuper ? 11 : 10}" style="text-align:center;padding:24px;color:var(--text-muted);">此場次尚無滿意度問卷填答資料</td></tr>`;
         return;
       }
-      tbody.innerHTML = surveys.map(s => `
+      tbody.innerHTML = list.map(s => {
+        const idx = surveys.indexOf(s);
+        const evLabel = getSurveyEventLabel(s);
+        return `
         <tr>
           <td style="font-size:12px;color:var(--text-sub);">${escapeHtml(s.submittedAt)}</td>
+          <td><span style="font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:${evLabel === curEv ? 'var(--primary-light)' : '#f1f5f9'};color:${evLabel === curEv ? 'var(--primary)' : 'var(--text-sub)'};">${escapeHtml(evLabel)}</span></td>
           <td><strong>${escapeHtml(s.empId)}</strong> / ${escapeHtml(s.name)}</td>
           <td>${escapeHtml(s.dept)}</td>
           <td><strong style="color:#d97706;">★ ${s.overall}</strong></td>
@@ -2471,8 +2653,10 @@
           <td>★ ${s.service}</td>
           <td style="font-size:12px;">${escapeHtml((s.favorites || []).join('、') || '-')}</td>
           <td style="max-width:240px;white-space:normal;">${escapeHtml(s.comment || '-')}</td>
+          ${isSuper ? `<td><button type="button" class="btn btn-danger-soft btn-sm" style="padding:4px 9px;font-size:12px;" onclick="deleteSurveyRecord(${idx})">🗑️ 刪除</button></td>` : ''}
         </tr>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function saveWorkbookExcel(sheets, filename) {
@@ -2510,17 +2694,20 @@
     }
 
     function exportSurveyExcel() {
-      const n = surveys.length;
-      const avg = key => n ? Number((surveys.reduce((s, r) => s + (Number(r[key]) || 0), 0) / n).toFixed(2)) : 0;
-      const detailHeader = ['填寫時間', '工號', '姓名', '部門', '整體滿意度', '場地與餐食', '活動流程DIY', 'HR服務引導', '最喜歡環節', '建議與留言'];
-      const detailRows = surveys.map(s => [
-        s.submittedAt, s.empId, s.name, s.dept,
+      const list = getFilteredSurveys();
+      const scopeName = selectedSurveyEvent === '__ALL__' ? '全部場次' : getActiveSurveyFilterName();
+      const n = list.length;
+      const avg = key => n ? Number((list.reduce((s, r) => s + (Number(r[key]) || 0), 0) / n).toFixed(2)) : 0;
+      const detailHeader = ['活動場次', '填寫時間', '工號', '姓名', '部門', '整體滿意度', '場地與餐食', '活動流程DIY', 'HR服務引導', '最喜歡環節', '建議與留言'];
+      const detailRows = list.map(s => [
+        getSurveyEventLabel(s), s.submittedAt, s.empId, s.name, s.dept,
         Number(s.overall) || 0, Number(s.venue) || 0, Number(s.activity) || 0, Number(s.service) || 0,
         (s.favorites || []).join('、'), s.comment || ''
       ]);
 
       const summaryData = [
         ['統計項目', '分數 / 數值'],
+        ['統計場次', scopeName],
         ['總回收份數', n],
         ['整體滿意度平均 (滿分5)', avg('overall')],
         ['場地與餐食平均 (滿分5)', avg('venue')],
@@ -2528,11 +2715,12 @@
         ['現場報到與HR服務平均 (滿分5)', avg('service')]
       ];
 
+      const safeScope = scopeName.replace(/[\\/:*?"<>|]/g, '_');
       saveWorkbookExcel([
-        { name: '滿意度填答明細', data: [detailHeader, ...detailRows], colWidths: [20, 10, 12, 12, 12, 12, 14, 14, 28, 40] },
-        { name: '滿意度統計摘要', data: summaryData, colWidths: [28, 16] }
-      ], `家庭日滿意度調查結果_${new Date().toISOString().slice(0, 10)}.xlsx`);
-      showToast('已匯出滿意度調查 Excel (.xlsx) 報表');
+        { name: '滿意度填答明細', data: [detailHeader, ...detailRows], colWidths: [24, 20, 10, 12, 12, 12, 12, 14, 14, 28, 40] },
+        { name: '滿意度統計摘要', data: summaryData, colWidths: [28, 24] }
+      ], `滿意度調查結果_${safeScope}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      showToast(`已匯出「${scopeName}」滿意度調查 Excel (.xlsx) 報表`);
     }
 
     function renderAdminAll() {
@@ -2557,24 +2745,67 @@
       `;
     }
 
+    let adminDeptViewMode = localStorage.getItem('hr_checkin_dept_view_mode') === 'raw' ? 'raw' : 'group';
+
+    function setAdminDeptViewMode(mode) {
+      adminDeptViewMode = mode === 'raw' ? 'raw' : 'group';
+      try { localStorage.setItem('hr_checkin_dept_view_mode', adminDeptViewMode); } catch (_) {}
+      renderAdminDeptStats();
+    }
+
+    function toggleDeptCardFilter(key) {
+      const searchEl = document.getElementById('adminSearch');
+      if (!searchEl) return;
+      searchEl.value = (searchEl.value.trim() === key) ? '' : key;
+      renderAdminTable();
+      renderAdminDeptStats();
+    }
+
     function renderAdminDeptStats() {
       const map = {};
       roster.forEach(r => {
-        const d = r.dept || '未分類';
-        if (!map[d]) map[d] = { total: 0, checked: 0, people: 0 };
-        map[d].total++;
-        if (r.checkedIn) { map[d].checked++; map[d].people += (r.totalArrived || 1); }
+        const rawDept = (r.dept || '未分類').trim();
+        let key = rawDept;
+        if (adminDeptViewMode === 'group') {
+          const parts = rawDept.split('/').map(p => p.trim()).filter(Boolean);
+          key = parts.length > 1 ? parts.slice(1).join(' / ') : (parts[0] || '未分類');
+        }
+        if (!map[key]) map[key] = { total: 0, checked: 0, people: 0, expectedPeople: 0 };
+        map[key].total++;
+        map[key].expectedPeople += 1 + (r.dependents || []).length;
+        if (r.checkedIn) { map[key].checked++; map[key].people += (r.totalArrived || 1); }
       });
-      document.getElementById('adminDeptStats').innerHTML = Object.entries(map).map(([dept, st]) => {
+
+      const entries = Object.entries(map);
+      if (adminDeptViewMode === 'group') {
+        entries.sort((a, b) => a[0].localeCompare(b[0], 'zh-Hant', { numeric: true }));
+      }
+
+      document.querySelectorAll('.dept-mode-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === adminDeptViewMode);
+      });
+      const badgeEl = document.getElementById('adminDeptCountBadge');
+      if (badgeEl) {
+        badgeEl.textContent = `共 ${entries.length} ${adminDeptViewMode === 'group' ? '組' : '項'}`;
+      }
+
+      const activeSearch = (document.getElementById('adminSearch')?.value || '').trim();
+      document.getElementById('adminDeptStats').innerHTML = entries.map(([dept, st]) => {
         const pct = st.total ? Math.round((st.checked / st.total) * 100) : 0;
+        const isDone = st.total > 0 && st.checked === st.total;
+        const barColor = isDone ? '#16a34a' : 'var(--primary)';
+        const isSelected = activeSearch === dept;
         return `
-          <div class="dept-card">
-            <div style="display:flex;justify-content:space-between;font-size:13.5px;font-weight:800;">
-              <span>${escapeHtml(dept)}</span>
-              <span style="color:var(--primary);">${st.checked}/${st.total} (${pct}%)</span>
+          <div class="dept-card${isSelected ? ' active' : ''}" data-key="${escapeHtml(dept)}" onclick="toggleDeptCardFilter(this.dataset.key)" title="點擊篩選下方名單（再點一次取消）">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:13.5px;font-weight:800;">
+              <span style="min-width:0;line-height:1.35;">${escapeHtml(dept)}</span>
+              <span style="color:${barColor};white-space:nowrap;flex-shrink:0;">${st.checked}/${st.total} 戶 (${pct}%)</span>
             </div>
-            <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">實到 ${st.people} 人</div>
-            <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11.5px;color:var(--text-muted);margin-top:4px;">
+              <span>實到 <strong style="color:var(--text-main);">${st.people}</strong> / 應到 ${st.expectedPeople} 人</span>
+              ${isDone ? '<span style="color:#15803d;font-weight:700;white-space:nowrap;">已全員報到</span>' : ''}
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:${barColor};"></div></div>
           </div>
         `;
       }).join('');

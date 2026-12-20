@@ -1,5 +1,18 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-20 企業活動簽到系統 v2.1.1 → v2.1.3 報到進度雙檢視、多場次滿意度隔離與兩級刪除權限上線)
+* **專案位置**：`簽到系統\`（三軌同步：`1_Web_網頁版\`、`2_PWA_App版\`、`3_Cloudflare_D1版\`）
+* **雲端架構**：Cloudflare Pages `https://event-checkin-system.pages.dev`（`event-checkin-system`，`v2.1.3`）＋ D1 `event-checkin-db`（`586b3f3a-4682-4282-9e9c-f2a96ab14847`，Binding：`DB`）
+* **已完成**：
+  1. **報到進度卡片升級（`v2.1.2`）**：管理後台進度區新增「**依組別彙整 / 原始明細**」雙檢視切換（預設依組別自然數字排序並記住於 `localStorage`）；卡片顯示 `實到 X / 應到 Y 人` 與不換行 `X/Y 戶 (Z%)`，達 100% 轉綠提示「已全員報到」，點擊卡片可直接連動篩選下方名單。
+  2. **滿意度調查多場次隔離與歷史保留（`v2.1.3`）**：`surveys` 資料表新增 `event_name` 欄位（`state.js` 啟動自動 `ALTER TABLE` 升級相容既有資料，舊紀錄歸入 `歷史／先前場次`）；後台新增場次下拉選單與「**✨ 開啟新活動調查**」按鈕，新活動從 0 開始統計、舊場次完整保留且可分別匯出 Excel，前台回收數與重複填答檢查皆僅針對本次活動場次。
+  3. **兩級管理權限刪除控制（`v2.1.3`）**：維持單一登入框且設定頁不暴露最高權限欄位；一般管理員登入完全隱藏問卷刪除與清空按鈕；最高權限登入才解鎖單筆原子刪除（`DELETE FROM surveys WHERE id = ?`）與清空單一場次，`state.js` 後端強制驗證（支援 `SUPER_ADMIN_PWD` 環境變數覆蓋，未授權回傳 HTTP 403）。
+  4. **三軌同步與正式上線**：三軌 HTML 與 PWA `sw.js`（`hr-checkin-pwa-v14`）同步更新並通過語法檢查，Cloudflare Pages 已正式部署並通過 `HTTP 200`、D1 自動升級與 `HTTP 403` 權限攔截驗證。
+* **避坑指南**：
+  - `wrangler 4.171.0` 於中文路徑（`簽到系統\3_Cloudflare_D1版`）執行 Pages Functions 打包會觸發 Windows 原生模組閃退（ExitCode `-1073740791` / `0xC0000409`）；部署時需將 `public/`、`functions/`、`wrangler.toml` 複製至純英文暫存目錄再執行 `wrangler pages deploy`。
+
+---
+
 ## 今日進度與交接事項 (2026-12-20 資材 OCAP 異常通報與常態化分析系統 v1.0.0 → v1.3.0 全新開發、桶裝 HF 預防、品保流程圖建立器與上線)
 * **專案位置**：`資材OCAP異常分析系統\`（三軌同步：`1_Web_網頁版\`、`2_PWA_App版\`、`3_Cloudflare_D1版\`）
 * **雲端架構**：Cloudflare Pages `https://material-ocap-pwa.pages.dev`（`material-ocap-pwa`，`v1.3.0`）＋ 共用 D1 `hs-material-report-db`（`59cf5d46-4aa5-401a-bc57-29996b4b25c9`，Binding：`DB`）

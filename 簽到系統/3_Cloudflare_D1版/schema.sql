@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS surveys (
   service INTEGER DEFAULT 5,
   favorites_json TEXT DEFAULT '[]',
   comment TEXT DEFAULT '',
+  event_name TEXT DEFAULT '',
   submitted_at TEXT NOT NULL,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
@@ -40,3 +41,4 @@ CREATE TABLE IF NOT EXISTS surveys (
 CREATE INDEX IF NOT EXISTS idx_roster_checked ON roster(checked_in);
 CREATE INDEX IF NOT EXISTS idx_roster_dept ON roster(dept);
 CREATE INDEX IF NOT EXISTS idx_surveys_submitted ON surveys(id DESC);
+CREATE INDEX IF NOT EXISTS idx_surveys_event ON surveys(event_name);
