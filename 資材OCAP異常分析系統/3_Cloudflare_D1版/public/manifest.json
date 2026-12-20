@@ -1,0 +1,24 @@
+{
+  "name": "資材 OCAP 異常通報與常態化分析系統",
+  "short_name": "資材OCAP",
+  "description": "電子化工廠資材課 OCAP 現場快報、未照 SOP 真因拆解、防呆等級追蹤與常態化分析儀表板",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

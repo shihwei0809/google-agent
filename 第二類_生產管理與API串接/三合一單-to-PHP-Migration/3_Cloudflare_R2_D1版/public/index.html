@@ -16,6 +16,8 @@
     <!-- 依賴庫 -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <script src="https://cdn.jsdelivr.net/npm/zxing-wasm@3/dist/iife/reader/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
     <!-- 手機本機離線 OCR 引擎 (離線備援專用) -->
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
@@ -144,6 +146,10 @@
             <div class="snap-btn" onclick="captureAiImage()"></div>
             <div class="absolute top-2 left-0 w-full text-center text-white text-xs bg-black/60 py-1 font-bold">對準三合一單文字，按紅色按鈕拍攝</div>
         </div>
+
+        <!-- 備援：原生相機拍 QR / AI 讀單（即時相機權限受限時自動降級） -->
+        <input type="file" id="qrFileInput" accept="image/*" capture="environment" class="hidden" onchange="scanQrFromFile(this)">
+        <input type="file" id="aiFileInput" accept="image/*" capture="environment" class="hidden" onchange="handleAiFilePhoto(this)">
 
         <!-- 表單內容 -->
         <form id="myForm" onsubmit="handleFormSubmit(event)">
@@ -401,7 +407,136 @@
                 parseQrData(decodedText);
                 html5QrcodeScanner.stop().then(() => html5QrcodeScanner.clear());
                 reader.style.display = 'none';
-            }).catch(err => alert("相機啟動失敗 (請確認開啟相機權限)"));
+            }).catch(err => {
+                console.warn("即時相機受限，自動切換原生拍照解碼:", err);
+                reader.style.display = 'none';
+                const input = document.getElementById('qrFileInput');
+                input.value = "";
+                input.click();
+            });
+        }
+
+        async function scanQrFromFile(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const overlay = document.getElementById('loadingOverlay');
+            const loadText = document.getElementById('loadingText');
+            overlay.style.display = 'flex';
+            loadText.innerText = '🔍 多重引擎解析 QR Code 中...';
+
+            try {
+                const decodedText = await decodeQrMultiPass(file);
+                overlay.style.display = 'none';
+                document.getElementById('rawQr').value = decodedText;
+                parseQrData(decodedText);
+            } catch (err) {
+                overlay.style.display = 'none';
+                alert("❌ 照片中無法辨識 QR Code，請拉近對準 QR Code 單獨拍攝後重試\n(" + (err.message || err) + ")");
+            }
+        }
+
+        function loadImageFromFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => resolve(img);
+                    img.onerror = () => reject(new Error("圖片載入失敗"));
+                    img.src = e.target.result;
+                };
+                reader.onerror = () => reject(new Error("檔案讀取失敗"));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function boostContrastInPlace(imageData) {
+            const d = imageData.data;
+            for (let i = 0; i < d.length; i += 4) {
+                const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                const v = gray > 128 ? 255 : 0;
+                d[i] = d[i + 1] = d[i + 2] = v;
+            }
+            return imageData;
+        }
+
+        async function decodeQrMultiPass(file) {
+            const zxingOpts = {
+                tryHarder: true,
+                tryRotate: true,
+                tryInvert: true,
+                tryDownscale: true,
+                binarizer: 'LocalAverage'
+            };
+
+            // 1. 最強主力：ZXing-C++ WebAssembly 直接解原檔（iPhone / Android 通用，抗傾斜/反光/高密度，0 額度）
+            if (window.ZXingWASM && typeof window.ZXingWASM.readBarcodes === 'function') {
+                try {
+                    const res = await window.ZXingWASM.readBarcodes(file, zxingOpts);
+                    if (res && res.length > 0 && res[0].text) return res[0].text;
+                } catch (e) {}
+            }
+
+            const img = await loadImageFromFile(file);
+
+            // 2. Android Chrome 原生 BarcodeDetector
+            if ('BarcodeDetector' in window) {
+                try {
+                    const detector = new BarcodeDetector({ formats: ['qr_code'] });
+                    const codes = await detector.detect(img);
+                    if (codes && codes.length > 0 && codes[0].rawValue) return codes[0].rawValue;
+                } catch (e) {}
+            }
+
+            // 3. ZXing-C++ WASM 掃縮圖 + 中央裁切（專解高畫素原圖內的小 QR）
+            if (window.ZXingWASM && typeof window.ZXingWASM.readBarcodes === 'function') {
+                const crops = [
+                    { maxDim: 1600, x: 0,    y: 0,    w: 1.0,  h: 1.0  },
+                    { maxDim: 1000, x: 0.15, y: 0.15, w: 0.7,  h: 0.7  },
+                    { maxDim: 900,  x: 0,    y: 0,    w: 0.6,  h: 0.6  },
+                    { maxDim: 900,  x: 0.4,  y: 0,    w: 0.6,  h: 0.6  },
+                    { maxDim: 900,  x: 0,    y: 0.4,  w: 0.6,  h: 0.6  },
+                    { maxDim: 900,  x: 0.4,  y: 0.4,  w: 0.6,  h: 0.6  }
+                ];
+                const c = document.createElement('canvas');
+                const ctx = c.getContext('2d', { willReadFrequently: true });
+                for (const opt of crops) {
+                    const sx = img.width * opt.x, sy = img.height * opt.y;
+                    const sw = img.width * opt.w, sh = img.height * opt.h;
+                    const scale = Math.min(1, opt.maxDim / Math.max(sw, sh));
+                    c.width = Math.max(1, Math.round(sw * scale));
+                    c.height = Math.max(1, Math.round(sh * scale));
+                    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+                    try {
+                        const res = await window.ZXingWASM.readBarcodes(ctx.getImageData(0, 0, c.width, c.height), zxingOpts);
+                        if (res && res.length > 0 && res[0].text) return res[0].text;
+                    } catch (e) {}
+                }
+            }
+
+            // 4. jsQR 備援
+            if (typeof jsQR === 'function') {
+                const attempts = [
+                    { maxDim: 1200, x: 0,    y: 0,    w: 1.0,  h: 1.0,  bin: false },
+                    { maxDim: 1000, x: 0.18, y: 0.18, w: 0.64, h: 0.64, bin: false },
+                    { maxDim: 1000, x: 0.18, y: 0.18, w: 0.64, h: 0.64, bin: true  }
+                ];
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                for (const opt of attempts) {
+                    const sx = img.width * opt.x, sy = img.height * opt.y;
+                    const sw = img.width * opt.w, sh = img.height * opt.h;
+                    const scale = Math.min(1, opt.maxDim / Math.max(sw, sh));
+                    canvas.width = Math.max(1, Math.round(sw * scale));
+                    canvas.height = Math.max(1, Math.round(sh * scale));
+                    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+                    let imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    if (opt.bin) imgData = boostContrastInPlace(imgData);
+                    const code = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'attemptBoth' });
+                    if (code && code.data) return code.data;
+                }
+            }
+
+            throw new Error(`圖片 ${img.width}x${img.height} 無法辨識，請拉近對焦 QR Code`);
         }
 
         // 2. AI 讀單模式
@@ -422,8 +557,31 @@
                 videoElement.srcObject = aiStream;
                 videoContainer.style.display = 'block';
             } catch (err) {
-                alert("無法存取相機: " + err.message);
+                console.warn("即時相機受限，自動切換原生相機拍單:", err);
+                const input = document.getElementById('aiFileInput');
+                input.value = "";
+                input.click();
             }
+        }
+
+        function handleAiFilePhoto(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const MAX_WIDTH = 1600;
+                    let w = img.width, h = img.height;
+                    if (w > MAX_WIDTH) { h *= MAX_WIDTH / w; w = MAX_WIDTH; }
+                    canvas.width = w; canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    processAiImageData(canvas.toDataURL('image/jpeg', 0.7));
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
         }
 
         function stopAiCamera() {
@@ -448,6 +606,10 @@
             
             const imageData = canvas.toDataURL('image/jpeg', 0.6);
             stopAiCamera();
+            await processAiImageData(imageData);
+        }
+
+        async function processAiImageData(imageData) {
 
             const overlay = document.getElementById('loadingOverlay');
             const loadText = document.getElementById('loadingText');

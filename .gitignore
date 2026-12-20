@@ -125,3 +125,7 @@ Cloudflare_備份/
 
 # Local auto-generated self-signed SSL certs & keys
 **/data/ssl/
+
+# 資材OCAP異常分析系統本機測試庫與自簽SSL私鑰
+資材OCAP異常分析系統/2_PWA_App版/data/
+

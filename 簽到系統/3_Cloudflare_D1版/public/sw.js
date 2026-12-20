@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hr-checkin-pwa-v11';
+const CACHE_NAME = 'hr-checkin-pwa-v12';
 const ASSETS = [
   './',
   './index.html',

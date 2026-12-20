@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>資材 OCAP 異常通報與常態化分析系統</title>
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icons/icon-192.png" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #111c33;
+      --surface-2: #172542;
+      --border: #253659;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-dark: #0284c7;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --purple: #a78bfa;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 64px;
+    }
+    /* PWA Banners */
+    #pwa-install-banner, #updateBanner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    #pwa-install-banner {
+      background: linear-gradient(90deg, #0369a1, #0f766e);
+      color: #fff;
+    }
+    #updateBanner {
+      background: linear-gradient(90deg, #15803d, #0d9488);
+      color: #fff;
+      cursor: pointer;
+      justify-content: center;
+    }
+    .banner-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-banner {
+      border: 0; border-radius: 8px; padding: 6px 12px; font-weight: 700; cursor: pointer; font-size: 13px;
+    }
+    .btn-install { background: #fff; color: #0369a1; }
+    .btn-dismiss { background: rgba(255,255,255,0.2); color: #fff; }
+
+    /* Header */
+    header {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(11, 18, 32, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+    .header-inner {
+      max-width: 1280px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #0284c7, #ef4444);
+      display: grid; place-items: center; font-size: 20px; font-weight: 900;
+    }
+    .brand h1 { margin: 0; font-size: 18px; line-height: 1.2; }
+    .brand small { color: var(--muted); font-size: 12px; }
+    .status-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+    .pill {
+      padding: 4px 10px; border-radius: 999px; font-weight: 700;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+    }
+    .pill.online { border-color: #16a34a; color: #86efac; }
+    .pill.offline { border-color: #f59e0b; color: #fde68a; }
+    .pill.queue { border-color: #38bdf8; color: #7dd3fc; cursor: pointer; }
+
+    /* Nav Tabs */
+    .tabs {
+      max-width: 1280px; margin: 14px auto 0; padding: 0 16px;
+      display: flex; gap: 8px; flex-wrap: wrap;
+    }
+    .tab-btn {
+      flex: 1 1 140px;
+      background: var(--surface); color: var(--muted);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 14px; font-size: 14px; font-weight: 700;
+      cursor: pointer; transition: all .15s;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      color: #fff; border-color: #38bdf8;
+    }
+
+    main { max-width: 1280px; margin: 16px auto; padding: 0 16px; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .card h3 { margin: 0 0 10px; font-size: 14px; color: #cbd5e1; }
+
+    /* Form Controls */
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 13px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px; }
+    .req { color: #f87171; }
+    input[type="text"], input[type="datetime-local"], input[type="date"], select, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 9px;
+      border: 1px solid var(--border); background: #0d1629; color: var(--text);
+      font-size: 14px; font-family: inherit;
+    }
+    textarea { min-height: 82px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); border-color: transparent; }
+
+    /* Severity Selector */
+    .sev-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+    .sev-card {
+      border: 2px solid var(--border); border-radius: 10px; padding: 10px;
+      cursor: pointer; background: #0d1629; transition: all .15s;
+    }
+    .sev-card strong { display: block; font-size: 14px; }
+    .sev-card small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+    .sev-card.selected[data-sev="L0"] { border-color: #38bdf8; background: rgba(56,189,248,0.14); }
+    .sev-card.selected[data-sev="L1"] { border-color: #f59e0b; background: rgba(245,158,11,0.14); }
+    .sev-card.selected[data-sev="L2"] { border-color: #f97316; background: rgba(249,115,22,0.18); }
+    .sev-card.selected[data-sev="L3"] { border-color: #ef4444; background: rgba(239,68,68,0.22); }
+
+    /* Chip Selector */
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      border: 1px solid var(--border); background: #0d1629; color: var(--text);
+      cursor: pointer; user-select: none; transition: all .12s;
+    }
+    .chip.selected { background: var(--primary-dark); border-color: var(--primary); color: #fff; }
+    .chip.add-chip { border-style: dashed; color: var(--primary); }
+    .chip.danger-chip.selected { background: #b91c1c; border-color: #f87171; }
+
+    /* Buttons */
+    .btn {
+      border: 0; border-radius: 9px; padding: 10px 16px;
+      font-size: 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; }
+    .btn-ok { background: linear-gradient(135deg, #16a34a, #059669); color: #fff; }
+    .btn-warn { background: #b45309; color: #fff; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+    /* Photos */
+    .photo-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+    .photo-item { position: relative; width: 88px; height: 88px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+    .photo-item img { width: 100%; height: 100%; object-fit: cover; cursor: pointer; }
+    .photo-del {
+      position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; border-radius: 50%;
+      border: 0; background: rgba(0,0,0,0.75); color: #fff; cursor: pointer; font-weight: 700;
+    }
+
+    /* Records List */
+    .record-card {
+      background: #0d1629; border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px; margin-bottom: 12px;
+    }
+    .record-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;
+    }
+    .b-L0 { background: rgba(56,189,248,0.2); color: #7dd3fc; }
+    .b-L1 { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .b-L2 { background: rgba(249,115,22,0.25); color: #fdba74; }
+    .b-L3 { background: rgba(239,68,68,0.25); color: #fca5a5; }
+    .b-open { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .b-in_progress { background: rgba(245,158,11,0.2); color: #fde68a; }
+    .b-closed { background: rgba(34,197,94,0.2); color: #86efac; }
+    .b-warn { background: rgba(239,68,68,0.3); color: #fecaca; border: 1px solid #ef4444; }
+    .b-repeat { background: rgba(168,85,247,0.25); color: #e9d5ff; border: 1px solid #a855f7; }
+    .meta-row { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: 6px 0; }
+
+    /* KPI & Analytics */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi {
+      background: #0d1629; border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+    }
+    .kpi .label { font-size: 12px; color: var(--muted); }
+    .kpi .val { font-size: 26px; font-weight: 800; margin-top: 4px; }
+    .kpi .sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .kpi.alert { border-color: #ef4444; }
+    .kpi.alert .val { color: #f87171; }
+    .kpi.good .val { color: #4ade80; }
+    .chart-box { position: relative; height: 270px; width: 100%; }
+
+    /* Heatmap Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; border: 1px solid var(--border); text-align: left; }
+    th { background: var(--surface-2); color: #cbd5e1; white-space: nowrap; }
+    .heat-cell { text-align: center; font-weight: 700; }
+
+    /* Modal */
+    .modal-bg {
+      display: none; position: fixed; inset: 0; z-index: 60;
+      background: rgba(0,0,0,0.72); align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      max-width: 720px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 18px;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 52px; left: 50%; transform: translateX(-50%);
+      background: #16a34a; color: #fff; padding: 10px 18px; border-radius: 999px;
+      font-weight: 700; font-size: 13px; z-index: 80; display: none; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+
+    /* Footer signature (Rule 8) */
+    .app-footer {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 25;
+      background: rgba(11, 18, 32, 0.94); border-top: 1px solid var(--border);
+      padding: 6px 14px; font-size: 12px; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;
+    }
+  </style>
+</head>
+<body>
+  <!-- PWA 智慧安裝橫幅（強制可關閉） -->
+  <div id="pwa-install-banner">
+    <span>📲 將「資材 OCAP 分析系統」安裝至手機／平板桌面，現場 30 秒離線快報！</span>
+    <div class="banner-actions">
+      <button class="btn-banner btn-install" id="btnPwaInstall">立即安裝</button>
+      <button class="btn-banner btn-dismiss" id="btnPwaDismiss">稍後</button>
+    </div>
+  </div>
+
+  <!-- PWA 新版本自動更新橫幅 -->
+  <div id="updateBanner">🎉 系統已發布新版本！點擊此處立即更新 🔄</div>
+
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">🛡️</div>
+        <div>
+          <h1>資材 OCAP 異常通報與常態化分析系統</h1>
+          <small>虛驚預警 (L0) → 洩漏圍堵 (L1~L3) → 偏離 SOP 真因拆解 → 防呆升級閉環</small>
+        </div>
+      </div>
+      <div class="status-bar">
+        <span class="pill" id="envBadge">連線檢測中...</span>
+        <span class="pill queue" id="queueBadge" style="display:none;" title="點擊立即補傳離線佇列">⏳ 待補傳 0 筆</span>
+        <span class="pill" id="twClock">--:--:--</span>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="report">⚡ 現場快報</button>
+      <button class="tab-btn" data-tab="flow">🔀 品保 OCAP 流程圖</button>
+      <button class="tab-btn" data-tab="hf">☢️ HF 預防 OCAP</button>
+      <button class="tab-btn" data-tab="list">📋 追蹤與結案 (<span id="openCountBadge">0</span>)</button>
+      <button class="tab-btn" data-tab="dashboard">📊 常態化分析儀表板</button>
+      <button class="tab-btn" data-tab="options">⚙️ 選項管理</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- TAB 1: 現場快報 -->
+    <section id="tab-report" class="panel active">
+      <form id="ocapForm" class="card">
+        <h2>
+          <span>⚡ 30 秒現場 OCAP / 虛驚快報</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnFillNow">🕒 重設為現在(台灣時間)</button>
+        </h2>
+
+        <div class="field">
+          <label>1. 事件嚴重度分級（納入 L0 虛驚，提早抓出洩漏前兆）<span class="req">*</span></label>
+          <div class="sev-grid" id="severityGrid">
+            <div class="sev-card selected" data-sev="L0">
+              <strong>L0 虛驚 / SOP 偏離</strong>
+              <small>未洩漏但跳過步驟、忘關閥、漏接地</small>
+            </div>
+            <div class="sev-card" data-sev="L1">
+              <strong>L1 微量滲漏</strong>
+              <small>接頭滴漏、集液盤殘液、可立即回收</small>
+            </div>
+            <div class="sev-card" data-sev="L2">
+              <strong>L2 中度洩漏</strong>
+              <small>流至圍堤外、需吸液棉圍堵或局部停機</small>
+            </div>
+            <div class="sev-card" data-sev="L3">
+              <strong>L3 重大洩漏 / 安環停線</strong>
+              <small>啟動緊急應變、通報工安、報廢或停線</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label>2. 發生地點 / 區域 <span class="req">*</span></label>
+            <div class="chips" id="areaChips"></div>
+          </div>
+          <div class="field">
+            <label>3. 涉及物料 / 化學品 <span class="req">*</span></label>
+            <div class="chips" id="materialChips"></div>
+          </div>
+        </div>
+
+        <!-- HF 動態高危警示橫幅 -->
+        <div id="hfAlertBanner" style="display:none;background:rgba(185,28,28,0.22);border:2px solid #ef4444;border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:13px;line-height:1.6;">
+          <strong style="color:#fca5a5;font-size:14px;">☢️ 高危化學品警示：HF（桶裝氫氟酸）專屬 OCAP 強制紅線</strong>
+          <ul style="margin:6px 0 0 18px;padding:0;color:#fee2e2;">
+            <li><strong>搬運與換桶防呆</strong>：嚴禁單人開蓋／換桶（必雙人 Buddy）、必穿耐 HF 防酸衣／圍裙＋全面罩＋雙層手套；堆高機搬運必綁束帶且嚴禁牙叉直戳桶身；空桶殘液視同滿桶管制。</li>
+            <li><strong>開蓋與圍堵禁忌</strong>：開蓋前先確認桶身未鼓脹並緩慢洩壓（臉部避開桶口）；<strong>嚴禁使用一般砂土／矽藻土吸附</strong>（反應產生劇毒 SiF₄ 氣體！），限用專用耐酸棉或碳酸鈣中和劑；須置於專屬耐酸 PE 防溢棧板（禁與鹼液／IPA 混放）。</li>
+            <li><strong>人員接觸</strong>：即使當下<strong>無痛感</strong>仍具延遲性低血鈣致命風險，10 秒內沖身洗眼器大量沖水 ≥15 分鐘 → 塗抹 2.5% 葡萄糖酸鈣凝膠 → 強制送醫並通報工安。</li>
+          </ul>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label>4. 發生時間 (台灣 UTC+8) <span class="req">*</span></label>
+            <input type="datetime-local" id="occurredAt" required />
+          </div>
+          <div class="field">
+            <label>5. 發現時間 (自動計算 MTTD) <span class="req">*</span></label>
+            <input type="datetime-local" id="detectedAt" required />
+          </div>
+          <div class="field">
+            <label>6. 班別</label>
+            <select id="shiftSelect">
+              <option value="日班">日班</option>
+              <option value="中班">中班</option>
+              <option value="夜班">夜班</option>
+              <option value="假日班">假日班</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label>7. 對應 SOP / WI 編號與步驟（統計哪條 SOP 最常破功）</label>
+            <div style="display:flex;gap:6px;">
+              <select id="sopSelect"></select>
+              <button type="button" class="btn btn-ghost btn-sm" data-quick-add="sops">＋新增</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>8. 異常現象分類 <span class="req">*</span></label>
+            <div style="display:flex;gap:6px;">
+              <select id="phenomenonSelect" required></select>
+              <button type="button" class="btn btn-ghost btn-sm" data-quick-add="phenomena">＋新增</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label style="display:flex;justify-content:space-between;align-items:center;">
+            <span>9. 現場經過與異常描述 <span class="req">*</span></span>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnVoiceInput">🎤 語音輸入</button>
+          </label>
+          <textarea id="descInput" required placeholder="例如：68區入料切換閥門時未依 WI 確認旁通閥關閉，導致接頭微滲漏約 200ml，已立即停泵..."></textarea>
+        </div>
+
+        <div class="field">
+          <label>10. 即時緊急圍堵（Containment，可複選）</label>
+          <div class="chips" id="containmentChips"></div>
+          <input type="text" id="containmentNote" style="margin-top:8px;" placeholder="補充圍堵細節（如：吸液棉處理量、隔離批號、通報對象）" />
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label>11. 通報人</label>
+            <input type="text" id="reporterInput" value="shihwei" />
+          </div>
+          <div class="field">
+            <label>12. 現場佐證照片（最多 4 張，自動壓縮）</label>
+            <input type="file" id="photoInput" accept="image/*" multiple />
+            <div class="photo-grid" id="photoPreview"></div>
+          </div>
+        </div>
+
+        <details style="margin-top:8px; border:1px dashed var(--border); border-radius:10px; padding:12px;">
+          <summary style="cursor:pointer; font-weight:700; color:var(--primary);">▼ 選填：若當下已確認「偏離 SOP 真因」或「指派負責人」可直接填寫</summary>
+          <div style="margin-top:12px;">
+            <div class="field">
+              <label>偏離 SOP 現場真因（複選，禁止只寫人員疏忽）</label>
+              <div class="chips" id="reportRootCauseChips"></div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label>指派改善負責人</label>
+                <select id="reportOwnerSelect"></select>
+              </div>
+              <div class="field">
+                <label>預計結案期限</label>
+                <input type="date" id="reportDueDate" />
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="submit" class="btn btn-primary" id="btnSubmitOcap">🚀 送出 OCAP 通報</button>
+          <button type="button" class="btn btn-ghost" id="btnResetForm">🧹 清空重填</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- TAB 1.2: 品保 OCAP 流程圖 -->
+    <section id="tab-flow" class="panel">
+      <div class="card">
+        <h2>
+          <span>🔀 資材 OCAP 標準處置流程圖（品保導入 / 建立器）</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="btnNewFlow">＋ 新增 OCAP 流程圖</button>
+            <button type="button" class="btn btn-ok btn-sm" id="btnExportFlowPptx">📊 下載可編輯 PPT (.pptx)</button>
+            <button type="button" class="btn btn-warn btn-sm" id="btnExportFlowDrawio">📐 下載 Draw.io</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnExportFlowSvg">🧩 下載 SVG</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnExportFlowMmd">📝 Mermaid</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnPrintFlowQa">🖨️ 列印 A4 簽核版</button>
+          </div>
+        </h2>
+
+        <!-- 流程圖切換列（內建範本 ＋ 所有雲端自訂 OCAP 流程圖） -->
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;background:#0d1629;border:1px solid var(--border);border-radius:10px;">
+          <div id="flowTabsBar" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"></div>
+          <div id="customFlowActions" style="display:none;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnEditCurrentFlow">✏️ 編輯此流程圖</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btnDeleteCurrentFlow">🗑️ 刪除</button>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;font-size:12px;color:var(--muted);">
+          <span id="flowDocMeta">文件編號：QP-MAT-OCAP-01 ｜ 版次：v1.3.0 ｜ 適用區域：IPA 卸料區、回收液區、倉庫、68區入料、F02CCB</span>
+          <span>💡 按「＋ 新增 OCAP 流程圖」即可建立新產品／站點的標準 OCAP，自動同步雲端並支援一鍵匯出 <strong>原生可編輯 PPT (.pptx)</strong>！</span>
+        </div>
+
+        <div id="flowSvgWrap" style="background:#ffffff;border-radius:10px;padding:12px;overflow-x:auto;border:2px solid var(--border);"></div>
+        <style>#flowSvgWrap svg { width: 100%; height: auto; max-width: 1060px; display: block; margin: 0 auto; }</style>
+
+        <div id="flowNodeDetail" style="margin-top:12px;background:#0d1629;border:1px solid var(--primary);border-radius:10px;padding:12px 14px;font-size:13px;">
+          <strong style="color:#7dd3fc;">📌 點擊上方流程圖任一節點檢視品保稽核規範（權責 / 時限 SLA / 紀錄表單）</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1.5: HF 氫氟酸專屬預防性 OCAP -->
+    <section id="tab-hf" class="panel">
+      <div class="card" style="border-color:#ef4444;">
+        <h2>
+          <span style="color:#fca5a5;">☢️ HF（桶裝氫氟酸）資材預防性 OCAP 標準作業與防呆矩陣</span>
+          <button class="btn btn-ok btn-sm" id="btnExportHfOcap">📥 匯出桶裝 HF 預防 OCAP 表 (.xlsx)</button>
+        </h2>
+        <p style="font-size:13px;color:#cbd5e1;margin-top:0;">
+          針對「桶裝 HF」收料、堆高機／推車搬運、耐酸防溢棧板存放、開蓋換桶與空桶殘液回收，鎖定 6 大高危觸發 OCAP 與進料前 5 項 L3/L4 防呆建置。點「⚡ 依此立單」可直接進行演練或現場通報。
+        </p>
+
+        <div class="grid-3" style="margin-bottom:14px;">
+          <div class="kpi alert">
+            <div class="label">紅線 1 · 搬運與換桶</div>
+            <div class="val" style="font-size:16px;">雙人＋綁帶＋防溢</div>
+            <div class="sub">必穿耐 HF 防護衣/全面罩/雙層手套；空桶視同滿桶</div>
+          </div>
+          <div class="kpi alert">
+            <div class="label">紅線 2 · 急救與沖淋</div>
+            <div class="val" style="font-size:16px;">10 秒可及</div>
+            <div class="sub">2.5% 葡萄糖酸鈣凝膠未過期＋洗眼沖淋器當班實測</div>
+          </div>
+          <div class="kpi alert">
+            <div class="label">紅線 3 · 存放與中和禁忌</div>
+            <div class="val" style="font-size:16px;">禁日曬 / 禁砂土</div>
+            <div class="sub">專屬 PE 防溢棧板禁混放鹼/IPA；洩漏用耐酸棉/碳酸鈣</div>
+          </div>
+        </div>
+
+        <div class="table-wrap" id="hfMatrixContainer"></div>
+      </div>
+
+      <div class="card">
+        <h3>🛡️ HF 導入前資材防呆建置檢核清單（建議在進料前全數升級至 L3/L4）</h3>
+        <div class="table-wrap" id="hfPreCheckContainer"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 追蹤與結案 -->
+    <section id="tab-list" class="panel">
+      <div class="card">
+        <h2>
+          <span>📋 OCAP 追蹤與防呆結案</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-ghost btn-sm" id="btnRefreshList">🔄 重新整理</button>
+            <button class="btn btn-ok btn-sm" id="btnExportExcelTop">📥 匯出 Excel</button>
+          </div>
+        </h2>
+        <div class="grid-3" style="margin-bottom:12px;">
+          <select id="filterStatus">
+            <option value="">全部狀態</option>
+            <option value="open">🔴 待處理</option>
+            <option value="in_progress">🟡 改善中</option>
+            <option value="closed">🟢 已結案</option>
+          </select>
+          <select id="filterArea"><option value="">全部區域</option></select>
+          <select id="filterSeverity">
+            <option value="">全部等級</option>
+            <option value="L3">L3 重大洩漏</option>
+            <option value="L2">L2 中度洩漏</option>
+            <option value="L1">L1 微量滲漏</option>
+            <option value="L0">L0 虛驚/SOP偏離</option>
+          </select>
+        </div>
+        <div class="field">
+          <input type="text" id="filterKeyword" placeholder="🔍 搜尋單號、SOP、現象、描述、負責人..." />
+        </div>
+        <div id="recordsContainer"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 常態化分析儀表板 -->
+    <section id="tab-dashboard" class="panel">
+      <div class="card">
+        <h2>
+          <span>📊 資材 OCAP 常態化分析儀表板</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="dashRange" style="width:auto;">
+              <option value="30">近 30 天</option>
+              <option value="90" selected>近 90 天</option>
+              <option value="365">近 1 年</option>
+              <option value="all">全部期間</option>
+            </select>
+            <select id="dashArea" style="width:auto;"><option value="">全部區域</option></select>
+            <button class="btn btn-ok btn-sm" id="btnExportExcel">📥 匯出分析 Excel</button>
+          </div>
+        </h2>
+        <div class="kpi-grid" id="kpiGrid"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>1. 海因里希冰山結構（L0 虛驚 vs L1~L3 洩漏趨勢）</h3>
+          <div class="chart-box"><canvas id="chartIceberg"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>2. 未照 SOP 偏離真因柏拉圖（拆穿「人員疏忽」）</h3>
+          <div class="chart-box"><canvas id="chartRootCause"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>3. 防呆對策成熟度（L1 軟對策 vs L2~L4 硬防呆）</h3>
+          <div class="chart-box"><canvas id="chartPokaYoke"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>4. 班別 × 區域異常分佈</h3>
+          <div class="chart-box"><canvas id="chartAreaShift"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>5. 區域 × 現象破功熱點矩陣（數字越深＝越常破功）</h3>
+        <div class="table-wrap" id="heatmapContainer"></div>
+      </div>
+
+      <div class="card">
+        <h3>6. 未結案 Aging 逾期追蹤清單</h3>
+        <div class="table-wrap" id="agingContainer"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: 選項管理 -->
+    <section id="tab-options" class="panel">
+      <div class="card">
+        <h2>⚙️ 系統選項原地管理（同步雲端 D1）</h2>
+        <p style="color:var(--muted);font-size:13px;margin-top:0;">
+          可自由新增、改名或刪除區域、物料、SOP/WI 編號、現象分類與負責人；歷史紀錄不受影響。
+        </p>
+        <div class="grid-2" id="optionsManagerGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 新增 / 編輯自訂 OCAP 流程圖 Modal -->
+  <div class="modal-bg" id="flowBuilderModal">
+    <div class="modal" style="max-width:860px;">
+      <div class="modal-head">
+        <h2 style="margin:0;" id="fbModalTitle">＋ 新增自訂 OCAP 流程圖</h2>
+        <button class="btn btn-ghost btn-sm" id="btnCloseFbModal">✕ 關閉</button>
+      </div>
+      <div class="grid-3">
+        <div class="field">
+          <label>文件編號 <span class="req">*</span></label>
+          <input type="text" id="fbDocNo" placeholder="例如：QP-MAT-OCAP-03" />
+        </div>
+        <div class="field">
+          <label>流程圖標題 <span class="req">*</span></label>
+          <input type="text" id="fbTitle" placeholder="例如：IPA 槽車卸料異常 OCAP 流程圖" />
+        </div>
+        <div class="field">
+          <label>適用區域 / 物料</label>
+          <input type="text" id="fbScope" placeholder="例如：IPA 卸料區 · IPA" />
+        </div>
+      </div>
+      <div class="field">
+        <label>核心提醒 / 禁忌標語（選填，會顯示在流程圖標題下方）</label>
+        <input type="text" id="fbNote" placeholder="例如：卸料前必接靜電接地線並確認雙人覆核閥門狀態" />
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 8px;flex-wrap:wrap;gap:8px;">
+        <strong style="font-size:14px;color:#7dd3fc;">流程步驟清單（由上而下自動畫出 90° 流程圖與可編輯 PPT）</strong>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnFbAddAction">＋ 加執行步驟</button>
+          <button type="button" class="btn btn-warn btn-sm" id="btnFbAddDecision">＋ 加判斷菱形(是/否)</button>
+        </div>
+      </div>
+
+      <div id="fbStepsContainer" style="display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;padding-right:4px;"></div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+        <button type="button" class="btn btn-ghost" id="btnCancelFbModal">取消</button>
+        <button type="button" class="btn btn-ok" id="btnSaveFbModal">💾 儲存至雲端並產生流程圖</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 處置 / 結案 Modal -->
+  <div class="modal-bg" id="editModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 style="margin:0;" id="modalTitle">OCAP 處置與結案</h2>
+        <button class="btn btn-ghost btn-sm" id="btnCloseModal">✕ 關閉</button>
+      </div>
+      <div id="modalMeta" class="meta-row"></div>
+      <div id="modalDesc" style="background:#0d1629;padding:10px;border-radius:8px;margin-bottom:12px;font-size:13px;"></div>
+      <div id="modalPhotos" class="photo-grid" style="margin-bottom:12px;"></div>
+
+      <div class="field">
+        <label>1. 案件狀態</label>
+        <select id="mStatus">
+          <option value="open">🔴 待處理</option>
+          <option value="in_progress">🟡 改善中</option>
+          <option value="closed">🟢 已結案（須完整填寫真因＋防呆等級＋永久對策）</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>2. 偏離 SOP 現場真因（結案必填，強制拆解不可只寫人員疏忽）<span class="req">*</span></label>
+        <div class="chips" id="mRootCauseChips"></div>
+      </div>
+
+      <div class="field">
+        <label>3. 5-Why 根因補充</label>
+        <textarea id="mRootDetail" placeholder="為什麼人員會跳過步驟或誤操作？系統/現場缺了什麼防呆？"></textarea>
+      </div>
+
+      <div class="field">
+        <label>4. 永久對策防呆等級（結案必填，L1 軟對策將觸發儀表板紅燈預警）<span class="req">*</span></label>
+        <select id="mPokaLevel">
+          <option value="">-- 請選擇防呆等級 --</option>
+          <option value="L1">L1 軟對策（口頭宣導／再教育）⚠️ 高再發風險</option>
+          <option value="L2">L2 管理防呆（新增 SOP/WI 檢點／雙人覆核／拍照佐證）</option>
+          <option value="L3">L3 視覺／系統防呆（管線色帶大字編號／閥門掛牌／掃碼防錯／警報）</option>
+          <option value="L4">L4 物理防呆（防呆接頭插錯不進／閥門聯鎖 Interlock／自動遮斷）</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>5. 永久改善對策內容 <span class="req">*</span></label>
+        <textarea id="mCapaAction" placeholder="具體說明改善動作、完成標準與驗證方式..."></textarea>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>改善負責人</label>
+          <select id="mOwner"></select>
+        </div>
+        <div class="field">
+          <label>預計完成日</label>
+          <input type="date" id="mDueDate" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>改善後佐證照片（選填，自動壓縮）</label>
+        <input type="file" id="mClosePhotoInput" accept="image/*" />
+        <div id="mClosePhotoPreview" class="photo-grid"></div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;">
+        <button class="btn btn-danger btn-sm" id="btnDeleteRecord">🗑️ 刪除此筆</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-ghost" id="btnCancelModal">取消</button>
+          <button class="btn btn-ok" id="btnSaveModal">💾 儲存更新</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <footer class="app-footer">
+    <span>資材 OCAP 異常分析系統 · 共用 D1 (`hs-material-report-db` / `ocap_*`)</span>
+    <span id="footerSig">v1.3.0 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端正式版</span>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>

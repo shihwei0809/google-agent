@@ -1,6 +1,6 @@
 # 📊 Cloudflare D1 跨專案資料庫與資料表全域對照總表
 
-> **最後更新日期**：2026-12-16  
+> **最後更新日期**：2026-12-20  
 > **建立目的**：集中記錄所有 Cloudflare Pages / Workers 專案所綁定之 **D1 資料庫名稱、Database UUID、R2 Bucket、線上網址與資料表歸屬**，方便後續維運快速反查「哪個系統連哪座 D1」，並防止跨系統資料表撞名。  
 > **防撞鐵律**：Cloudflare D1 免費版上限為 **10 座資料庫**（目前使用 **6 / 10 座**，單庫上限 500 MB）。往後新系統優先併入 `hs-material-report-db` 等既有共用庫，**所有資料表必須加上系統專屬前綴**（例如 `wi_`、`race_`、`edu_`、`sk_`），並同步更新本總表與「說明書中心」。
 
@@ -10,7 +10,7 @@
 
 | # | D1 資料庫名稱 | Database UUID | 併存系統數 | 共用系統清單（Pages 專案名） | 搭配 R2 / 其他 |
 |---|---|---|---|---|---|
-| 1 | **`hs-material-report-db`** | `59cf5d46-4aa5-401a-bc57-29996b4b25c9` | 8 | 原物料季年報 (`hs-material-quarterly-report`)、SOP/WI 電子檢點 (`wi-checklist-system`)、互動教學影片平台 (`edu-video-pwa`)、萌車學霸大冒險 (`chibi-race-academy`)、地磅過磅記錄 (`weighbridge-log-system`)、鴻勝數位作業啟動台 (`hs-work-hub`)、儲槽作業日報趨勢分析 (`tank-daily-trend`)、優缺失巡檢記錄 (`inspection-log-pwa`) | ⭐ 新專案優先共用主庫 |
+| 1 | **`hs-material-report-db`** | `59cf5d46-4aa5-401a-bc57-29996b4b25c9` | 9 | 原物料季年報 (`hs-material-quarterly-report`)、SOP/WI 電子檢點 (`wi-checklist-system`)、互動教學影片平台 (`edu-video-pwa`)、萌車學霸大冒險 (`chibi-race-academy`)、地磅過磅記錄 (`weighbridge-log-system`)、鴻勝數位作業啟動台 (`hs-work-hub`)、儲槽作業日報趨勢分析 (`tank-daily-trend`)、優缺失巡檢記錄 (`inspection-log-pwa`)、資材 OCAP 異常分析 (`material-ocap-pwa`) | ⭐ 新專案優先共用主庫 |
 | 2 | **`egups-db`** | `b87a145c-937d-430b-94f0-1962255abd04` | 3 | 回收液入料記錄 (`recycle-portal`)、三合一單與 COA 核對 (`coa-check-pwa`)、IPA 報價與船期追蹤 (`ipa-quote-vessel-tracker`) | R2：`recycle-photos`、`coa-check-photos` |
 | 3 | **`weather-monitor-db`** | `521c2592-1953-42a3-a559-bd403c8d3017` | 3 | 溫度通報 (`weather-monitor-pwa`)、企業教育訓練教材 (`education-training-pwa`)、AI 個人保養網站 V8 (`skincare-ai-website`) | R2：`training-materials`；Workers AI |
 | 4 | **`qc-db`** | `a4cbfe74-f067-462b-b70a-be242f9fafb9` | 2 | 鴻勝 QC 檢驗即時看板 (`qc-samples`)、IPA 專用動態生產排程 (`ipa-pwa-app`) | — |
@@ -31,6 +31,7 @@
 | **鴻勝數位作業啟動台** | `https://hs-work-hub.pages.dev` | `hs-material-report-db` | — | `hub_*` (`hub_apps`, `hub_config`) |
 | **儲槽作業日報趨勢分析** | `https://tank-daily-trend.pages.dev` | `hs-material-report-db` | — | `tt_*` (`tt_records`, `tt_charts`) |
 | **優缺失巡檢記錄系統** | `https://inspection-log-pwa.pages.dev` | `hs-material-report-db` | — | `insp_*` (`insp_records`, `insp_options`) |
+| **資材 OCAP 異常分析系統** | `https://material-ocap-pwa.pages.dev` | `hs-material-report-db` | — | `ocap_*` (`ocap_records`, `ocap_options`) |
 | **回收液入料記錄系統** | `https://recycle-portal.pages.dev` | `egups-db` | `recycle-photos` | `recycle_records`, `flow_data`, `api_logs`, `system_config` |
 | **三合一單與 COA 核對系統** | `https://coa-check-pwa.pages.dev` | `egups-db` | `coa-check-photos` | `coa_verification_logs`, `DataStore`, `ArchiveStore` |
 | **IPA 報價與船期追蹤系統** | `https://ipa-quote-vessel-tracker.pages.dev` | `egups-db` | — | `fx_rates`, `chemical_quotes`, `shipment_tracking` |
@@ -59,6 +60,7 @@
 | **鴻勝數位作業啟動台** | `鴻勝數位作業啟動台\3_Cloudflare_D1版` | `hub_apps`, `hub_config` | 全廠共用系統入口卡片、機密系統鎖定設定、SHA-256 密碼雜湊與公告 |
 | **儲槽作業日報趨勢分析** | `儲槽作業日報\3_Cloudflare_D1版` | `tt_records`, `tt_charts` | 鴻勝一廠與崙尾 2024–2026 儲槽每日上下午紀錄（59,037 筆）、異常校正與自訂多圖設定 |
 | **優缺失巡檢記錄系統** | `優缺失巡檢記錄\3_Cloudflare_D1版` | `insp_records`, `insp_options` | 現場優缺失語音／文字／拍照紀錄、結案複查與自訂快選選單雲端同步 |
+| **資材 OCAP 異常分析系統** | `資材OCAP異常分析系統\3_Cloudflare_D1版` | `ocap_records`, `ocap_options` | 資材現場 L0 虛驚～L3 洩漏快報、未照 SOP 真因拆解、防呆等級 (L1~L4) 與常態分析 |
 
 ---
 

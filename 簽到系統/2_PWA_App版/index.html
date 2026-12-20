@@ -941,11 +941,11 @@
               <label for="deptFilterSelect">所屬部門</label>
               <select id="deptFilterSelect" class="select">
                 <option value="">不限部門（自動比對）</option>
-                <option value="管理部">管理部 (第 1 報到組)</option>
-                <option value="業務部">業務部 (第 1 報到組)</option>
-                <option value="研發部">研發部 (第 2 報到組)</option>
-                <option value="生產部">生產部 (第 2 報到組)</option>
-                <option value="品保部">品保部 (第 2 報到組)</option>
+                <option value="管理部">管理部</option>
+                <option value="業務部">業務部</option>
+                <option value="研發部">研發部</option>
+                <option value="生產部">生產部</option>
+                <option value="品保部">品保部</option>
               </select>
             </div>
           </div>
@@ -987,7 +987,7 @@
 
         <div class="profile-box">
           <div>
-            <div style="font-size: 12px; font-weight: 700; color: var(--primary);" id="confirmGroupBadge">✅ 第 1 報到組（已遮罩個資）</div>
+            <div style="font-size: 12px; font-weight: 700; color: var(--primary);" id="confirmGroupBadge">✅ 名單核對成功（已遮罩個資）</div>
             <div style="font-size: 22px; font-weight: 900;" id="confirmMaskedName">王○明</div>
             <div style="font-size: 13px; color: var(--text-sub);" id="confirmMeta">管理部 ｜ 工號 HS001</div>
           </div>
@@ -1049,11 +1049,11 @@
             <div class="field">
               <label>所屬部門 *</label>
               <select id="manualDept" class="select" required>
-                <option value="管理部">管理部 (第 1 報到組)</option>
-                <option value="業務部">業務部 (第 1 報到組)</option>
-                <option value="研發部">研發部 (第 2 報到組)</option>
-                <option value="生產部">生產部 (第 2 報到組)</option>
-                <option value="品保部">品保部 (第 2 報到組)</option>
+                <option value="管理部">管理部</option>
+                <option value="業務部">業務部</option>
+                <option value="研發部">研發部</option>
+                <option value="生產部">生產部</option>
+                <option value="品保部">品保部</option>
                 <option value="其他部門">其他部門</option>
               </select>
             </div>
@@ -1093,7 +1093,7 @@
           <div id="passStatusBadge" style="margin-bottom: 6px;"></div>
           <h2 style="font-size: 22px; font-weight: 900;" id="passTitle">數位報到憑證已產生</h2>
           <div style="font-size: 13px; color: var(--text-sub); margin-top: 2px;" id="passCounterGuide">
-            請出示此 QR Code 至「第 1 報到組」核對並領取竹筒飯材料
+            請出示此 QR Code 至報到櫃檯核對並領取活動物資
           </div>
 
           <div class="qr-box">
@@ -1109,7 +1109,7 @@
 
           <div class="pass-detail-grid">
             <div><div style="font-size: 11px; color: var(--text-muted);">同仁姓名（遮罩）</div><strong id="passName">王○明</strong></div>
-            <div><div style="font-size: 11px; color: var(--text-muted);">部門 / 報到組別</div><strong id="passDeptGroup">管理部（第 1 組）</strong></div>
+            <div><div style="font-size: 11px; color: var(--text-muted);">部門 / 組別</div><strong id="passDeptGroup">管理部</strong></div>
             <div><div style="font-size: 11px; color: var(--text-muted);">報到時間</div><strong id="passTime">09:30:12</strong></div>
             <div><div style="font-size: 11px; color: var(--text-muted);">報到序號</div><strong id="passSeq">#001</strong></div>
           </div>
@@ -1177,7 +1177,7 @@
       <div class="fee-inner" id="feeDetailsBox" style="white-space: pre-line;"></div>
     </section>
     </div> <!-- /#activeEventWrap -->
-    <div style="text-align:right;font-size:12px;color:var(--text-muted);padding:6px 4px 12px;font-weight:600;">v2.1.0 ｜ 製作人 shihwei0809</div>
+    <div style="text-align:right;font-size:12px;color:var(--text-muted);padding:6px 4px 12px;font-weight:600;">v2.1.1 ｜ 製作人 shihwei0809</div>
   </main>
 
   <!-- Fixed Bottom Bar -->
@@ -1234,7 +1234,7 @@
       <div style="display: flex; align-items: center; gap: 10px;">
         <span style="font-size: 20px;">📊</span>
         <div>
-          <div style="font-weight: 900; font-size: 16px;">家庭日簽到管理後台 <span style="font-size:11px;font-weight:800;background:rgba(16,185,129,0.22);color:#6ee7b7;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle;">v2.1.0</span></div>
+          <div style="font-weight: 900; font-size: 16px;">家庭日簽到管理後台 <span style="font-size:11px;font-weight:800;background:rgba(16,185,129,0.22);color:#6ee7b7;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle;">v2.1.1</span></div>
           <div style="font-size: 12px; opacity: 0.82;">📱 PWA 離線版（本機儲存）</div>
         </div>
       </div>
@@ -1293,11 +1293,11 @@
               <div class="field">
                 <label>所屬部門</label>
                 <select id="addEmpDept" class="select">
-                  <option value="管理部">管理部 (第1組)</option>
-                  <option value="業務部">業務部 (第1組)</option>
-                  <option value="研發部">研發部 (第2組)</option>
-                  <option value="生產部">生產部 (第2組)</option>
-                  <option value="品保部">品保部 (第2組)</option>
+                  <option value="管理部">管理部</option>
+                  <option value="業務部">業務部</option>
+                  <option value="研發部">研發部</option>
+                  <option value="生產部">生產部</option>
+                  <option value="品保部">品保部</option>
                 </select>
               </div>
               <div class="field"><label>眷屬名單（分號分隔）</label><input type="text" id="addEmpDeps" class="input" placeholder="配偶名(配偶);子女名(子女)" /></div>
@@ -1729,7 +1729,27 @@
     let surveyFavs = new Set();
 
     function getGroupLabel(dept) {
-      return ['管理部', '業務部'].includes(dept) ? '第 1 報到組' : '第 2 報到組';
+      return '';
+    }
+
+    function syncDeptSelectOptions() {
+      const depts = [...new Set(roster.map(r => (r.dept || '').trim()).filter(Boolean))];
+      const filterEl = document.getElementById('deptFilterSelect');
+      if (filterEl) {
+        const prev = filterEl.value;
+        filterEl.innerHTML = `<option value="">不限部門（自動比對）</option>` +
+          depts.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+        if (depts.includes(prev)) filterEl.value = prev;
+      }
+      ['manualDept', 'addEmpDept'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value;
+        const list = depts.length ? depts : ['管理部', '業務部', '研發部', '生產部', '品保部'];
+        el.innerHTML = list.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('') +
+          `<option value="其他部門">其他部門</option>`;
+        if (list.includes(prev) || prev === '其他部門') el.value = prev;
+      });
     }
 
     function loadState() {
@@ -1743,6 +1763,7 @@
       catch { surveys = structuredClone(DEFAULT_SURVEYS); }
 
       initSurveyControls();
+      syncDeptSelectOptions();
       applySettings();
       updateLiveCounter();
       renderMaterialChecklist();
@@ -2126,8 +2147,7 @@
     }
 
     function openConfirmStep(rec) {
-      const grp = getGroupLabel(rec.dept);
-      document.getElementById('confirmGroupBadge').textContent = `✅ ${grp}（名單核對成功・已遮罩個資）`;
+      document.getElementById('confirmGroupBadge').textContent = '✅ 名單核對成功（已遮罩個資）';
       document.getElementById('confirmMaskedName').textContent = maskName(rec.name);
       document.getElementById('confirmMeta').textContent = `${rec.dept} ｜ 工號 ${rec.id}`;
       const depLen = (rec.dependents || []).length;
@@ -2303,7 +2323,6 @@
     }
 
     function renderPassCard(rec, alreadyDone) {
-      const grp = getGroupLabel(rec.dept);
       const badgeEl = document.getElementById('passStatusBadge');
       if (rec.verifyStatus === 'pending') {
         badgeEl.innerHTML = `<span class="pill pill-warn">⚠️ 手動補簽（待服務台人工核對）</span>`;
@@ -2316,7 +2335,7 @@
       document.getElementById('passTitle').textContent = alreadyDone ? '您已完成報到！' : '數位報到憑證已產生';
       document.getElementById('passCounterGuide').textContent = rec.verifyStatus === 'pending'
         ? '請出示此畫面至「大會服務台」由 HR 人員人工核對領取材料'
-        : `請出示此 QR Code 至「${grp}」櫃檯領取分組牌與竹筒飯材料`;
+        : '請出示此 QR Code 至報到櫃檯核對並領取活動物資';
 
       const seqStr = `#${String(rec.seq || 0).padStart(3, '0')}`;
       const qrText = `${rec.id}-${seqStr}-${rec.totalArrived}`;
@@ -2327,7 +2346,7 @@
       document.getElementById('passTotalBig').textContent = `共 ${rec.totalArrived || 1} 人`;
       document.getElementById('passBreakdownBig').textContent = `同仁 1 人 ＋ 眷屬 ${depTotal} 人`;
       document.getElementById('passName').textContent = maskName(rec.name);
-      document.getElementById('passDeptGroup').textContent = `${rec.dept}（${grp}）`;
+      document.getElementById('passDeptGroup').textContent = rec.dept || '-';
       document.getElementById('passTime').textContent = rec.checkinTime || '-';
       document.getElementById('passSeq').textContent = seqStr;
 
@@ -2554,7 +2573,7 @@
               <span>${escapeHtml(dept)}</span>
               <span style="color:var(--primary);">${st.checked}/${st.total} (${pct}%)</span>
             </div>
-            <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">${getGroupLabel(dept)} ｜ 實到 ${st.people} 人</div>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">實到 ${st.people} 人</div>
             <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
           </div>
         `;
@@ -2589,7 +2608,7 @@
           <tr>
             <td>${r.seq ? '#' + String(r.seq).padStart(3, '0') : '-'}</td>
             <td><strong>${escapeHtml(r.id)}</strong></td>
-            <td>${escapeHtml(r.dept)} <span style="font-size:11px;color:var(--text-muted);">(${getGroupLabel(r.dept)})</span></td>
+            <td>${escapeHtml(r.dept)}</td>
             <td><strong>${escapeHtml(r.name)}</strong></td>
             <td>${1 + (r.dependents || []).length} 人</td>
             <td>${r.checkedIn ? `<strong>${r.totalArrived} 人</strong>` : '-'}</td>
@@ -2668,6 +2687,7 @@
       if (!imported.length) return alert('未解析到有效名單，請確認包含「工號」與「姓名」欄位，或下載 Excel 範本檔。');
       roster = imported;
       saveRoster();
+      syncDeptSelectOptions();
       renderAdminAll();
       showToast(`成功匯入 ${imported.length} 筆員工名單！（${hasHeader ? '已自動辨識表頭' : '依預設欄位順序'}）`);
     }
@@ -2699,9 +2719,9 @@
     }
 
     function exportExcel() {
-      const header = ['報到序號', '工號', '部門', '報到組別', '姓名', '預報總人數', '實到總人數', '實到眷屬', '臨時新增', '簽到狀態', '核對狀態', '報到時間', '備註'];
+      const header = ['報到序號', '工號', '部門', '姓名', '預報總人數', '實到總人數', '實到眷屬', '臨時新增', '簽到狀態', '核對狀態', '報到時間', '備註'];
       const rows = roster.map(r => [
-        r.seq || '', r.id, r.dept, getGroupLabel(r.dept), r.name,
+        r.seq || '', r.id, r.dept, r.name,
         1 + (r.dependents || []).length, r.checkedIn ? (r.totalArrived || 1) : 0,
         (r.arrivedDependents || []).join('、'), r.extraCount || 0,
         r.checkedIn ? '已簽到' : '未簽到', r.verifyStatus === 'pending' ? '待人工核對' : '已核對',
@@ -2720,16 +2740,16 @@
           deptMap[d].arrivedPeople += (r.totalArrived || 1);
         }
       });
-      const deptHeader = ['部門', '報到組別', '應到戶數', '實到戶數', '報到率', '預報總人數', '實到總人數'];
+      const deptHeader = ['部門', '應到戶數', '實到戶數', '報到率', '預報總人數', '實到總人數'];
       const deptRows = Object.entries(deptMap).map(([d, st]) => [
-        d, getGroupLabel(d), st.totalEmp, st.checkedEmp,
+        d, st.totalEmp, st.checkedEmp,
         `${st.totalEmp ? Math.round((st.checkedEmp / st.totalEmp) * 100) : 0}%`,
         st.expectedPeople, st.arrivedPeople
       ]);
 
       saveWorkbookExcel([
-        { name: '簽到明細清冊', data: [header, ...rows], colWidths: [10, 10, 12, 12, 12, 12, 12, 26, 10, 10, 12, 20, 24] },
-        { name: '各部門報到統計', data: [deptHeader, ...deptRows], colWidths: [14, 14, 10, 10, 10, 12, 12] }
+        { name: '簽到明細清冊', data: [header, ...rows], colWidths: [10, 10, 18, 12, 12, 12, 26, 10, 10, 12, 20, 24] },
+        { name: '各部門報到統計', data: [deptHeader, ...deptRows], colWidths: [18, 10, 10, 10, 12, 12] }
       ], `家庭日簽到清冊_${new Date().toISOString().slice(0, 10)}.xlsx`);
       showToast('已匯出簽到清冊 Excel (.xlsx)');
     }
@@ -2746,6 +2766,7 @@
         localStorage.setItem(STORAGE_KEYS.MATERIALS, JSON.stringify(materialChecks));
         localStorage.setItem(STORAGE_KEYS.SURVEYS, JSON.stringify(surveys));
       } catch {}
+      syncDeptSelectOptions();
       applySettings(); updateLiveCounter(); renderMaterialChecklist(); renderAdminAll(); renderSurveyAdmin();
       showToast('已重置為預設 Demo 資料');
     }
@@ -2783,6 +2804,7 @@
       else roster.push(rec);
 
       saveRoster();
+      syncDeptSelectOptions();
       renderAdminAll();
       e.target.reset();
       showToast(`已加入員工：${name} (${id})`);
@@ -2810,6 +2832,7 @@
       });
       if (!count) return showToast('未解析到有效資料，格式為：工號,部門,姓名,眷屬名單');
       saveRoster();
+      syncDeptSelectOptions();
       renderAdminAll();
       document.getElementById('bulkPasteInput').value = '';
       showToast(`已批次匯入 ${count} 筆員工名單！`);

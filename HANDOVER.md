@@ -1,5 +1,20 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-20 資材 OCAP 異常通報與常態化分析系統 v1.0.0 → v1.3.0 全新開發、桶裝 HF 預防、品保流程圖建立器與上線)
+* **專案位置**：`資材OCAP異常分析系統\`（三軌同步：`1_Web_網頁版\`、`2_PWA_App版\`、`3_Cloudflare_D1版\`）
+* **雲端架構**：Cloudflare Pages `https://material-ocap-pwa.pages.dev`（`material-ocap-pwa`，`v1.3.0`）＋ 共用 D1 `hs-material-report-db`（`59cf5d46-4aa5-401a-bc57-29996b4b25c9`，Binding：`DB`）
+* **資料表前綴**：`ocap_`（`ocap_records`、`ocap_options`，自訂流程圖複用 `ocap_options.group_key = 'custom_flows'` 免改 Schema）
+* **已完成**：
+  1. **獨立三軌 OCAP 系統全新開發（`v1.0.0`）**：預載 5 大區域（`IPA 卸料區`、`回收液區`、`倉庫`、`68區入料`、`F02CCB`）與 5 類物料（`IPA`、`HF (桶裝氫氟酸)`、`回收液`、`包材/容器`、`其他`，移除酸鹼/溶劑類，皆可原地新增/改名/刪除）；內建 `L0 虛驚～L3 洩漏` 30 秒快報、強制拆解 6 大偏離 SOP 真因＋`L1~L4` 防呆等級結案防呆、6 大 KPI（MTTD/MTTR、90 天再發率、L1 軟對策紅燈）與 5 張常態化分析圖表＋Excel 匯出。
+  2. **桶裝 HF（氫氟酸）專屬預防性 OCAP（`v1.1.0` → `v1.1.1`）**：快報選取桶裝 HF 自動跳出紅色高危防呆警示（雙人作業、2.5% 葡萄糖酸鈣、禁砂土防 $SiF_4$、空桶視同滿桶）；獨立「☢️ HF 預防 OCAP」頁籤內建 6 大桶裝情境矩陣與導入前 5 項 L3/L4 防呆檢核表，支援一鍵帶入立單與 Excel 匯出。
+  3. **品保 OCAP 流程圖建立器與原生可編輯 PPT 匯出（`v1.2.0` → `v1.3.0`）**：內建 `QP-MAT-OCAP-01`（通用）與 `QP-MAT-OCAP-02`（桶裝 HF）雙套原生向量圖，新增「＋ 新增 OCAP 流程圖」線上建立器（經 `/api/flows` 同步 D1）；支援 90° 正交原生可編輯 `.pptx`（PowerPoint 圖形物件＋權責 SLA 表＋底部簽核欄）、`.drawio`、`.svg`、`.mmd` 與 A4 橫式品保簽核列印。
+  4. **正式部署、併發壓測與全域登記**：完成遠端 D1 建表與 Cloudflare Pages 部署；20 併發（`20/20`，`0.46s`）與 50 併發（`50/50`，`0.30s`）零失敗零撞號，70 筆壓測資料已清空；同步補齊四件套文件、兩處 D1 對照總表、`說明書/index.html` 與 `manuals_db.js` 編譯。
+* **避坑指南**：
+  - `wrangler 4.171+` 執行 `wrangler pages project create` 時若未加 `--force` 會自動劫持導向 Workers Static Assets 並在當前目錄生成 `wrangler.jsonc`；新建 Cloudflare Pages 專案務必加上 `--force`（且於純英文暫存目錄部署避開中文路徑閃退）。
+  - `PptxGenJS` 匯出 PowerPoint 時，跨泳道連線務必拆成純水平／垂直多段 90° 正交線，且避免在微軟正黑體文字內使用帶 `U+FE0F` 的 Emoji（會變亂碼方框 `□`）。
+
+---
+
 ## 今日進度與交接事項 (2026-12-19 內網 ngrok 憑證攔截診斷、互動式網站 PWA 本機 HTTPS 升級與全域規範更新)
 * **專案位置**：`第一類_核心網頁與互動系統\互動式網站\2_PWA_App版\`、`.agents\AGENTS.md`、中央大腦 `INSTRUCTIONS.md`
 * **已完成**：
