@@ -541,6 +541,184 @@
     }
     .schedule-title { font-size: 15px; font-weight: 800; color: var(--text-main); }
     .schedule-desc { font-size: 12.5px; color: var(--text-muted); margin-top: 1px; }
+    .schedule-item.group-highlight {
+      background: #fffbeb;
+      border-color: #fcd34d;
+      border-left: 4px solid #f59e0b;
+    }
+    .schedule-group-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fde68a;
+      margin-bottom: 4px;
+    }
+    .schedule-group-badge.all {
+      background: #e2e8f0;
+      color: #475569;
+      border-color: #cbd5e1;
+    }
+    .schedule-filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .schedule-view-switch {
+      display: inline-flex;
+      background: #e2e8f0;
+      padding: 3px;
+      border-radius: 9px;
+      gap: 2px;
+    }
+    .schedule-view-btn {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .schedule-view-btn.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+    .schedule-matrix-wrap {
+      overflow-x: auto;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 13px;
+      background: #fff;
+    }
+    .schedule-matrix {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 460px;
+      table-layout: fixed;
+    }
+    .schedule-matrix th {
+      background: #0f766e;
+      color: #fff;
+      font-size: 13.5px;
+      font-weight: 900;
+      padding: 10px 10px;
+      text-align: center;
+      border-bottom: 1.5px solid #cbd5e1;
+      border-right: 1px solid rgba(255,255,255,0.22);
+    }
+    .schedule-matrix th:last-child { border-right: none; }
+    .schedule-matrix th.my-group-col {
+      background: #b45309;
+    }
+    .schedule-matrix td {
+      padding: 10px 11px;
+      border-bottom: 1px solid #e2e8f0;
+      border-right: 1px solid #e2e8f0;
+      vertical-align: top;
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+    .schedule-matrix td:last-child { border-right: none; }
+    .schedule-matrix tr:last-child td { border-bottom: none; }
+    .schedule-matrix td.matrix-time-cell {
+      width: 108px;
+      background: #f1f7f5;
+      color: var(--primary);
+      font-weight: 900;
+      font-size: 12.5px;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .schedule-matrix td.matrix-all-cell {
+      background: #f8fafc;
+    }
+    .schedule-matrix td.matrix-split-cell {
+      background: #fffbeb;
+    }
+    .schedule-matrix td.matrix-my-col {
+      box-shadow: inset 3px 0 0 #f59e0b;
+    }
+    .matrix-title {
+      font-weight: 800;
+      color: var(--text-main);
+    }
+    .matrix-split-cell .matrix-title {
+      color: #b45309;
+    }
+    .matrix-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .admin-schedule-row {
+      display: grid;
+      grid-template-columns: 100px 124px minmax(0, 1fr) minmax(0, 1.25fr) auto;
+      gap: 6px;
+      align-items: center;
+      background: #f8fafc;
+      padding: 8px;
+      border-radius: 11px;
+      border: 1px solid #e2e8f0;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .admin-schedule-row .input {
+      min-width: 0;
+      width: 100%;
+    }
+    .admin-schedule-acts {
+      display: flex;
+      gap: 4px;
+      justify-content: flex-end;
+      flex-shrink: 0;
+    }
+    .sch-act-btn {
+      width: 30px;
+      height: 30px;
+      padding: 0 !important;
+      min-width: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      border-radius: 8px;
+    }
+    .admin-schedule-head {
+      display: grid;
+      grid-template-columns: 100px 124px minmax(0, 1fr) minmax(0, 1.25fr) 132px;
+      gap: 6px;
+      padding: 0 8px 4px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--text-muted);
+    }
+    @media (max-width: 860px) {
+      .admin-schedule-head { display: none; }
+      .admin-schedule-row {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      }
+      .admin-schedule-row [data-sch-field="title"],
+      .admin-schedule-row [data-sch-field="desc"],
+      .admin-schedule-acts {
+        grid-column: 1 / -1;
+      }
+    }
 
     /* Checklist Card (HR Design) */
     .guide-box {
@@ -1129,6 +1307,7 @@
         <span class="pill" id="scheduleCountPill">共 8 項行程</span>
       </div>
 
+      <div id="scheduleFilterWrap" class="hidden"></div>
       <div class="schedule-list" id="scheduleListContainer"></div>
     </section>
 
@@ -1169,7 +1348,7 @@
       <div class="fee-inner" id="feeDetailsBox" style="white-space: pre-line;"></div>
     </section>
     </div> <!-- /#activeEventWrap -->
-    <div style="text-align:right;font-size:12px;color:var(--text-muted);padding:6px 4px 12px;font-weight:600;">v2.1.3 ｜ 製作人 shihwei0809</div>
+    <div style="text-align:right;font-size:12px;color:var(--text-muted);padding:6px 4px 12px;font-weight:600;">v2.1.6 ｜ 製作人 shihwei0809</div>
   </main>
 
   <!-- Fixed Bottom Bar -->
@@ -1226,7 +1405,7 @@
       <div style="display: flex; align-items: center; gap: 10px;">
         <span style="font-size: 20px;">📊</span>
         <div>
-          <div style="font-weight: 900; font-size: 16px;">家庭日簽到管理後台 <span style="font-size:11px;font-weight:800;background:rgba(16,185,129,0.22);color:#6ee7b7;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle;">v2.1.3</span><span id="adminRoleBadge" style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle;"></span></div>
+          <div style="font-weight: 900; font-size: 16px;">家庭日簽到管理後台 <span style="font-size:11px;font-weight:800;background:rgba(16,185,129,0.22);color:#6ee7b7;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle;">v2.1.6</span><span id="adminRoleBadge" style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle;"></span></div>
           <div style="font-size: 12px; opacity: 0.82;">💻 本機預覽版（即時儲存於瀏覽器）</div>
         </div>
       </div>
@@ -1468,12 +1647,25 @@
 
         <!-- 活動行程時間軸編輯器 -->
         <div class="card" style="margin-bottom: 16px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap;">
             <div>
               <h3 style="font-size:16px;font-weight:900;">🕒 活動行程時間軸編輯器</h3>
-              <div style="font-size:12px;color:var(--text-muted);">編輯完請點下方「儲存行程與物資修改」立即同步前台</div>
+              <div style="font-size:12px;color:var(--text-muted);">編輯完請點下方「儲存活動進行中設定並同步前台」立即同步前台</div>
             </div>
-            <button type="button" class="btn btn-soft btn-sm" onclick="addScheduleRow()">+ 新增時段</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="applySplitScheduleTemplate()">📋 套用分組範本 (1-10 / 11-19組)</button>
+              <button type="button" class="btn btn-soft btn-sm" onclick="addScheduleRow()">+ 新增時段</button>
+            </div>
+          </div>
+          <div style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:700;margin-bottom:10px;">
+            💡 <strong>分組排程填法</strong>：「適用組別」<strong>預設為 <code>全體</code>（全體共同行程）</strong>；需要分流時直接輸入組別區間，例如 <code>1-10</code>、<code>11-19</code>、<code>1-5, 8</code>、<code>A組</code>（點右側 <code>⧉</code> 可快速複製同時間分流行程）
+          </div>
+          <div class="admin-schedule-head">
+            <span>時段</span>
+            <span>適用組別</span>
+            <span>行程標題</span>
+            <span>說明</span>
+            <span style="text-align:center;">操作</span>
           </div>
           <div id="adminScheduleEditor" style="display:flex;flex-direction:column;gap:8px;"></div>
         </div>
@@ -2068,18 +2260,307 @@
       showSurveyStep('surveyStepVerify');
     }
 
+    let scheduleGroupFilter = '';
+    let scheduleAutoLinkedGroup = '';
+    let scheduleViewMode = 'matrix'; // 'matrix' (左右並排對照表) | 'timeline' (直式時間軸)
+
+    function parseGroupSpec(raw) {
+      const text = String(raw || '').trim();
+      if (!text || /^(全部|全體|所有|all|全員|全部組別)$/i.test(text)) {
+        return { isAll: true, nums: new Set(), labels: [], displayText: '全體' };
+      }
+      const nums = new Set();
+      const labels = [];
+      const displayParts = [];
+      const tokens = text.split(/[,，、;；]+/).map(s => s.trim()).filter(Boolean);
+      tokens.forEach(tok => {
+        const cleaned = tok.replace(/^第/, '').replace(/組$/, '').trim();
+        const rangeMatch = cleaned.match(/^(\d+)\s*(?:-|~|～|—|–|至|到)\s*(\d+)$/);
+        if (rangeMatch) {
+          let start = parseInt(rangeMatch[1], 10);
+          let end = parseInt(rangeMatch[2], 10);
+          if (start > end) [start, end] = [end, start];
+          const cappedEnd = Math.min(end, start + 499);
+          for (let n = start; n <= cappedEnd; n++) nums.add(n);
+          displayParts.push(`${start}～${end}`);
+          return;
+        }
+        const singleMatch = cleaned.match(/^(\d+)$/);
+        if (singleMatch) {
+          const n = parseInt(singleMatch[1], 10);
+          nums.add(n);
+          displayParts.push(`${n}`);
+          return;
+        }
+        labels.push(tok);
+        displayParts.push(tok);
+      });
+      if (!nums.size && !labels.length) {
+        return { isAll: true, nums: new Set(), labels: [], displayText: '全體' };
+      }
+      const hasOnlyNums = nums.size > 0 && labels.length === 0;
+      const displayText = hasOnlyNums
+        ? `第 ${displayParts.join('、')} 組`
+        : displayParts.join('、');
+      return { isAll: false, nums, labels, displayText };
+    }
+
+    function extractGroupKeyFromDept(dept) {
+      const raw = String(dept || '').trim();
+      if (!raw) return '';
+      const parts = raw.split('/').map(p => p.trim()).filter(Boolean);
+      const candidate = parts.length > 1 ? parts.slice(1).join(' / ') : raw;
+      const m = candidate.match(/第?\s*0*(\d+)\s*組/);
+      if (m) return String(parseInt(m[1], 10));
+      const mRaw = raw.match(/第?\s*0*(\d+)\s*組/);
+      if (mRaw) return String(parseInt(mRaw[1], 10));
+      return parts.length > 1 ? candidate : '';
+    }
+
+    function formatGroupKeyLabel(key) {
+      if (!key) return '全部組別';
+      return /^\d+$/.test(key) ? `第 ${key} 組` : key;
+    }
+
+    function scheduleMatchesGroup(item, filterKey) {
+      if (!filterKey) return true;
+      const spec = parseGroupSpec(item.groups);
+      if (spec.isAll) return true;
+      if (/^\d+$/.test(filterKey)) {
+        return spec.nums.has(parseInt(filterKey, 10));
+      }
+      const lower = filterKey.toLowerCase();
+      return spec.labels.some(l => l.toLowerCase() === lower || l.toLowerCase().includes(lower));
+    }
+
+    function getAvailableScheduleGroups(list) {
+      const numSet = new Set();
+      const labelSet = new Set();
+      (list || []).forEach(item => {
+        const spec = parseGroupSpec(item.groups);
+        spec.nums.forEach(n => numSet.add(n));
+        spec.labels.forEach(l => labelSet.add(l));
+      });
+      (roster || []).forEach(r => {
+        const k = extractGroupKeyFromDept(r.dept);
+        if (!k) return;
+        if (/^\d+$/.test(k)) numSet.add(parseInt(k, 10));
+        else labelSet.add(k);
+      });
+      const options = [];
+      [...numSet].sort((a, b) => a - b).forEach(n => {
+        options.push({ value: String(n), label: `第 ${n} 組` });
+      });
+      [...labelSet].sort((a, b) => a.localeCompare(b, 'zh-Hant', { numeric: true })).forEach(l => {
+        options.push({ value: l, label: l });
+      });
+      return options;
+    }
+
+    function setScheduleGroupFilter(val, isAuto) {
+      scheduleGroupFilter = String(val || '').trim();
+      scheduleAutoLinkedGroup = isAuto ? scheduleGroupFilter : '';
+      if (scheduleGroupFilter) scheduleViewMode = 'timeline';
+      else scheduleViewMode = 'matrix';
+      renderSchedule();
+    }
+
+    function setScheduleViewMode(mode) {
+      scheduleViewMode = mode === 'timeline' ? 'timeline' : 'matrix';
+      if (scheduleViewMode === 'matrix') {
+        scheduleGroupFilter = '';
+      }
+      renderSchedule();
+    }
+
+    function syncScheduleFilterFromRecord(rec) {
+      const list = Array.isArray(settings.schedule) ? settings.schedule : DEFAULT_SETTINGS.schedule;
+      const hasAnyGroup = list.some(item => !parseGroupSpec(item.groups).isAll);
+      if (!hasAnyGroup) return;
+      const key = rec ? extractGroupKeyFromDept(rec.dept) : '';
+      if (key) {
+        scheduleGroupFilter = key;
+        scheduleAutoLinkedGroup = key;
+        scheduleViewMode = 'timeline';
+      } else {
+        scheduleGroupFilter = '';
+        scheduleAutoLinkedGroup = '';
+      }
+      renderSchedule();
+    }
+
+    function renderScheduleMatrix(list) {
+      const colOrder = [];
+      const colSpecMap = {};
+      list.forEach(item => {
+        const spec = parseGroupSpec(item.groups);
+        if (!spec.isAll && !colSpecMap[spec.displayText]) {
+          colOrder.push(spec.displayText);
+          colSpecMap[spec.displayText] = spec;
+        }
+      });
+
+      const rows = [];
+      list.forEach(item => {
+        const spec = parseGroupSpec(item.groups);
+        const timeKey = String(item.time || '').trim();
+        if (spec.isAll) {
+          rows.push({ time: timeKey, isAll: true, item });
+        } else {
+          const prev = rows[rows.length - 1];
+          if (prev && !prev.isAll && prev.time === timeKey) {
+            if (!prev.cells[spec.displayText]) prev.cells[spec.displayText] = [];
+            prev.cells[spec.displayText].push(item);
+          } else {
+            const cells = {};
+            cells[spec.displayText] = [item];
+            rows.push({ time: timeKey, isAll: false, cells });
+          }
+        }
+      });
+
+      const myKey = scheduleAutoLinkedGroup || '';
+      const isColMine = (colLabel) => {
+        if (!myKey) return false;
+        const spec = colSpecMap[colLabel];
+        if (!spec) return false;
+        if (/^\d+$/.test(myKey)) return spec.nums.has(parseInt(myKey, 10));
+        return spec.labels.some(l => l.toLowerCase() === myKey.toLowerCase());
+      };
+
+      const thHtml = `
+        <th style="width:108px;">時段</th>
+        ${colOrder.map(col => {
+          const mine = isColMine(col);
+          return `<th class="${mine ? 'my-group-col' : ''}">${escapeHtml(col)}${mine ? ' ⭐ 您的組別' : ''}</th>`;
+        }).join('')}
+      `;
+
+      const bodyHtml = rows.map(row => {
+        if (row.isAll) {
+          return `
+            <tr>
+              <td class="matrix-time-cell">${escapeHtml(row.time)}</td>
+              <td class="matrix-all-cell" colspan="${colOrder.length}">
+                <div class="matrix-title">${escapeHtml(row.item.title)}</div>
+                ${row.item.desc ? `<div class="matrix-desc">${escapeHtml(row.item.desc)}</div>` : ''}
+              </td>
+            </tr>
+          `;
+        }
+        return `
+          <tr>
+            <td class="matrix-time-cell">${escapeHtml(row.time)}</td>
+            ${colOrder.map(col => {
+              const items = row.cells[col] || [];
+              const mineCls = isColMine(col) ? ' matrix-my-col' : '';
+              if (!items.length) {
+                return `<td class="matrix-split-cell${mineCls}" style="color:#94a3b8;text-align:center;">—</td>`;
+              }
+              return `
+                <td class="matrix-split-cell${mineCls}">
+                  ${items.map(it => `
+                    <div style="margin-bottom:${items.length > 1 ? '6px' : '0'};">
+                      <div class="matrix-title">${escapeHtml(it.title)}</div>
+                      ${it.desc ? `<div class="matrix-desc">${escapeHtml(it.desc)}</div>` : ''}
+                    </div>
+                  `).join('')}
+                </td>
+              `;
+            }).join('')}
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <div class="schedule-matrix-wrap">
+          <table class="schedule-matrix">
+            <thead><tr>${thHtml}</tr></thead>
+            <tbody>${bodyHtml}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
     function renderSchedule() {
       const list = Array.isArray(settings.schedule) ? settings.schedule : DEFAULT_SETTINGS.schedule;
-      document.getElementById('scheduleCountPill').textContent = `共 ${list.length} 項行程`;
-      document.getElementById('scheduleListContainer').innerHTML = list.map(item => `
-        <div class="schedule-item">
-          <div class="schedule-time">${escapeHtml(item.time)}</div>
-          <div>
-            <div class="schedule-title">${escapeHtml(item.title)}</div>
-            ${item.desc ? `<div class="schedule-desc">${escapeHtml(item.desc)}</div>` : ''}
+      const hasAnyGroup = list.some(item => !parseGroupSpec(item.groups).isAll);
+      const filterWrap = document.getElementById('scheduleFilterWrap');
+      if (filterWrap) {
+        if (hasAnyGroup) {
+          const opts = getAvailableScheduleGroups(list);
+          if (scheduleGroupFilter && !opts.some(o => o.value === scheduleGroupFilter)) {
+            opts.unshift({ value: scheduleGroupFilter, label: formatGroupKeyLabel(scheduleGroupFilter) });
+          }
+          const isMatrix = scheduleViewMode === 'matrix' && !scheduleGroupFilter;
+          filterWrap.classList.remove('hidden');
+          filterWrap.innerHTML = `
+            <div class="schedule-filter-bar">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div class="schedule-view-switch">
+                  <button type="button" class="schedule-view-btn ${isMatrix ? 'active' : ''}" onclick="setScheduleViewMode('matrix')">📋 並排總表</button>
+                  <button type="button" class="schedule-view-btn ${!isMatrix ? 'active' : ''}" onclick="setScheduleViewMode('timeline')">🕒 時間軸</button>
+                </div>
+                <select class="select" style="width:auto;min-width:142px;padding:6px 10px;font-size:13px;font-weight:700;" onchange="setScheduleGroupFilter(this.value, false)">
+                  <option value="">全部組別行程</option>
+                  ${opts.map(o => `<option value="${escapeHtml(o.value)}" ${scheduleGroupFilter === o.value ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
+                </select>
+                ${scheduleGroupFilter ? `<button type="button" class="btn btn-outline btn-sm" onclick="setScheduleGroupFilter('', false)">回並排總表</button>` : ''}
+              </div>
+              ${scheduleAutoLinkedGroup && scheduleGroupFilter === scheduleAutoLinkedGroup
+                ? `<span style="font-size:12px;font-weight:700;color:var(--primary);">✨ 已自動對應您的組別（${escapeHtml(formatGroupKeyLabel(scheduleAutoLinkedGroup))}）</span>`
+                : `<span style="font-size:12px;color:var(--text-muted);">${isMatrix ? '黃底為分流時段，可選上方組別只看自己行程' : '選擇組別即可只看該組專屬時程'}</span>`}
+            </div>
+          `;
+        } else {
+          filterWrap.classList.add('hidden');
+          filterWrap.innerHTML = '';
+          scheduleGroupFilter = '';
+          scheduleAutoLinkedGroup = '';
+        }
+      }
+
+      if (hasAnyGroup && scheduleViewMode === 'matrix' && !scheduleGroupFilter) {
+        document.getElementById('scheduleCountPill').textContent = `分組並排總表`;
+        document.getElementById('scheduleListContainer').innerHTML = renderScheduleMatrix(list);
+        return;
+      }
+
+      const filtered = hasAnyGroup && scheduleGroupFilter
+        ? list.filter(item => scheduleMatchesGroup(item, scheduleGroupFilter))
+        : list;
+
+      document.getElementById('scheduleCountPill').textContent = (hasAnyGroup && scheduleGroupFilter)
+        ? `${formatGroupKeyLabel(scheduleGroupFilter)} 共 ${filtered.length} 項`
+        : `共 ${list.length} 項行程`;
+
+      if (!filtered.length) {
+        document.getElementById('scheduleListContainer').innerHTML = `
+          <div style="padding:18px;text-align:center;color:var(--text-muted);font-size:13.5px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;">
+            此組別目前尚無對應行程，請點上方「回並排總表」檢視完整時程。
           </div>
-        </div>
-      `).join('');
+        `;
+        return;
+      }
+
+      document.getElementById('scheduleListContainer').innerHTML = filtered.map(item => {
+        const spec = parseGroupSpec(item.groups);
+        const isGroupSpecific = !spec.isAll;
+        const highlightCls = (scheduleGroupFilter && isGroupSpecific) ? ' group-highlight' : '';
+        const badgeHtml = hasAnyGroup
+          ? `<div class="schedule-group-badge${isGroupSpecific ? '' : ' all'}">${isGroupSpecific ? '🏷️ ' + escapeHtml(spec.displayText) : '👥 全體'}</div>`
+          : '';
+        return `
+          <div class="schedule-item${highlightCls}">
+            <div class="schedule-time">${escapeHtml(item.time)}</div>
+            <div style="min-width:0;flex:1;">
+              ${badgeHtml}
+              <div class="schedule-title">${escapeHtml(item.title)}</div>
+              ${item.desc ? `<div class="schedule-desc">${escapeHtml(item.desc)}</div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     function updateLiveCounter() {
@@ -2202,6 +2683,7 @@
       document.getElementById('checkinNote').value = rec.note || '';
       updateSummary();
       showStep('stepConfirm');
+      syncScheduleFilterFromRecord(rec);
     }
 
     function toggleDepStyle(labelEl) {
@@ -2379,6 +2861,7 @@
       document.getElementById('passDepDetail').textContent = parts.join(' ｜ ');
 
       document.getElementById('btnEditPass').classList.toggle('hidden', rec.verifyStatus === 'pending');
+      syncScheduleFilterFromRecord(rec);
     }
 
     function editCurrentPass() {
@@ -2390,6 +2873,11 @@
       document.getElementById('empQueryInput').value = '';
       document.getElementById('lookupError').classList.add('hidden');
       showStep('stepLookup');
+      if (scheduleAutoLinkedGroup) {
+        scheduleGroupFilter = '';
+        scheduleAutoLinkedGroup = '';
+        renderSchedule();
+      }
     }
 
     // =========================================================================
@@ -3103,19 +3591,46 @@
       if (el2) el2.innerHTML = html;
     }
 
+    function styleScheduleGroupInput(inp) {
+      if (!inp) return;
+      const isAll = parseGroupSpec(inp.value).isAll;
+      inp.style.color = isAll ? '#475569' : '#b45309';
+      inp.style.background = isAll ? '#f1f5f9' : '#fffbeb';
+      inp.style.borderColor = isAll ? '#cbd5e1' : '#fde68a';
+    }
+
+    function normalizeScheduleGroupInput(inp) {
+      if (!inp) return;
+      if (!String(inp.value || '').trim()) {
+        inp.value = '全體';
+      }
+      styleScheduleGroupInput(inp);
+    }
+
     function renderAdminScheduleEditor() {
       const list = Array.isArray(settings.schedule) ? settings.schedule : [];
-      document.getElementById('adminScheduleEditor').innerHTML = list.map((item, i) => `
-        <div style="display:grid;grid-template-columns:120px 1fr 1.3fr auto;gap:8px;align-items:center;background:#f8fafc;padding:8px;border-radius:11px;border:1px solid #e2e8f0;">
+      document.getElementById('adminScheduleEditor').innerHTML = list.map((item, i) => {
+        const rawGrp = String(item.groups || '').trim();
+        const grpVal = (!rawGrp || parseGroupSpec(rawGrp).isAll) ? '全體' : rawGrp;
+        const isAll = parseGroupSpec(grpVal).isAll;
+        const grpStyle = isAll
+          ? 'padding:7px 9px;font-size:12.5px;font-weight:700;color:#475569;background:#f1f5f9;border-color:#cbd5e1;'
+          : 'padding:7px 9px;font-size:12.5px;font-weight:700;color:#b45309;background:#fffbeb;border-color:#fde68a;';
+        return `
+        <div class="admin-schedule-row">
           <input type="text" class="input" style="padding:7px 9px;font-size:12.5px;font-weight:700;" data-sch-idx="${i}" data-sch-field="time" value="${escapeHtml(item.time)}" placeholder="時間" />
+          <input type="text" class="input" style="${grpStyle}" data-sch-idx="${i}" data-sch-field="groups" value="${escapeHtml(grpVal)}" placeholder="全體 / 例: 1-10" title="預設為全體共同行程；分流請填 1-10、11-19、1-5, 8 或 A組" onfocus="if(this.value.trim()==='全體')this.select()" oninput="styleScheduleGroupInput(this)" onblur="normalizeScheduleGroupInput(this)" />
           <input type="text" class="input" style="padding:7px 9px;font-size:12.5px;font-weight:800;" data-sch-idx="${i}" data-sch-field="title" value="${escapeHtml(item.title)}" placeholder="行程標題" />
           <input type="text" class="input" style="padding:7px 9px;font-size:12.5px;" data-sch-idx="${i}" data-sch-field="desc" value="${escapeHtml(item.desc || '')}" placeholder="說明" />
-          <div style="display:flex;gap:4px;">
-            <button type="button" class="btn btn-outline btn-sm" onclick="moveScheduleRow(${i}, -1)" title="上移">↑</button>
-            <button type="button" class="btn btn-danger-soft btn-sm" onclick="removeScheduleRow(${i})" title="刪除">✕</button>
+          <div class="admin-schedule-acts">
+            <button type="button" class="btn btn-soft btn-sm sch-act-btn" onclick="duplicateScheduleRow(${i})" title="複製本時段（新增其他組別分流行程）">⧉</button>
+            <button type="button" class="btn btn-outline btn-sm sch-act-btn" onclick="moveScheduleRow(${i}, -1)" title="上移">↑</button>
+            <button type="button" class="btn btn-outline btn-sm sch-act-btn" onclick="moveScheduleRow(${i}, 1)" title="下移">↓</button>
+            <button type="button" class="btn btn-danger-soft btn-sm sch-act-btn" onclick="removeScheduleRow(${i})" title="刪除">✕</button>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function renderAdminChecklistEditor() {
@@ -3130,21 +3645,72 @@
     }
 
     function syncEditorsToSettings() {
-      document.querySelectorAll('[data-sch-idx]').forEach(inp => {
-        const idx = parseInt(inp.getAttribute('data-sch-idx'), 10);
-        const f = inp.getAttribute('data-sch-field');
-        if (settings.schedule && settings.schedule[idx]) settings.schedule[idx][f] = inp.value;
-      });
-      document.querySelectorAll('[data-chk-idx]').forEach(inp => {
-        const idx = parseInt(inp.getAttribute('data-chk-idx'), 10);
-        const f = inp.getAttribute('data-chk-field');
-        if (settings.checklist && settings.checklist[idx]) settings.checklist[idx][f] = inp.value;
-      });
+      const schInputs = document.querySelectorAll('[data-sch-idx]');
+      if (schInputs.length > 0) {
+        const rebuilt = [];
+        schInputs.forEach(inp => {
+          const idx = parseInt(inp.getAttribute('data-sch-idx'), 10);
+          const f = inp.getAttribute('data-sch-field');
+          if (!rebuilt[idx]) rebuilt[idx] = { time: '', groups: '全體', title: '', desc: '' };
+          let val = inp.value;
+          if (f === 'groups') {
+            val = String(val || '').trim();
+            if (!val || parseGroupSpec(val).isAll) val = '全體';
+          }
+          rebuilt[idx][f] = val;
+        });
+        settings.schedule = rebuilt.filter(Boolean);
+      }
+      const chkInputs = document.querySelectorAll('[data-chk-idx]');
+      if (chkInputs.length > 0) {
+        const prevChk = Array.isArray(settings.checklist) ? settings.checklist : [];
+        const rebuiltChk = [];
+        chkInputs.forEach(inp => {
+          const idx = parseInt(inp.getAttribute('data-chk-idx'), 10);
+          const f = inp.getAttribute('data-chk-field');
+          if (!rebuiltChk[idx]) rebuiltChk[idx] = { id: (prevChk[idx] && prevChk[idx].id) || `m_${Date.now()}_${idx}`, tag: '', text: '' };
+          rebuiltChk[idx][f] = inp.value;
+        });
+        settings.checklist = rebuiltChk.filter(Boolean);
+      }
+    }
+
+    function applySplitScheduleTemplate() {
+      if (!confirm('確定要套用「方案二（1-10組 / 11-19組）」分組範本嗎？\n（套用後可再自行修改文字，記得點下方「儲存活動進行中設定並同步前台」才會正式生效）')) return;
+      settings.schedule = [
+        { time: '09:00-09:20', groups: '全體', title: '園區開園，陸續抵達園區', desc: '' },
+        { time: '09:30', groups: '全體', title: '竹筒飯 DIY', desc: '' },
+        { time: '10:00', groups: '全體', title: '每組五人處理食材，五人堆土窯+生火', desc: '' },
+        { time: '10:30', groups: '1-10', title: '手做 DIY', desc: '' },
+        { time: '10:30', groups: '11-19', title: '報名參加 假日定點 遊園導覽', desc: '' },
+        { time: '11:20', groups: '全體', title: '封窯（依照現場體驗狀況提前或延後）', desc: '' },
+        { time: '12:00', groups: '全體', title: '午餐時間', desc: '品嘗竹筒飯、燴菇菇、洋蔥燒肉、時蔬、熱湯、冬瓜茶' },
+        { time: '13:00', groups: '1-10', title: '開窯（依照封窯順序）', desc: '' },
+        { time: '13:00', groups: '11-19', title: '手做 DIY', desc: '' },
+        { time: '13:40', groups: '1-10', title: '遊園導覽', desc: '' },
+        { time: '13:40', groups: '11-19', title: '開窯', desc: '' },
+        { time: '14:20', groups: '全體', title: '品嘗土窯美食', desc: '' },
+        { time: '15:00', groups: '全體', title: '結束', desc: '' }
+      ];
+      renderAdminScheduleEditor();
+      showToast('已套用「1-10組 / 11-19組」分組範本，請點下方儲存按鈕同步前台');
     }
 
     function addScheduleRow() {
       syncEditorsToSettings();
-      settings.schedule.push({ time: '15:30', title: '新增行程項目', desc: '請輸入補充說明' });
+      settings.schedule.push({ time: '15:30', groups: '全體', title: '新增行程項目', desc: '請輸入補充說明' });
+      renderAdminScheduleEditor();
+    }
+    function duplicateScheduleRow(i) {
+      syncEditorsToSettings();
+      const src = settings.schedule[i];
+      if (!src) return;
+      settings.schedule.splice(i + 1, 0, {
+        time: src.time || '',
+        groups: '全體',
+        title: src.title || '',
+        desc: src.desc || ''
+      });
       renderAdminScheduleEditor();
     }
     function removeScheduleRow(i) {
