@@ -527,9 +527,11 @@ def main() -> int:
     emails, skipped_count = fetch_outlook_emails(lookback_hours=lookback_hours, max_emails=args.max_emails)
     logger.info("共讀取到 %d 封待分析信件（未讀 %d 封，已略過 %d 封）", len(emails), sum(1 for e in emails if e["unread"]), skipped_count)
 
-    summary, model_used = (None, "無新信件")
-    if emails:
-        summary, model_used = summarize_with_gemini(emails, lookback_hours)
+    if not emails:
+        logger.info("沒有待分析信件，略過 Teams 推播。")
+        return 0
+
+    summary, model_used = summarize_with_gemini(emails, lookback_hours)
 
     card = build_adaptive_card(emails, summary, model_used, lookback_hours, skipped_count=skipped_count)
 
