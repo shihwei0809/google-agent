@@ -546,6 +546,24 @@
       border-color: #fcd34d;
       border-left: 4px solid #f59e0b;
     }
+    .schedule-multi-wrap {
+      min-width: 0;
+      flex: 1;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .schedule-sub-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-left: 3.5px solid #f59e0b;
+      border-radius: 10px;
+      padding: 9px 12px;
+    }
+    .schedule-sub-card.all-sub {
+      border-left-color: #94a3b8;
+    }
     .schedule-group-badge {
       display: inline-flex;
       align-items: center;
@@ -1363,7 +1381,7 @@
       <div class="fee-inner" id="feeDetailsBox" style="white-space: pre-line;"></div>
     </section>
     </div> <!-- /#activeEventWrap -->
-    <div style="text-align:right;font-size:12px;color:var(--text-muted);padding:6px 4px 12px;font-weight:600;">v2.1.6 ｜ 製作人 shihwei0809</div>
+    <div style="text-align:right;font-size:12px;color:var(--text-muted);padding:6px 4px 12px;font-weight:600;">v2.1.7 ｜ 製作人 shihwei0809</div>
   </main>
 
   <!-- Fixed Bottom Bar -->
@@ -1420,7 +1438,7 @@
       <div style="display: flex; align-items: center; gap: 10px;">
         <span style="font-size: 20px;">📊</span>
         <div>
-          <div style="font-weight: 900; font-size: 16px;">家庭日簽到管理後台 <span style="font-size:11px;font-weight:800;background:rgba(16,185,129,0.22);color:#6ee7b7;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle;">v2.1.6</span><span id="adminRoleBadge" style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle;"></span></div>
+          <div style="font-weight: 900; font-size: 16px;">家庭日簽到管理後台 <span style="font-size:11px;font-weight:800;background:rgba(16,185,129,0.22);color:#6ee7b7;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle;">v2.1.7</span><span id="adminRoleBadge" style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle;"></span></div>
           <div style="font-size: 12px; opacity: 0.82;">📱 PWA 離線版（本機儲存）</div>
         </div>
       </div>
@@ -2558,21 +2576,55 @@
         return;
       }
 
-      document.getElementById('scheduleListContainer').innerHTML = filtered.map(item => {
-        const spec = parseGroupSpec(item.groups);
-        const isGroupSpecific = !spec.isAll;
-        const highlightCls = (scheduleGroupFilter && isGroupSpecific) ? ' group-highlight' : '';
-        const badgeHtml = hasAnyGroup
-          ? `<div class="schedule-group-badge${isGroupSpecific ? '' : ' all'}">${isGroupSpecific ? '🏷️ ' + escapeHtml(spec.displayText) : '👥 全體'}</div>`
-          : '';
-        return `
-          <div class="schedule-item${highlightCls}">
-            <div class="schedule-time">${escapeHtml(item.time)}</div>
-            <div style="min-width:0;flex:1;">
+      const mergedSlots = [];
+      filtered.forEach(item => {
+        const tKey = String(item.time || '').trim();
+        const prev = mergedSlots[mergedSlots.length - 1];
+        if (prev && prev.time === tKey) {
+          prev.items.push(item);
+        } else {
+          mergedSlots.push({ time: tKey, items: [item] });
+        }
+      });
+
+      document.getElementById('scheduleListContainer').innerHTML = mergedSlots.map(slot => {
+        if (slot.items.length === 1) {
+          const item = slot.items[0];
+          const spec = parseGroupSpec(item.groups);
+          const isGroupSpecific = !spec.isAll;
+          const highlightCls = (scheduleGroupFilter && isGroupSpecific) ? ' group-highlight' : '';
+          const badgeHtml = hasAnyGroup
+            ? `<div class="schedule-group-badge${isGroupSpecific ? '' : ' all'}">${isGroupSpecific ? '🏷️ ' + escapeHtml(spec.displayText) : '👥 全體'}</div>`
+            : '';
+          return `
+            <div class="schedule-item${highlightCls}">
+              <div class="schedule-time">${escapeHtml(slot.time)}</div>
+              <div style="min-width:0;flex:1;">
+                ${badgeHtml}
+                <div class="schedule-title">${escapeHtml(item.title)}</div>
+                ${item.desc ? `<div class="schedule-desc">${escapeHtml(item.desc)}</div>` : ''}
+              </div>
+            </div>
+          `;
+        }
+        const subCardsHtml = slot.items.map(item => {
+          const spec = parseGroupSpec(item.groups);
+          const isGroupSpecific = !spec.isAll;
+          const badgeHtml = hasAnyGroup
+            ? `<div class="schedule-group-badge${isGroupSpecific ? '' : ' all'}">${isGroupSpecific ? '🏷️ ' + escapeHtml(spec.displayText) : '👥 全體'}</div>`
+            : '';
+          return `
+            <div class="schedule-sub-card${isGroupSpecific ? '' : ' all-sub'}">
               ${badgeHtml}
               <div class="schedule-title">${escapeHtml(item.title)}</div>
               ${item.desc ? `<div class="schedule-desc">${escapeHtml(item.desc)}</div>` : ''}
             </div>
+          `;
+        }).join('');
+        return `
+          <div class="schedule-item">
+            <div class="schedule-time">${escapeHtml(slot.time)}</div>
+            <div class="schedule-multi-wrap">${subCardsHtml}</div>
           </div>
         `;
       }).join('');

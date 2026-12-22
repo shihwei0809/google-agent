@@ -1,5 +1,18 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-22 2027 鴻勝化學家庭日 1080p 宣傳影片零頓點修復、Colab T4 模式 2 台灣女主持配音與 5 首 BGM 版本產出)
+* **專案位置**：`簽到系統\`
+* **已完成**：
+  1. **Chrome `flowmusic.app` 黑畫面排錯**：透過 DevTools 定位兇手為 Urban VPN（`eppiocemhmnlbhjplcgkofciiegomcon`）注入 `libs/requests.js` 攔截 `fetch/XHR`，停用後恢復正常；同步提供 4 組明亮大調輕鬆愉快家庭日 BGM 提示詞。
+  2. **修復全片 9 處結尾定格頓點（`build_family_day_video.py`）**：將 `pts_factor` 上限調整為 `1.38x` 並改以 `probe_video_duration`（`v:0` 視訊流時長）計算 `xfade` offset，徹底消除舊版 `tpad` 靜止幀與 `xfade` 累積偏移，`ffmpeg freezedetect` 全片驗收 **0 個定格頓點**。
+  3. **Colab CLI 全自動 T4 模式 2 台灣女主持配音**：建立 `簽到系統\family_day_voice_jobs.json`（18 鏡台灣讀音正規化）與 `簽到系統\run_t4_mode2_voice.py`，透過免費 `colab` CLI (`t4voice`) 自動跑完 VoxCPM2 捏聲定妝音 → 聯發科 BreezyVoice 18 鏡 × 2 seed → Whisper 自動挑音並自動關閉 T4；並以 `silencedetect` 批次切除 18 鏡頭尾與第 18 鏡中段 BreezyVoice 氣音怪聲（「啊／呼／哈」），全片精簡至 **114.5 秒**。
+  4. **依 HR 回饋調高 BGM 音量（+12%）並產出 5 支 1080p `_T4_` 版本**：純音樂 `0.18 → 0.30`、人聲對唱 `0.22 → 0.34`（含 Sidechain Ducking），完成 `T4_GoldenMemories`、`T4_GoldenMemories_1`、`T4_SunnyDrive`、`T4_今天天氣多麼好` 與 `T4_Carefree`（官方 `incompetech.com` 免費下載並於片尾壓上 `CC BY 4.0` 授權宣告）。
+* **避坑指南**：
+  - BreezyVoice 產生之句首（`0.00s`）與句尾偶爾會夾帶微小氣音（「啊／呼」），切靜音時不可只看 `dur - 1.4s`（會誤切正常逗號後的尾句），必須以「靜音結束後殘留 `< 0.25s` 才截斷」搭配頭尾淡入淡出處理。
+  - `xfade` 串接多段影片時務必讀取視訊流時長（`-select_streams v:0`）而非容器 `format=duration`，避免多段累積超過 `0.1s` 偏移導致結尾定格。
+
+---
+
 ## 今日進度與交接事項 (2026-12-22 2027 鴻勝化學家庭日宣傳與操作教學影片腳本、13 張主角關鍵圖與 Flow Agent 指令包)
 * **專案位置**：`簽到系統\`
 * **已完成**：

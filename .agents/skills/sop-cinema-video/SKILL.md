@@ -74,6 +74,7 @@ python build_bpm_plan_c_video.py
 ---
 
 ## 三、核心共用資源位置
+- **全域共用角色庫（六位固定演員班底 `@f25`/`@h25`、`@m25`、`@f35`、`@m35`、`@f45`、`@m45` 跨專案通用）**：`C:\GOOGLE ANGET\_共用角色庫\`（含 6 人無字原圖、`固定演員班底總覽圖.png`、`character_prompts.md`；Google Flow 六人專案：`https://flow.google.com/project/52feb772-f8f7-4f41-9f14-9fb51a6f91be`、人物專案：`https://flow.google.com/project/7008a8a8-3530-4972-b8e7-d199511b4f50`）
 - 電影後製共用模組：`.agents/skills/sop-cinema-video/scripts/cinema_post_engine.py`
 - Colab T4 CLI 工具：`.agents/skills/sop-cinema-video/scripts/colab_t4_voice.py`
 - Colab T4 免費版語音工作站 Notebook：`.agents/skills/sop-cinema-video/templates/colab_t4_voice_clone.ipynb`

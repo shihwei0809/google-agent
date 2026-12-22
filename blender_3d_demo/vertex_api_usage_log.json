@@ -244,14 +244,212 @@
       "duration_sec": 4,
       "est_usd": 0.4,
       "est_ntd": 12.8
+    },
+    {
+      "timestamp": "2026-12-22T12:52:26",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s01",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
+    },
+    {
+      "timestamp": "2026-12-22T12:53:27",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s02",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
+    },
+    {
+      "timestamp": "2026-12-22T12:55:52",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s03",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
+    },
+    {
+      "timestamp": "2026-12-22T12:56:51",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s04",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
+    },
+    {
+      "timestamp": "2026-12-22T12:58:29",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s05",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
+    },
+    {
+      "timestamp": "2026-12-22T12:59:28",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s06",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
+    },
+    {
+      "timestamp": "2026-12-22T13:02:23",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s07",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
+    },
+    {
+      "timestamp": "2026-12-22T13:03:10",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s08",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
+    },
+    {
+      "timestamp": "2026-12-22T13:05:49",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s09",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
+    },
+    {
+      "timestamp": "2026-12-22T13:06:49",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s10",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
+    },
+    {
+      "timestamp": "2026-12-22T13:10:09",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s11",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
+    },
+    {
+      "timestamp": "2026-12-22T13:11:09",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s12",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
+    },
+    {
+      "timestamp": "2026-12-22T13:13:03",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s13",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
+    },
+    {
+      "timestamp": "2026-12-22T13:14:02",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s14",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
+    },
+    {
+      "timestamp": "2026-12-22T13:48:57",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s15",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
+    },
+    {
+      "timestamp": "2026-12-22T13:49:57",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s16",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
+    },
+    {
+      "timestamp": "2026-12-22T13:51:40",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s17",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
+    },
+    {
+      "timestamp": "2026-12-22T13:52:29",
+      "project": "geminiapi-496605",
+      "subproject": "family_day_2027",
+      "mode": "prod",
+      "scene_id": "s18",
+      "model": "veo-3.1-fast-generate-001",
+      "duration_sec": 6,
+      "est_usd": 0.6,
+      "est_ntd": 19.2
     }
   ],
-  "total_spent_ntd": 309.44,
-  "remaining_credit_ntd": 2240.56,
+  "total_spent_ntd": 655.04,
+  "remaining_credit_ntd": 1894.96,
   "monthly_summary": {
     "2026-12": {
-      "count": 22,
-      "total_ntd": 309.44
+      "count": 40,
+      "total_ntd": 655.04
     }
   },
   "by_subproject": {
@@ -266,6 +464,10 @@
     "weighbridge_sop": {
       "count": 9,
       "total_ntd": 102.4
+    },
+    "family_day_2027": {
+      "count": 18,
+      "total_ntd": 345.6
     }
   }
 }

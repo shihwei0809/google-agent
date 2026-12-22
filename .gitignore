@@ -129,3 +129,7 @@ Cloudflare_備份/
 # 資材OCAP異常分析系統本機測試庫與自簽SSL私鑰
 資材OCAP異常分析系統/2_PWA_App版/data/
 
+
+# 家庭日影片建置暫存與 zip 素材
+簽到系統/_video_build/
+
