@@ -631,11 +631,89 @@ function switchTab(tab) {
   });
   if (tab === 'lobby') renderLobby();
   if (tab === 'check') renderCheckTab();
-  if (tab === 'review') renderReviewTab();
+  if (tab === 'review') { renderReviewTab(); loadTeamsConfigUI(); }
   if (tab === 'template') renderTemplateTab();
   if (tab === 'export') renderExportTab();
   if (tab === 'lobby' || tab === 'review' || tab === 'export') {
     syncCloudData(true, false);
+  }
+}
+
+// -------------------- TEAMS PENDING REMINDER CONFIG --------------------
+async function loadTeamsConfigUI() {
+  const badge = document.getElementById('teams-status-badge');
+  const statusEl = document.getElementById('teams-status-text');
+  const chk = document.getElementById('teams-enabled');
+  if (!badge) return;
+  if (!isCloudEnabled()) {
+    badge.textContent = '僅雲端版可用';
+    if (statusEl) statusEl.textContent = '本機離線版不支援雲端 Teams 推播，請使用線上 Cloudflare 版設定。';
+    return;
+  }
+  try {
+    const res = await apiFetch('/api/teams-config');
+    if (chk) chk.checked = res.enabled !== false;
+    if (res.hasWebhook) {
+      badge.textContent = res.enabled !== false ? '✅ 已啟用' : '⏸️ 已停用';
+      badge.className = 'px-2 py-0.5 rounded-full text-[11px] ' + (res.enabled !== false
+        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+        : 'bg-slate-500/15 text-[var(--muted-foreground)]');
+      const lastStr = res.lastNotifiedDate ? `｜上次推播：${res.lastNotifiedDate}` : '';
+      if (statusEl) statusEl.textContent = `已設定 Webhook（${res.webhookPreview}）${lastStr}`;
+    } else {
+      badge.textContent = '尚未設定 Webhook';
+      badge.className = 'px-2 py-0.5 rounded-full text-[11px] bg-amber-500/15 text-amber-500';
+      if (statusEl) statusEl.textContent = '請貼上 Teams Webhook 網址並點「儲存設定」。';
+    }
+  } catch (e) {
+    badge.textContent = '讀取失敗';
+  }
+}
+
+async function saveTeamsConfig() {
+  if (!isCloudEnabled()) { showToast('請於線上 Cloudflare 版設定 Teams 推播', '⚠️'); return; }
+  const urlInput = document.getElementById('teams-webhook-url');
+  const chk = document.getElementById('teams-enabled');
+  const rawUrl = urlInput ? urlInput.value.trim() : '';
+  try {
+    await apiFetch('/api/teams-config', {
+      method: 'POST',
+      body: JSON.stringify({
+        webhookUrl: rawUrl || '__KEEP__',
+        enabled: chk ? chk.checked : true
+      })
+    });
+    if (urlInput) urlInput.value = '';
+    await loadTeamsConfigUI();
+    showToast('已儲存 Teams 待簽提醒設定', '✅');
+  } catch (e) {
+    showToast('儲存失敗：' + (e.message || e), '❌');
+  }
+}
+
+async function triggerTeamsNotify(isTest) {
+  if (!isCloudEnabled()) { showToast('請於線上 Cloudflare 版使用 Teams 推播', '⚠️'); return; }
+  try {
+    const res = await apiFetch('/api/notify-pending', {
+      method: 'POST',
+      body: JSON.stringify(isTest ? { test: true } : { force: true })
+    });
+    if (res.skipped) {
+      const map = {
+        weekend: '今日為週末（六／日），依規則不派送 Teams 通知',
+        no_pending: '目前沒有待主管補簽表單，略過推播',
+        disabled: 'Teams 自動推播已停用',
+        already_notified_today: '今日已推播過提醒'
+      };
+      showToast(map[res.reason] || `已略過推播（${res.reason}）`, 'ℹ️');
+    } else if (res.sent) {
+      showToast(isTest
+        ? `已發送測試卡片至 Teams（目前待簽 ${res.count} 筆）`
+        : `已推播待主管補簽提醒至 Teams（共 ${res.count} 筆）`, '📢');
+      await loadTeamsConfigUI();
+    }
+  } catch (e) {
+    showToast('Teams 推播失敗：' + (e.message || e), '❌');
   }
 }
 
@@ -1578,12 +1656,34 @@ function quickFillNormal() {
   showToast(`已一鍵帶入「${tpl.shortCode} ${tpl.title}」全部示範正常值`, '⚡');
 }
 
+function isItemAnswered(tpl, it, a) {
+  const ans = a || {};
+  if (tpl.layoutType === 'single_stage') {
+    if (it.mode === 'num_only') {
+      return ans.choice === '＼' || String(ans.num ?? '').trim() !== '';
+    }
+    return String(ans.choice ?? '').trim() !== '';
+  }
+  if (tpl.layoutType === 'dual_compare') {
+    const rightOk = String(ans.right ?? '').trim() !== '';
+    if (it.leftDisabled) return rightOk;
+    return String(ans.left ?? '').trim() !== '' && rightOk;
+  }
+  // before_after (6.3, 6.4)
+  const afterOk = String(ans.after ?? '').trim() !== '';
+  if (it.beforeDisabled) return afterOk;
+  return String(ans.before ?? '').trim() !== '' && afterOk;
+}
+
 function validateCheckForm() {
   const tpl = getLatestTemplate(activeGroupKey);
-  let ng = 0, missingNote = 0, reqPhotoTotal = 0, reqPhotoDone = 0;
+  let ng = 0, missingNote = 0, reqPhotoTotal = 0, reqPhotoDone = 0, answeredCount = 0;
   const missingPhotos = [];
-  tpl.items.forEach(it => {
+  const missingItems = [];
+  tpl.items.forEach((it, idx) => {
     const a = currentAnswers[it.id] || {};
+    if (isItemAnswered(tpl, it, a)) answeredCount++;
+    else missingItems.push(idx + 1);
     if (isItemFail(tpl, it, a)) {
       ng++;
       if (!a.note || !a.note.trim()) missingNote++;
@@ -1604,11 +1704,14 @@ function validateCheckForm() {
   const guard = document.getElementById('submit-guard');
   const btn = document.getElementById('btn-submit');
   const errs = [];
+  if (missingItems.length > 0) {
+    errs.push(`尚有 ${missingItems.length} 項檢點項目尚未勾選／填寫（第 ${missingItems.slice(0, 6).join('、')} 項${missingItems.length > 6 ? '…' : ''}）`);
+  }
   if (missingNote > 0) errs.push(`有 ${missingNote} 項異常尚未填寫備註原因`);
   if (missingPhotos.length > 0) errs.push(`尚缺 ${missingPhotos.length} 項必拍照片（${missingPhotos.join('、')}）`);
   if (missingSigners.length > 0) errs.push(`尚缺 ${missingSigners.map(s => s.label).join('、')} 手寫簽名（可先按「💾 暫存進度」稍後補簽）`);
   const photoStat = reqPhotoTotal > 0 ? `｜必拍照片：${reqPhotoDone}/${reqPhotoTotal}` : '';
-  document.getElementById('progress-text').textContent = `表單：${tpl.shortCode}（共 ${tpl.items.length} 項）｜異常項：${ng}${photoStat}`;
+  document.getElementById('progress-text').textContent = `表單：${tpl.shortCode}（已完成 ${answeredCount}/${tpl.items.length} 項）｜異常項：${ng}${photoStat}`;
   if (errs.length) {
     guard.textContent = '送出前防呆檢查：' + errs.join('；');
     guard.classList.remove('hidden');
@@ -1621,6 +1724,12 @@ function validateCheckForm() {
 
 async function submitChecklist() {
   const tpl = getLatestTemplate(activeGroupKey);
+  const hasMissingItems = tpl.items.some(it => !isItemAnswered(tpl, it, currentAnswers[it.id]));
+  if (hasMissingItems) {
+    validateCheckForm();
+    showToast('尚有檢點項目未勾選／填寫，請完成後再送出', '⚠️');
+    return;
+  }
   const now = nowTaipei();
   const stage1Signers = tpl.signers.filter(s => s.role === 'operator' || s.role === 'qc');
   const signatures = {};

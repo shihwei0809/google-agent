@@ -186,6 +186,29 @@
 
     <!-- TAB 2: REVIEW & SAVED SIG VAULT -->
     <section id="tab-review" class="tab-panel hidden space-y-4">
+      <details id="teams-notify-panel" class="rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-3">
+        <summary class="cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs font-bold select-none">
+          <span>🔔 Teams 待主管補簽自動提醒設定（週一～五 16:00，週六日不派送）</span>
+          <span id="teams-status-badge" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-500/15 text-[var(--muted-foreground)]">載入中…</span>
+        </summary>
+        <div class="mt-3 pt-3 border-t border-[var(--border)] space-y-2.5 text-xs">
+          <p class="text-[var(--muted-foreground)]">每週一至週五 16:00 自動檢查所有「待主管補簽」表單並彙整推播至 Teams 頻道（週六日不派送、無待簽自動略過）。</p>
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
+              <input id="teams-enabled" type="checkbox" class="rounded" checked />
+              啟用平日自動推播
+            </label>
+            <span id="teams-status-text" class="text-[11px] text-[var(--muted-foreground)]"></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="teams-webhook-url" type="url" placeholder="貼上 Teams Workflow / Incoming Webhook 網址（留空保留既有網址）" class="flex-1 min-w-[240px] px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs" />
+            <button onclick="saveTeamsConfig()" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-bold">💾 儲存設定</button>
+            <button onclick="triggerTeamsNotify(true)" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--muted)] font-semibold">🧪 發送測試通知</button>
+            <button onclick="triggerTeamsNotify(false)" class="px-3 py-1.5 rounded-lg border border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 font-semibold">📢 立即手動催簽</button>
+          </div>
+        </div>
+      </details>
+
       <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
         <div class="md:col-span-4 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2.5">
           <h2 class="text-sm font-bold">📋 已送出紀錄清單</h2>

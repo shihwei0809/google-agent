@@ -8,6 +8,48 @@ function nowTaipei() {
   }).format(new Date());
 }
 
+function getTaipeiDateParts() {
+  const now = new Date();
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Taipei',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    weekday: 'short'
+  });
+  const parts = {};
+  fmt.formatToParts(now).forEach(p => { parts[p.type] = p.value; });
+  const dateStr = `${parts.year}-${parts.month}-${parts.day}`;
+  const weekday = parts.weekday || '';
+  const isWeekend = weekday === 'Sat' || weekday === 'Sun';
+  return { dateStr, weekday, isWeekend, display: nowTaipei() };
+}
+
+async function loadTeamsConfig(db) {
+  const row = await db.prepare("SELECT payload_json FROM wi_templates WHERE id = '__TEAMS_CONFIG__'").first();
+  if (!row) return { webhookUrl: '', enabled: true, lastNotifiedDate: '' };
+  try {
+    const parsed = JSON.parse(row.payload_json || '{}');
+    return {
+      webhookUrl: String(parsed.webhookUrl || '').trim(),
+      enabled: parsed.enabled !== false,
+      lastNotifiedDate: String(parsed.lastNotifiedDate || '')
+    };
+  } catch (_) {
+    return { webhookUrl: '', enabled: true, lastNotifiedDate: '' };
+  }
+}
+
+async function saveTeamsConfig(db, cfg) {
+  const ts = nowTaipei();
+  await db.prepare(`
+    INSERT INTO wi_templates (id, group_key, form_code, wi_version, is_latest, payload_json, updated_at)
+    VALUES ('__TEAMS_CONFIG__', '__SYS__', 'TEAMS', '1.0', 0, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      payload_json = excluded.payload_json,
+      updated_at = excluded.updated_at
+  `).bind(JSON.stringify(cfg), ts).run();
+  return ts;
+}
+
 function json(data, status = 200) {
   return new Response(JSON.stringify({ ...data, serverTimeMs: Date.now(), serverTimeTaipei: nowTaipei() }), {
     status,
@@ -31,9 +73,9 @@ export async function onRequest(context) {
   const method = request.method;
 
   try {
-    // 1. GET /api/templates (排除系統保留設定列 __MASTER_OPTIONS__)
+    // 1. GET /api/templates (排除系統保留設定列)
     if (route === 'templates' && method === 'GET') {
-      const { results } = await db.prepare("SELECT payload_json FROM wi_templates WHERE id != '__MASTER_OPTIONS__' ORDER BY updated_at DESC").all();
+      const { results } = await db.prepare("SELECT payload_json FROM wi_templates WHERE id NOT IN ('__MASTER_OPTIONS__', '__TEAMS_CONFIG__') ORDER BY updated_at DESC").all();
       return json({ templates: results.map(r => JSON.parse(r.payload_json)) });
     }
 
@@ -76,10 +118,10 @@ export async function onRequest(context) {
       return json({ ok: true, id: tpl.id });
     }
 
-    // 2.5 DELETE /api/templates/:id (移除誤升版次，保護 __MASTER_OPTIONS__)
+    // 2.5 DELETE /api/templates/:id (移除誤升版次，保護系統保留列)
     if (route.startsWith('templates/') && method === 'DELETE') {
       const tplId = decodeURIComponent(route.slice('templates/'.length));
-      if (!tplId || tplId === '__MASTER_OPTIONS__') return json({ error: 'Invalid template id' }, 400);
+      if (!tplId || tplId === '__MASTER_OPTIONS__' || tplId === '__TEAMS_CONFIG__') return json({ error: 'Invalid template id' }, 400);
       await db.prepare('DELETE FROM wi_templates WHERE id = ?').bind(tplId).run();
       return json({ ok: true, deletedId: tplId });
     }
@@ -209,6 +251,147 @@ export async function onRequest(context) {
       const draftId = decodeURIComponent(draftDelMatch[1]);
       await db.prepare('DELETE FROM wi_drafts WHERE id = ?').bind(draftId).run();
       return json({ ok: true, id: draftId });
+    }
+
+    // 8. GET / POST /api/teams-config (主管待簽 Teams Webhook 提醒設定)
+    if (route === 'teams-config' && method === 'GET') {
+      const cfg = await loadTeamsConfig(db);
+      return json({
+        enabled: cfg.enabled,
+        hasWebhook: !!cfg.webhookUrl,
+        webhookPreview: cfg.webhookUrl ? (cfg.webhookUrl.slice(0, 36) + '...') : '',
+        lastNotifiedDate: cfg.lastNotifiedDate
+      });
+    }
+
+    if (route === 'teams-config' && method === 'POST') {
+      const body = await request.json();
+      const prev = await loadTeamsConfig(db);
+      let nextUrl = prev.webhookUrl;
+      if (body.webhookUrl === '__CLEAR__') {
+        nextUrl = '';
+      } else if (typeof body.webhookUrl === 'string' && body.webhookUrl.trim() && body.webhookUrl.trim() !== '__KEEP__') {
+        nextUrl = body.webhookUrl.trim();
+      }
+      const nextCfg = {
+        webhookUrl: nextUrl,
+        enabled: body.enabled !== false,
+        lastNotifiedDate: prev.lastNotifiedDate
+      };
+      const ts = await saveTeamsConfig(db, nextCfg);
+      return json({
+        ok: true,
+        enabled: nextCfg.enabled,
+        hasWebhook: !!nextCfg.webhookUrl,
+        webhookPreview: nextCfg.webhookUrl ? (nextCfg.webhookUrl.slice(0, 36) + '...') : '',
+        lastNotifiedDate: nextCfg.lastNotifiedDate,
+        updatedAt: ts
+      });
+    }
+
+    // 9. GET / POST /api/notify-pending (平日待主管補簽彙整 Teams 推播，週六日不派送)
+    if (route === 'notify-pending' && (method === 'POST' || method === 'GET')) {
+      const url = new URL(request.url);
+      let body = {};
+      if (method === 'POST') {
+        try { body = await request.json(); } catch (_) { body = {}; }
+      }
+      const isTest = Boolean(body.test || url.searchParams.get('test') === '1' || url.searchParams.get('test') === 'true');
+      const isForce = Boolean(body.force || url.searchParams.get('force') === '1' || url.searchParams.get('force') === 'true');
+      const tp = getTaipeiDateParts();
+
+      if (!isTest && tp.isWeekend) {
+        return json({ ok: true, skipped: true, reason: 'weekend', weekday: tp.weekday, date: tp.dateStr });
+      }
+
+      const cfg = await loadTeamsConfig(db);
+      if (!cfg.webhookUrl) {
+        return json({ error: '尚未設定 Teams Webhook 網址' }, 400);
+      }
+      if (!isTest && !isForce && !cfg.enabled) {
+        return json({ ok: true, skipped: true, reason: 'disabled', date: tp.dateStr });
+      }
+      if (!isTest && !isForce && cfg.lastNotifiedDate === tp.dateStr) {
+        return json({ ok: true, skipped: true, reason: 'already_notified_today', date: tp.dateStr });
+      }
+
+      const { results: pendingRows } = await db.prepare(
+        "SELECT id, group_key, form_code, created_at, template_snapshot_json, meta_json, signatures_json FROM wi_records WHERE status = 'pending' ORDER BY created_at DESC"
+      ).all();
+
+      if (!isTest && pendingRows.length === 0) {
+        return json({ ok: true, skipped: true, reason: 'no_pending', count: 0, date: tp.dateStr });
+      }
+
+      const summaryLines = pendingRows.slice(0, 15).map((r, idx) => {
+        const tpl = JSON.parse(r.template_snapshot_json || '{}');
+        const meta = JSON.parse(r.meta_json || '{}');
+        const sigs = JSON.parse(r.signatures_json || '{}');
+        const missingSigners = (tpl.signers || [])
+          .filter(s => (s.role === 'leader' || s.role === 'manager') && !sigs[s.key])
+          .map(s => s.label);
+        const plantStr = meta.plant ? `｜${meta.plant}` : '';
+        const signerStr = missingSigners.length ? `（尚缺：${missingSigners.join('、')}）` : '（待主管確認）';
+        return `${idx + 1}. **${r.id}**｜${tpl.shortCode || r.group_key} ${tpl.title || r.form_code}${plantStr}｜${r.created_at} ${signerStr}`;
+      });
+      if (pendingRows.length > 15) {
+        summaryLines.push(`…另有 ${pendingRows.length - 15} 筆待主管補簽表單，請至系統檢視完整清單。`);
+      }
+
+      const cardTitle = isTest
+        ? `🧪 [測試] SOP/WI 電子檢點表 — 待主管補簽提醒（目前共 ${pendingRows.length} 筆）`
+        : `📋 SOP/WI 電子檢點表 — 待主管補簽提醒（共 ${pendingRows.length} 筆）`;
+
+      const cardBody = [
+        { type: 'TextBlock', text: cardTitle, weight: 'Bolder', size: 'Medium', color: pendingRows.length > 0 ? 'Attention' : 'Good', wrap: true },
+        { type: 'TextBlock', text: `檢查時間：${tp.display}（平日 16:00 自動巡檢，週六日不派送）`, isSubtle: true, spacing: 'None', size: 'Small', wrap: true },
+        {
+          type: 'TextBlock',
+          text: pendingRows.length > 0 ? summaryLines.join('\n') : '目前無待主管補簽表單（此為 Teams 連線測試通知）。',
+          wrap: true,
+          spacing: 'Medium'
+        }
+      ];
+
+      const teamsPayload = {
+        type: 'message',
+        attachments: [
+          {
+            contentType: 'application/vnd.microsoft.card.adaptive',
+            contentUrl: null,
+            content: {
+              $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+              type: 'AdaptiveCard',
+              version: '1.4',
+              body: cardBody,
+              actions: [
+                {
+                  type: 'Action.OpenUrl',
+                  title: '前往主管補簽系統',
+                  url: 'https://wi-checklist-system.pages.dev'
+                }
+              ]
+            }
+          }
+        ]
+      };
+
+      const resp = await fetch(cfg.webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(teamsPayload)
+      });
+      if (!resp.ok) {
+        const errText = await resp.text().catch(() => '');
+        return json({ error: `Teams Webhook 推播失敗 (HTTP ${resp.status})`, detail: errText.slice(0, 200) }, 502);
+      }
+
+      if (!isTest) {
+        cfg.lastNotifiedDate = tp.dateStr;
+        await saveTeamsConfig(db, cfg);
+      }
+
+      return json({ ok: true, sent: true, count: pendingRows.length, test: isTest, date: tp.dateStr });
     }
 
     return json({ error: 'Route not found', route }, 404);

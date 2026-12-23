@@ -1,0 +1,25 @@
+{
+  "name": "AI 企業教育訓練平台 (PWA 雲端邊緣版)",
+  "short_name": "教育訓練平台",
+  "description": "企業內訓教材瀏覽、AI 智能助教即時解答、圖片加框標註與測驗系統",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#2563eb",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

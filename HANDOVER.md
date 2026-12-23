@@ -1,5 +1,24 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-23 企業教育訓練平台 PWA v2.7.5 PDF 圖片解析修復、16 份地磅 SOP 批次自動補圖與 PWA 稍後按鈕)
+* **專案位置**：`教育訓練教材\2_PWA_App版\`
+* **正式站與雲端資料庫**：
+  - `education-training-pwa`（`v2.7.5`）：`https://education-training-pwa.pages.dev`（R2: `training-materials`、D1: `weather-monitor-db` / `521c2592-1953-42a3-a559-bd403c8d3017`）
+* **已完成**：
+  1. **還原與補齊雲端版原始碼**：從 Google Drive 備份還原 `教育訓練教材\2_PWA_App版\` 完整原始碼（保留原 `wrangler.toml`），並補齊 `functions\_lib\gemini_models.js`（支援動態查詢 Gemini 最新模型並優先 Flash）。
+  2. **強化前端 PDF 拆圖與後端不掉圖防呆 (`v2.7.4`)**：
+     - 前端 `public\index.html` 的 `pdfjsLib.getDocument` 加入繁中字型 `cMapUrl` 與 `cMapPacked: true`，檢查 `/api/upload` 回傳狀態並收集 `uploaded_images` 清單送交後端。
+     - 後端 `functions\api\convert_sop.js` 於系統提示詞列出已上傳 R2 之截圖網址清單，並於後處理自動對應假路徑（如 `(操作畫面)`）及於文末補齊遺漏截圖對照區。
+  3. **修復圖片 404 與新增 PWA「稍後」按鈕 (`v2.7.5`)**：
+     - 修復 `public\index.html` 中 `resolveImageUrl` 誤將 `/api/materials_static/` 截成 `/materials_static/` 導致全部圖片 404 變成佔位框的 Bug，同步更新 `<img>` 標籤正規化前綴與 `public\sw.js` 快取版本。
+     - 於 PWA 頂部安裝橫幅補上 **「稍後」** 按鈕（點擊後寫入 `sessionStorage.setItem('pwa_banner_dismissed', '1')`，當次瀏覽不再跳出）。
+  4. **16 份地磅 SOP 批次自動擷圖並補齊雲端教材**：透過 `PyMuPDF` 掃描 `O:\資材部\資材部資材課\＃　地磅ＳＯＰ＃\`，將已上架之 16 份地磅 SOP PDF（`0--` 至 `6-2--`，共 79 張截圖）上傳至 Cloudflare R2 並自動補進對應雲端教材（尚有 `6-3`、`6-4`、`6-5` 三份尚未上架，可直接用新版 `v2.7.5` 網頁上傳）。
+* **避坑指南**：
+  - 前端 `resolveImageUrl` 必須保留 `/api/materials_static/` 前綴，不可簡寫為 `/materials_static/`，否則會觸發 404 並被誤判為佔位框。
+  - Python 3.13 呼叫 Cloudflare Pages HTTPS API 若遇 `Missing Authority Key Identifier` 憑證驗證失敗，須關閉 `ssl.VERIFY_X509_STRICT` 並帶自訂 `User-Agent`（避免預設 urllib UA 被擋 HTTP 403）。
+
+---
+
 ## 今日進度與交接事項 (2026-12-22 2027 鴻勝化學家庭日 1080p 宣傳影片零頓點修復、Colab T4 模式 2 台灣女主持配音與 5 首 BGM 版本產出)
 * **專案位置**：`簽到系統\`
 * **已完成**：

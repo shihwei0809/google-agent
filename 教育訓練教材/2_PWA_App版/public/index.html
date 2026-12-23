@@ -1,0 +1,2356 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>AI 企業教育訓練平台 (PWA 雲端邊緣版)</title>
+  
+  <!-- PWA Meta -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  
+  <!-- Tailwind CSS & Lucide Icons -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- React, ReactDOM, Babel -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Marked.js (Markdown) & DOMPurify & Mermaid -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+
+  <!-- SOP 多格式解析庫：Mammoth (.docx), SheetJS (.xlsx), JSZip (.pptx), PDF.js (.pdf) -->
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+
+  <style>
+    /* 滾動條樣式優化 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    
+    /* Markdown 樣式細緻化 */
+    .markdown-body h1 { font-size: 1.85rem; font-weight: 800; margin: 1.5rem 0 1rem; color: #0f172a; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.5rem; }
+    .markdown-body h2 { font-size: 1.45rem; font-weight: 700; margin: 1.25rem 0 0.75rem; color: #1e293b; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.35rem; }
+    .markdown-body h3 { font-size: 1.2rem; font-weight: 600; margin: 1rem 0 0.5rem; color: #334155; }
+    .markdown-body p { margin-bottom: 0.9rem; line-height: 1.75; color: #334155; }
+    .markdown-body ul, .markdown-body ol { margin-left: 1.5rem; margin-bottom: 1rem; }
+    .markdown-body ul { list-style-type: disc; }
+    .markdown-body ol { list-style-type: decimal; }
+    .markdown-body li { margin-bottom: 0.35rem; }
+    .markdown-body table { width: 100%; border-collapse: collapse; margin: 1.2rem 0; font-size: 0.88rem; }
+    .markdown-body th, .markdown-body td { border: 1px solid #cbd5e1; padding: 8px 12px; }
+    .markdown-body th { background: #f8fafc; font-weight: 700; color: #1e293b; }
+    .markdown-body blockquote { border-left: 4px solid #3b82f6; padding: 8px 16px; background: #eff6ff; border-radius: 0 8px 8px 0; margin: 1rem 0; color: #1e40af; }
+    .markdown-body code { background: #f1f5f9; color: #e11d48; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 0.88em; }
+    .markdown-body pre { background: #0f172a; color: #f8fafc; padding: 14px; border-radius: 8px; overflow-x: auto; margin: 1rem 0; }
+    .markdown-body pre code { background: transparent; color: inherit; padding: 0; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased font-sans select-none overflow-hidden h-screen">
+
+  <div id="root" class="h-full"></div>
+
+  <script>
+    // 註冊 Service Worker (PWA 支援)
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').then((reg) => {
+          console.log('[PWA] Service Worker 註冊成功:', reg.scope);
+        }).catch((err) => {
+          console.warn('[PWA] Service Worker 註冊失敗:', err);
+        });
+      });
+    }
+
+    // 初始化 Mermaid 圖表
+    mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'loose' });
+
+    // 自動修復 Mermaid 節點中未加雙引號的半形括號等特殊字元
+    function sanitizeMermaidCode(raw) {
+      return String(raw || '')
+        .split('\n')
+        .map((line) => {
+          if (/^\s*(graph|flowchart|subgraph|end|style|classDef|class|click|linkStyle|direction|%%)\b/i.test(line)) {
+            return line;
+          }
+          return line
+            .replace(/(\b[A-Za-z0-9_]+)\[([^"\[\]\n]+)\]/g, (full, id, label) => {
+              if (
+                label.startsWith('[') ||
+                (label.startsWith('(') && label.endsWith(')')) ||
+                (label.startsWith('/') && label.endsWith('/')) ||
+                (label.startsWith('\\') && label.endsWith('\\'))
+              ) {
+                return full;
+              }
+              const safe = label.replace(/"/g, '&quot;');
+              return `${id}["${safe}"]`;
+            })
+            .replace(/(\b[A-Za-z0-9_]+)\{([^"\{\}\n]+)\}/g, (full, id, label) => {
+              if (label.startsWith('{')) {
+                return full;
+              }
+              const safe = label.replace(/"/g, '&quot;');
+              return `${id}{"${safe}"}`;
+            });
+        })
+        .join('\n');
+    }
+
+    function sanitizeMermaidBlocksInMarkdown(md) {
+      return String(md || '').replace(/```mermaid\s*\n([\s\S]*?)```/gi, (_, block) => {
+        return '```mermaid\n' + sanitizeMermaidCode(block).trimEnd() + '\n```';
+      });
+    }
+  </script>
+
+  <!-- React 主程式 (Babel 轉譯) -->
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    const API_BASE = '/api';
+    const USER_API_KEY_STORAGE_KEY = 'edu_user_gemini_api_key_v1';
+
+    function getStoredUserApiKey() {
+      try {
+        return (localStorage.getItem(USER_API_KEY_STORAGE_KEY) || '').trim();
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function getAiHeaders(extra = {}) {
+      const headers = { ...extra };
+      const customKey = getStoredUserApiKey();
+      if (customKey) {
+        headers['X-User-Gemini-Key'] = customKey;
+      }
+      return headers;
+    }
+
+    // 常用色彩清單
+    const COLORS = [
+      { name: '亮紅', value: '#ef4444' },
+      { name: '科技藍', value: '#3b82f6' },
+      { name: '活力綠', value: '#10b981' },
+      { name: '暖橙', value: '#f97316' },
+      { name: '鮮黃', value: '#eab308' },
+      { name: '紫羅蘭', value: '#8b5cf6' },
+      { name: '純白', value: '#ffffff' },
+      { name: '深黑', value: '#1e293b' }
+    ];
+
+    // 重點警告標籤預設集
+    const WARNING_PRESETS = [
+      { label: '⚠️ 注意', bg: '#fef08a', border: '#eab308', text: '#854d0e' },
+      { label: '❗ 重要', bg: '#fee2e2', border: '#ef4444', text: '#991b1b' },
+      { label: '★ 必看', bg: '#ffedd5', border: '#f97316', text: '#9a3412' },
+      { label: '⛔ 禁止', bg: '#ffffff', border: '#ef4444', text: '#dc2626' },
+      { label: '💡 提示', bg: '#dbeafe', border: '#3b82f6', text: '#1e40af' },
+      { label: '✔️ 必填', bg: '#dcfce7', border: '#10b981', text: '#166534' }
+    ];
+
+    function App() {
+      const [materials, setMaterials] = useState([]);
+      const [currentFile, setCurrentFile] = useState('');
+      const [content, setContent] = useState('# 請從左側點選教材開始研習');
+      const [searchQuery, setSearchQuery] = useState('');
+      const [isAdmin, setIsAdmin] = useState(false);
+      const [loading, setLoading] = useState(false);
+
+      // PWA 安裝提示條狀態
+      const [deferredPrompt, setDeferredPrompt] = useState(null);
+      const [showInstallBanner, setShowInstallBanner] = useState(false);
+
+      // SOP 上傳與 AI 轉換 Modal
+      const [showSopModal, setShowSopModal] = useState(false);
+
+      // 個人 Gemini API Key 設定 Modal（留空即使用系統預設）
+      const [showApiKeyModal, setShowApiKeyModal] = useState(false);
+      const [userApiKey, setUserApiKey] = useState(() => getStoredUserApiKey());
+
+      // 圖片燈箱 Lightbox
+      const [lightboxSrc, setLightboxSrc] = useState(null);
+
+      // 圖片標註修改 Modal
+      const [annotatingSrc, setAnnotatingSrc] = useState(null);
+
+      // 管理員線上 Markdown 編輯器 Modal
+      const [showEditorModal, setShowEditorModal] = useState(false);
+      const [editDraft, setEditDraft] = useState('');
+      const [savingEdit, setSavingEdit] = useState(false);
+
+      // AI 對話抽屜視窗
+      const [chatOpen, setChatOpen] = useState(false);
+      const [messages, setMessages] = useState([
+        { role: 'assistant', text: '您好！我是您的專屬 AI 內訓助教。對這份教材有任何疑問，都可以隨時問我！' }
+      ]);
+      const [inputMsg, setInputMsg] = useState('');
+      const [aiStreaming, setAiStreaming] = useState(false);
+      const chatEndRef = useRef(null);
+
+      // 監聽 PWA 安裝事件
+      useEffect(() => {
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          setDeferredPrompt(e);
+          setShowInstallBanner(true);
+        });
+      }, []);
+
+      const handleInstallApp = async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          setShowInstallBanner(false);
+        }
+        setDeferredPrompt(null);
+      };
+
+      // 載入教材清單
+      const fetchMaterials = async () => {
+        try {
+          const res = await fetch(`${API_BASE}/materials`);
+          const data = await res.json();
+          if (data.materials && Array.isArray(data.materials)) {
+            setMaterials(data.materials);
+            if (data.materials.length > 0 && !currentFile) {
+              loadMaterial(data.materials[0]);
+            }
+          }
+        } catch (err) {
+          console.error('載入教材失敗:', err);
+        }
+      };
+
+      useEffect(() => {
+        fetchMaterials();
+      }, []);
+
+      // 當教材內文更新時，自動將 mermaid 程式碼塊渲染為視覺流程圖
+      useEffect(() => {
+        if (!content) return;
+        const timer = setTimeout(() => {
+          try {
+            document.querySelectorAll('pre code.language-mermaid').forEach((el) => {
+              const code = sanitizeMermaidCode(el.textContent || '');
+              const pre = el.parentElement;
+              if (pre && pre.parentNode) {
+                const container = document.createElement('div');
+                container.className = 'mermaid my-6 flex justify-center bg-slate-50/80 p-5 rounded-2xl border border-slate-200 shadow-2xs overflow-x-auto';
+                container.textContent = code;
+                pre.parentNode.replaceChild(container, pre);
+              }
+            });
+            window.mermaid?.run({ nodes: document.querySelectorAll('.mermaid') });
+          } catch (e) {
+            console.warn('Mermaid render error:', e);
+          }
+        }, 150);
+        return () => clearTimeout(timer);
+      }, [content]);
+
+      // 讀取特定教材
+      const loadMaterial = async (filename) => {
+        setLoading(true);
+        setCurrentFile(filename);
+        try {
+          const res = await fetch(`${API_BASE}/materials?file=${encodeURIComponent(filename)}`);
+          const data = await res.json();
+          setContent(data.content || '# 檔案為空');
+        } catch (err) {
+          setContent(`# 載入教材出錯：${err.message}`);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      // 刪除教材
+      const handleDeleteMaterial = async (filename) => {
+        if (!confirm(`確定要刪除教材「${filename}」嗎？此動作將自雲端儲存庫中移除。`)) return;
+        try {
+          const res = await fetch(`${API_BASE}/materials?file=${encodeURIComponent(filename)}`, {
+            method: 'DELETE'
+          });
+          if (res.ok) {
+            if (currentFile === filename) {
+              setContent('# 請從左側點選教材開始研習');
+              setCurrentFile('');
+            }
+            await fetchMaterials();
+          } else {
+            alert('刪除失敗');
+          }
+        } catch (err) {
+          alert('刪除出錯: ' + err.message);
+        }
+      };
+
+      // 管理員登入
+      const handleAdminToggle = () => {
+        if (isAdmin) {
+          setIsAdmin(false);
+        } else {
+          const pwd = prompt('請輸入管理員密碼：');
+          if (pwd === 'admin123') {
+            setIsAdmin(true);
+            alert('已進入管理員模式！可進行圖片加框標註、AI 生圖、線上編輯教材與檔案上傳。');
+          } else if (pwd !== null) {
+            alert('密碼錯誤！');
+          }
+        }
+      };
+
+      // 開啟線上 Markdown 編輯器
+      const handleOpenEditor = () => {
+        if (!currentFile) return;
+        setEditDraft(content || '');
+        setShowEditorModal(true);
+      };
+
+      // 儲存線上編輯的教材至 R2 與 D1
+      const handleSaveEditor = async () => {
+        if (!currentFile || savingEdit) return;
+        setSavingEdit(true);
+        try {
+          const res = await fetch(`${API_BASE}/materials`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filename: currentFile, content: editDraft })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok) {
+            setContent(editDraft);
+            setShowEditorModal(false);
+            alert('教材已儲存並同步至雲端 (R2 + D1)！');
+          } else {
+            alert(`儲存失敗：${data.error || res.status}`);
+          }
+        } catch (err) {
+          alert(`儲存出錯：${err.message}`);
+        } finally {
+          setSavingEdit(false);
+        }
+      };
+
+      // AI 對話發送 (SSE 串流打字機效果)
+      const handleSendMessage = async (e) => {
+        e?.preventDefault();
+        if (!inputMsg.trim() || aiStreaming) return;
+
+        const userText = inputMsg;
+        setInputMsg('');
+        setMessages(prev => [...prev, { role: 'user', text: userText }]);
+        setAiStreaming(true);
+
+        const assistantMsgIndex = messages.length + 1;
+        setMessages(prev => [...prev, { role: 'assistant', text: '' }]);
+
+        try {
+          const res = await fetch(`${API_BASE}/chat`, {
+            method: 'POST',
+            headers: getAiHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({
+              message: userText,
+              context: content,
+              material_name: currentFile
+            })
+          });
+
+          if (!res.ok) {
+            let errDetail = `HTTP ${res.status}`;
+            try {
+              const errJson = await res.json();
+              if (errJson && errJson.error) errDetail = errJson.error;
+            } catch (_) {}
+            throw new Error(errDetail);
+          }
+
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let fullText = '';
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            const chunk = decoder.decode(value, { stream: true });
+            fullText += chunk;
+            setMessages(prev => {
+              const updated = [...prev];
+              updated[updated.length - 1] = { role: 'assistant', text: fullText };
+              return updated;
+            });
+            chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+          }
+        } catch (err) {
+          setMessages(prev => {
+            const updated = [...prev];
+            updated[updated.length - 1] = { role: 'assistant', text: `⚠️ 抱歉，AI 助教連線異常：${err.message}` };
+            return updated;
+          });
+        } finally {
+          setAiStreaming(false);
+        }
+      };
+
+      // AI 生成圖片
+      const handleGenerateImage = async () => {
+        const promptText = prompt('請輸入您想為這份教材生成的插圖內容（英文或中文）：', '廠區儲槽安全洩壓閥作業程序示意圖');
+        if (!promptText) return;
+
+        setLoading(true);
+        try {
+          const res = await fetch(`${API_BASE}/generate_image`, {
+            method: 'POST',
+            headers: getAiHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ prompt: promptText })
+          });
+          const data = await res.json();
+          if (data.url) {
+            alert(`AI 生圖完成並已存入雲端！\n圖片網址：${data.url}`);
+            // 自動將圖片插入教材末尾
+            const updated = content + `\n\n### 🤖 AI 生成插圖：${promptText}\n![](${data.url})\n`;
+            setContent(updated);
+            // 同步回寫 R2/D1
+            await fetch(`${API_BASE}/materials`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ filename: currentFile, content: updated })
+            });
+          } else {
+            alert(data.error || '生圖失敗');
+          }
+        } catch (err) {
+          alert('生圖異常: ' + err.message);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      // 上傳本機圖片
+      const handleUploadImage = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        setLoading(true);
+        try {
+          const res = await fetch(`${API_BASE}/upload`, {
+            method: 'POST',
+            body: formData
+          });
+          const data = await res.json();
+          if (data.url) {
+            alert(`圖片上傳成功！\n已嵌入本教材。`);
+            const updated = content + `\n\n![](${data.url})\n`;
+            setContent(updated);
+            await fetch(`${API_BASE}/materials`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ filename: currentFile, content: updated })
+            });
+          }
+        } catch (err) {
+          alert('上傳失敗: ' + err.message);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      // 管理員驗證與開啟 SOP 上傳 Modal
+      const handleOpenSopModal = () => {
+        if (!isAdmin) {
+          const pwd = prompt('此為管理員權限功能，請輸入管理員密碼以啟用：');
+          if (pwd === 'admin123') {
+            setIsAdmin(true);
+            setShowSopModal(true);
+          } else if (pwd !== null) {
+            alert('密碼錯誤！');
+          }
+          return;
+        }
+        setShowSopModal(true);
+      };
+
+      // 處理 SOP 檔案上傳與最新 Gemini 3.8 Flash 深度提煉 (支援自動階梯降級備援)
+      const handleSopSubmit = async ({ file, title, instruction, onProgress }) => {
+        if (!file) throw new Error('請選擇要上傳的檔案');
+        const filename = file.name;
+        const ext = filename.split('.').pop().toLowerCase();
+        let extractedText = '';
+        let inlineData = null;
+        let uploadedImages = [];
+
+        onProgress('正在讀取並解析原始文件內容...');
+
+        // 1. Word (.docx) - 使用 JSZip 完整解析段落結構與所有內嵌操作圖檔
+        if (ext === 'docx') {
+          if (window.JSZip) {
+            onProgress('正在解構 Word 文件與掃描內嵌操作圖檔...');
+            const arrayBuffer = await file.arrayBuffer();
+            const zip = await window.JSZip.loadAsync(arrayBuffer);
+            
+            // 讀取關聯表 (rId -> media/imageX.ext)
+            const relsXml = await zip.file("word/_rels/document.xml.rels")?.async("text");
+            const rMap = {};
+            if (relsXml) {
+              const parser = new DOMParser();
+              const relsDoc = parser.parseFromString(relsXml, "application/xml");
+              const rels = relsDoc.getElementsByTagNameNS ? relsDoc.getElementsByTagNameNS("*", "Relationship") : relsDoc.querySelectorAll("Relationship");
+              for (let r = 0; r < rels.length; r++) {
+                const rel = rels[r];
+                const id = rel.getAttribute("Id");
+                const target = rel.getAttribute("Target") || "";
+                if (target.includes("media/")) {
+                  rMap[id] = target.replace(/^.*?media\//, "");
+                }
+              }
+            }
+
+            // 讀取主文檔 XML
+            const docXml = await zip.file("word/document.xml")?.async("text");
+            if (docXml) {
+              const parser = new DOMParser();
+              const doc = parser.parseFromString(docXml, "application/xml");
+              // 取得所有段落 (相容 w:p 與萬用命名空間)
+              const paragraphs = doc.getElementsByTagNameNS ? doc.getElementsByTagNameNS("*", "p") : (doc.getElementsByTagName("w:p").length ? doc.getElementsByTagName("w:p") : doc.querySelectorAll("p"));
+              const safeTitle = (title || file.name.replace(/\.[^/.]+$/, '')).replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, '_');
+              let imgIndex = 0;
+              const totalImgs = Object.keys(rMap).length;
+
+              for (let i = 0; i < paragraphs.length; i++) {
+                const p = paragraphs[i];
+                let pText = "";
+                // 取得段落文字 (相容 w:t 與萬用命名空間)
+                const textNodes = p.getElementsByTagNameNS ? p.getElementsByTagNameNS("*", "t") : (p.getElementsByTagName("w:t").length ? p.getElementsByTagName("w:t") : p.querySelectorAll("t"));
+                for (let t = 0; t < textNodes.length; t++) {
+                  pText += textNodes[t].textContent;
+                }
+                pText = pText.trim();
+
+                // 檢查段落內的圖片標籤 (支援各瀏覽器命名空間解析 a:blip)
+                const blips = p.getElementsByTagNameNS ? p.getElementsByTagNameNS("*", "blip") : (p.getElementsByTagName("a:blip").length ? p.getElementsByTagName("a:blip") : p.querySelectorAll("blip"));
+                for (let j = 0; j < blips.length; j++) {
+                  const blip = blips[j];
+                  let rId = blip.getAttribute("r:embed") || blip.getAttribute("embed");
+                  if (!rId && blip.attributes) {
+                    for (let a = 0; a < blip.attributes.length; a++) {
+                      if (blip.attributes[a].name.toLowerCase().includes("embed")) {
+                        rId = blip.attributes[a].value;
+                        break;
+                      }
+                    }
+                  }
+                  if (rId && rMap[rId]) {
+                    const mediaName = rMap[rId];
+                    const zipMedia = zip.file("word/media/" + mediaName);
+                    if (zipMedia) {
+                      imgIndex++;
+                      const imgExt = mediaName.split('.').pop() || 'png';
+                      const finalImgName = `${safeTitle}_img_${imgIndex}.${imgExt}`;
+                      
+                      onProgress(`正在萃取並上傳 Word 內嵌操作截圖 (${imgIndex}/${totalImgs})...`);
+                      
+                      const base64 = await zipMedia.async("base64");
+                      const mime = (imgExt === 'jpg' || imgExt === 'jpeg') ? 'image/jpeg' : 'image/png';
+                      
+                      // 上傳圖片至 R2 雲端儲存庫（同時以原副檔名與 .png 備存確保雙向可尋）
+                      try {
+                        await fetch(`${API_BASE}/upload`, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            filename: finalImgName,
+                            image: `data:${mime};base64,${base64}`
+                          })
+                        });
+                        if (imgExt !== 'png') {
+                          fetch(`${API_BASE}/upload`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              filename: `${safeTitle}_img_${imgIndex}.png`,
+                              image: `data:${mime};base64,${base64}`
+                            })
+                          }).catch(() => {});
+                        }
+                      } catch (upErr) {
+                        console.warn('Image upload error:', upErr);
+                      }
+
+                      // 尋找相鄰後續段落是否有圖說（例如「圖 1 由流程處理頁進入...」）
+                      let captionHint = `圖 ${imgIndex} 操作畫面`;
+                      for (let lookAhead = 1; lookAhead <= 2 && (i + lookAhead) < paragraphs.length; lookAhead++) {
+                        const nextP = paragraphs[i + lookAhead];
+                        const nextTNodes = nextP.getElementsByTagNameNS ? nextP.getElementsByTagNameNS("*", "t") : nextP.querySelectorAll("t");
+                        let nextText = "";
+                        for (let nt = 0; nt < nextTNodes.length; nt++) nextText += nextTNodes[nt].textContent;
+                        nextText = nextText.trim();
+                        if (nextText.includes(`圖 ${imgIndex}`) || nextText.includes(`圖${imgIndex}`)) {
+                          captionHint = nextText;
+                          break;
+                        }
+                      }
+                      
+                      extractedText += `\n\n![${captionHint}](${finalImgName})\n\n`;
+                    }
+                  }
+                }
+
+                if (pText) {
+                  extractedText += pText + "\n";
+                }
+              }
+            } else {
+              extractedText = await file.text();
+            }
+          } else {
+            extractedText = await file.text();
+          }
+        }
+        // 2. Excel (.xlsx, .xls)
+        else if (ext === 'xlsx' || ext === 'xls') {
+          if (window.XLSX) {
+            const arrayBuffer = await file.arrayBuffer();
+            const workbook = window.XLSX.read(arrayBuffer, { type: 'array' });
+            workbook.SheetNames.forEach(sheetName => {
+              const sheet = workbook.Sheets[sheetName];
+              const csv = window.XLSX.utils.sheet_to_csv(sheet);
+              if (csv && csv.trim()) {
+                extractedText += `\n### 工作表：${sheetName}\n${csv}\n`;
+              }
+            });
+          } else {
+            extractedText = await file.text();
+          }
+        }
+        // 3. PowerPoint (.pptx) - 使用 JSZip 完整解析投影片與所有內嵌操作圖檔
+        else if (ext === 'pptx') {
+          if (window.JSZip) {
+            onProgress('正在解構 PPT 投影片與掃描內嵌操作圖檔...');
+            const arrayBuffer = await file.arrayBuffer();
+            const zip = await window.JSZip.loadAsync(arrayBuffer);
+            const safeTitle = (title || file.name.replace(/\.[^/.]+$/, '')).replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, '_');
+            
+            const slideFiles = Object.keys(zip.files).filter(k => k.match(/^ppt\/slides\/slide\d+\.xml$/)).sort((a, b) => {
+              const numA = parseInt(a.match(/\d+/)?.[0] || '0');
+              const numB = parseInt(b.match(/\d+/)?.[0] || '0');
+              return numA - numB;
+            });
+
+            let imgIndex = 0;
+            const parser = new DOMParser();
+
+            for (let idx = 0; idx < slideFiles.length; idx++) {
+              const sFile = slideFiles[idx];
+              const slideNum = idx + 1;
+              const slideXml = await zip.files[sFile].async('text');
+              const slideDoc = parser.parseFromString(slideXml, 'application/xml');
+
+              // 讀取該 slide 的 rels
+              const relsFile = sFile.replace('ppt/slides/', 'ppt/slides/_rels/') + '.rels';
+              const slideRelsXml = await zip.file(relsFile)?.async('text');
+              const slideRMap = {};
+              if (slideRelsXml) {
+                const relsDoc = parser.parseFromString(slideRelsXml, 'application/xml');
+                const relNodes = relsDoc.getElementsByTagNameNS ? relsDoc.getElementsByTagNameNS("*", "Relationship") : relsDoc.querySelectorAll('Relationship');
+                for (let r = 0; r < relNodes.length; r++) {
+                  const rel = relNodes[r];
+                  const id = rel.getAttribute('Id');
+                  const target = rel.getAttribute('Target') || '';
+                  if (target.includes('media/')) {
+                    slideRMap[id] = target.replace(/^.*?media\//, '');
+                  }
+                }
+              }
+
+              let slideText = '';
+              const sNodes = slideDoc.getElementsByTagNameNS ? slideDoc.getElementsByTagNameNS("*", "t") : slideDoc.querySelectorAll('t');
+              for (let st = 0; st < sNodes.length; st++) {
+                slideText += ' ' + sNodes[st].textContent;
+              }
+              slideText = slideText.trim();
+
+              extractedText += `\n\n### 第 ${slideNum} 頁簡報操作流程：\n${slideText}\n`;
+
+              // 萃取投影片內的圖片
+              const blips = slideDoc.getElementsByTagNameNS ? slideDoc.getElementsByTagNameNS("*", "blip") : slideDoc.querySelectorAll("blip");
+              for (let b = 0; b < blips.length; b++) {
+                const blip = blips[b];
+                let rId = blip.getAttribute('r:embed') || blip.getAttribute('embed');
+                if (!rId && blip.attributes) {
+                  for (let a = 0; a < blip.attributes.length; a++) {
+                    if (blip.attributes[a].name.toLowerCase().includes('embed')) {
+                      rId = blip.attributes[a].value;
+                      break;
+                    }
+                  }
+                }
+                if (rId && slideRMap[rId]) {
+                  const mediaName = slideRMap[rId];
+                  const zipMedia = zip.file('ppt/media/' + mediaName);
+                  if (zipMedia) {
+                    imgIndex++;
+                    const imgExt = mediaName.split('.').pop() || 'png';
+                    const finalImgName = `${safeTitle}_slide${slideNum}_img${imgIndex}.${imgExt}`;
+                    onProgress(`正在萃取並上傳 PPT 投影片截圖 (${imgIndex})...`);
+                    const base64 = await zipMedia.async('base64');
+                    const mime = (imgExt === 'jpg' || imgExt === 'jpeg') ? 'image/jpeg' : 'image/png';
+                    try {
+                      await fetch(`${API_BASE}/upload`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          filename: finalImgName,
+                          image: `data:${mime};base64,${base64}`
+                        })
+                      });
+                    } catch (e) {}
+                    extractedText += `\n![操作畫面](${finalImgName})\n`;
+                  }
+                }
+              }
+            }
+          } else {
+            extractedText = await file.text();
+          }
+        }
+        // 4. PDF 文件 (.pdf) - 藉由 PDF.js 完整渲染頁面截圖並上傳至 R2
+        else if (ext === 'pdf') {
+          onProgress('正在解析 PDF 文件與提取高解析操作畫面截圖...');
+          const arrayBuffer = await file.arrayBuffer();
+          const safeTitle = (title || file.name.replace(/\.[^/.]+$/, '')).replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, '_');
+
+          if (window.pdfjsLib) {
+            try {
+              window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+              const loadingTask = window.pdfjsLib.getDocument({
+                data: arrayBuffer.slice(0),
+                cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',
+                cMapPacked: true
+              });
+              const pdf = await loadingTask.promise;
+              const numPages = pdf.numPages;
+              extractedText = `## ${title || file.name} (共 ${numPages} 頁)\n\n`;
+
+              for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+                onProgress(`正在擷取 PDF 第 ${pageNum}/${numPages} 頁操作截圖與內容...`);
+                const page = await pdf.getPage(pageNum);
+                
+                // 1. 擷取文字
+                const textContent = await page.getTextContent();
+                const pageText = textContent.items.map(item => item.str).join(' ').trim();
+                
+                // 2. 渲染高解析操作畫面 (Canvas)
+                const viewport = page.getViewport({ scale: 1.5 });
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+                await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+
+                const pageImgName = `${safeTitle}_p${pageNum}.jpg`;
+                const base64Data = canvas.toDataURL('image/jpeg', 0.85);
+                let imgUrl = `/api/materials_static/${encodeURIComponent(pageImgName)}`;
+
+                // 3. 上傳截圖至 R2 儲存庫並確認結果
+                try {
+                  const upRes = await fetch(`${API_BASE}/upload`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      filename: pageImgName,
+                      image: base64Data
+                    })
+                  });
+                  if (upRes.ok) {
+                    const upJson = await upRes.json().catch(() => ({}));
+                    if (upJson && upJson.url) imgUrl = upJson.url;
+                    uploadedImages.push({ page: pageNum, filename: pageImgName, url: imgUrl });
+                  } else {
+                    const errText = await upRes.text().catch(() => '');
+                    console.warn(`PDF 第 ${pageNum} 頁截圖上傳失敗 (HTTP ${upRes.status}):`, errText);
+                    onProgress(`⚠️ 第 ${pageNum} 頁截圖上傳異常 (HTTP ${upRes.status})，繼續處理後續頁面...`);
+                  }
+                } catch (upErr) {
+                  console.warn('PDF page upload error:', upErr);
+                  onProgress(`⚠️ 第 ${pageNum} 頁截圖上傳失敗：${upErr.message}`);
+                }
+
+                extractedText += `\n### 第 ${pageNum} 頁流程與操作畫面：\n${pageText}\n\n![第 ${pageNum} 頁操作畫面](${imgUrl})\n\n`;
+              }
+            } catch (pdfErr) {
+              console.warn('PDF.js 解析異常，改用直傳模式：', pdfErr);
+              onProgress(`⚠️ PDF 頁面截圖解析異常 (${pdfErr.message || '未知錯誤'})，改用原檔直傳解析...`);
+            }
+          } else {
+            onProgress('⚠️ 瀏覽器尚未載入 PDF.js 拆圖引擎，改用原檔直傳解析...');
+          }
+
+          // 同步提供 inlineData 作為雙保險
+          const bytes = new Uint8Array(arrayBuffer);
+          let binaryStr = '';
+          const chunkSize = 8192;
+          for (let i = 0; i < bytes.length; i += chunkSize) {
+            binaryStr += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+          }
+          inlineData = {
+            mime_type: 'application/pdf',
+            data: btoa(binaryStr)
+          };
+        }
+        // 5. 單張圖片 (PNG, JPG, WEBP, GIF)
+        else if (['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) {
+          const arrayBuffer = await file.arrayBuffer();
+          const bytes = new Uint8Array(arrayBuffer);
+          let binaryStr = '';
+          const chunkSize = 8192;
+          for (let i = 0; i < bytes.length; i += chunkSize) {
+            binaryStr += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+          }
+          const base64Data = btoa(binaryStr);
+          const mimeMap = {
+            png: 'image/png',
+            jpg: 'image/jpeg',
+            jpeg: 'image/jpeg',
+            webp: 'image/webp',
+            gif: 'image/gif'
+          };
+          const mime = mimeMap[ext] || 'image/png';
+          const safeTitle = (title || file.name.replace(/\.[^/.]+$/, '')).replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, '_');
+          const finalImgName = `${safeTitle}_img.${ext}`;
+
+          try {
+            const upRes = await fetch(`${API_BASE}/upload`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                filename: finalImgName,
+                image: `data:${mime};base64,${base64Data}`
+              })
+            });
+            let imgUrl = `/api/materials_static/${encodeURIComponent(finalImgName)}`;
+            if (upRes.ok) {
+              const upJson = await upRes.json().catch(() => ({}));
+              if (upJson && upJson.url) imgUrl = upJson.url;
+              uploadedImages.push({ page: 1, filename: finalImgName, url: imgUrl });
+            }
+            extractedText = `\n![操作畫面](${imgUrl})\n`;
+          } catch (e) {}
+
+          inlineData = {
+            mime_type: mime,
+            data: base64Data
+          };
+        }
+        // 6. 純文字 / Markdown / CSV
+        else {
+          extractedText = await file.text();
+        }
+
+        onProgress('已送出！正在自動向 Google 取得最新可用 Gemini 模型深度理解與精煉 SOP...');
+
+        const finalTitle = title.trim() || filename.replace(/\.[^/.]+$/, '');
+        const res = await fetch(`${API_BASE}/convert_sop`, {
+          method: 'POST',
+          headers: getAiHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({
+            filename: filename,
+            title: finalTitle,
+            instruction: instruction,
+            extracted_text: extractedText,
+            inline_data: inlineData,
+            uploaded_images: uploadedImages
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok || data.error) {
+          throw new Error(data.error || 'AI 轉換失敗');
+        }
+
+        onProgress('轉換成功！正在更新教材目錄與排版...');
+        await fetchMaterials();
+        await loadMaterial(data.filename);
+        return data;
+      };
+
+      // 解析圖片路徑與判斷是否為實體圖片檔
+      const isRealImage = (src) => /\.(png|jpe?g|gif|webp|svg)($|\?)/i.test(src || '');
+
+      const resolveImageUrl = (rawSrc) => {
+        if (!rawSrc) return '';
+        let s = rawSrc.trim();
+        if (s.startsWith('http://') || s.startsWith('https://') || s.startsWith('data:')) {
+          return s;
+        }
+        let clean = s.replace(/^(\.\/|\/)/, '');
+        if (clean.startsWith('materials_static/')) {
+          clean = clean.replace(/^materials_static\//, '');
+        }
+        if (clean.startsWith('api/materials_static/')) {
+          clean = clean.replace(/^api\/materials_static\//, '');
+        }
+        let safe = encodeURIComponent(decodeURIComponent(clean));
+        return `/api/materials_static/${safe}`;
+      };
+
+      // 自訂 Marked 渲染器
+      const renderer = new marked.Renderer();
+      renderer.image = function(href, title, text) {
+        let src = typeof href === 'object' && href !== null ? href.href : href;
+        let altText = typeof href === 'object' && href !== null ? (href.text || href.title || '') : (text || title || '');
+        if (!src) return '';
+
+        // 如果不是標準圖片檔案副檔名，渲染為 SOP 操作畫面提示卡片
+        if (!isRealImage(src)) {
+          let hint = altText || decodeURIComponent(src);
+          return `
+            <div class="my-4 p-4 rounded-xl border border-dashed border-blue-200 bg-blue-50/70 flex items-center gap-3 text-blue-900 text-xs shadow-2xs">
+              <span class="text-xl">📸</span>
+              <div>
+                <span class="font-bold text-blue-800">【操作畫面提示】</span>
+                <span class="text-slate-700">${hint}</span>
+              </div>
+            </div>
+          `;
+        }
+
+        const resolved = resolveImageUrl(src);
+        return `
+          <div class="my-4 inline-block max-w-full">
+            <div class="overflow-hidden rounded-xl border border-slate-200 shadow-xs hover:shadow-md transition-all group bg-slate-50">
+              <img 
+                src="${resolved}" 
+                alt="${altText}" 
+                loading="lazy" 
+                class="max-w-full h-auto block cursor-zoom-in transition-transform duration-300 group-hover:scale-[1.01]" 
+              />
+            </div>
+            ${altText ? `<div class="text-[11px] text-slate-400 mt-1 text-center font-mono">${altText}</div>` : ''}
+          </div>
+        `;
+      };
+      marked.use({ renderer });
+
+      // 渲染 Markdown HTML 並附加標註按鈕
+      const renderMarkdown = () => {
+        let md = content || '';
+        const activeFile = currentFile || '';
+        let fileTitle = activeFile.replace(/\.[^/.]+$/, '');
+        if (!fileTitle) {
+          const firstH1 = (content || '').match(/^#\s+(.+)$/m);
+          if (firstH1) fileTitle = firstH1[1].trim();
+        }
+        const safePrefix = fileTitle.replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, '_');
+
+        // 1. 自動修正任何包含「圖 X」或全形/半形空白之未規範圖片標籤，將其精準映射至對應真實截圖
+        md = md.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (match, alt, target) => {
+          let t = target.trim();
+          // 若已經是合法的標準圖片檔名或網址 (且不以「圖」開頭)，必須 100% 完整保留原始圖片！
+          if (/\.(png|jpe?g|gif|webp|svg)($|\?)/i.test(t) && !t.startsWith('圖')) {
+            return match;
+          }
+
+          // 搜尋圖號（支援半形空白、全形空白、例如「圖 1」、「圖 5　A07...」、「圖10」）
+          const figMatch = t.match(/圖\s*(\d+)/) || alt.match(/圖\s*(\d+)/);
+          if (figMatch) {
+            const num = figMatch[1];
+            const realImg = `${safePrefix ? safePrefix + '_' : ''}img_${num}.png`;
+            return `\n\n![${alt}](/api/materials_static/${encodeURIComponent(realImg)})\n\n`;
+          }
+
+          // 若為含有副檔名但有空格的檔名，URL 編碼後保留圖片
+          if (/\.(png|jpe?g|gif|webp|svg)($|\?)/i.test(t)) {
+            return `\n\n![${alt}](${encodeURI(t)})\n\n`;
+          }
+
+          // 若完全不是圖片副檔名（純中文說明文字提示），才轉為操作提示卡
+          return `\n\n<div class="my-4 p-4 rounded-xl border border-dashed border-blue-200 bg-blue-50/70 flex items-center gap-3 text-blue-900 text-xs shadow-2xs"><span class="text-xl">📸</span><div><span class="font-bold text-blue-800">【操作畫面】</span><span class="text-slate-700">${alt || t}</span></div></div>\n\n`;
+        });
+
+        let rawHtml = marked.parse(md);
+        // 正規化任何可能遺漏的 <img> 標籤 src
+        rawHtml = rawHtml.replace(/<img\s+([^>]*?)src=["']([^"']+)["']([^>]*?)>/gi, (match, prefix, src, suffix) => {
+          if (!src.startsWith('http://') && !src.startsWith('https://') && !src.startsWith('data:') && !src.startsWith('/api/materials_static/')) {
+            const resolved = resolveImageUrl(src);
+            return `<img ${prefix}src="${resolved}"${suffix}>`;
+          }
+          return match;
+        });
+        rawHtml = DOMPurify.sanitize(rawHtml, {
+          ADD_ATTR: ['loading']
+        });
+        return { __html: rawHtml };
+      };
+
+      // 自動攔截文章內的 img 點擊
+      const handleArticleClick = (e) => {
+        const target = e.target;
+        if (target.tagName === 'IMG') {
+          const src = target.getAttribute('src');
+          if (e.altKey || isAdmin) {
+            // 管理員按住 Alt 或點擊時詢問是否標註
+            setAnnotatingSrc(src);
+          } else {
+            setLightboxSrc(src);
+          }
+        }
+      };
+
+      const filteredMaterials = materials.filter(m => m.toLowerCase().includes(searchQuery.toLowerCase()));
+
+      return (
+        <div className="flex flex-col h-screen select-text">
+          {/* PWA 頂部安裝橫幅 */}
+          {showInstallBanner && sessionStorage.getItem('pwa_banner_dismissed') !== '1' && (
+            <div className="bg-gradient-to-r from-blue-600 to-indigo-700 text-white px-4 py-2 flex items-center justify-between shadow-md shrink-0 z-50">
+              <div className="flex items-center gap-2 text-sm font-medium">
+                <span className="text-xl">📱</span>
+                <span>發現您正在使用瀏覽器，可一鍵安裝為「獨立 App」享受離線與全螢幕體驗！</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button 
+                  onClick={handleInstallApp}
+                  className="px-3 py-1 bg-white text-blue-700 font-bold text-xs rounded-lg shadow hover:bg-blue-50 transition cursor-pointer"
+                >
+                  立即安裝
+                </button>
+                <button 
+                  onClick={() => {
+                    sessionStorage.setItem('pwa_banner_dismissed', '1');
+                    setShowInstallBanner(false);
+                  }}
+                  className="px-2.5 py-1 bg-white/15 hover:bg-white/25 text-white font-semibold text-xs rounded-lg border border-white/30 transition cursor-pointer"
+                >
+                  稍後
+                </button>
+                <button 
+                  onClick={() => {
+                    sessionStorage.setItem('pwa_banner_dismissed', '1');
+                    setShowInstallBanner(false);
+                  }}
+                  className="text-white/80 hover:text-white text-xs px-2 py-1 cursor-pointer"
+                  title="關閉提示"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* 頂部導航列 */}
+          <header className="h-14 bg-white border-b border-slate-200 px-5 flex items-center justify-between shrink-0 shadow-xs z-30">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-black text-base shadow-sm">
+                🎓
+              </div>
+              <div>
+                <h1 className="text-base font-extrabold text-slate-800 tracking-tight flex items-center gap-2">
+                  <span>企業教育訓練平台</span>
+                  <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded-full uppercase">PWA 邊緣版</span>
+                  <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-300 text-[10px] font-extrabold rounded-md shadow-2xs font-mono">v2.7.5 (2026.12.23)</span>
+                </h1>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button 
+                onClick={handleOpenSopModal}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-700 hover:to-indigo-800 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer"
+                title="上傳 PDF、Word、PPT、Excel 或截圖，由 Gemini AI 自動分析並生成教材"
+              >
+                <span>🚀 上傳SOP生成教材</span>
+              </button>
+
+              {isAdmin && (
+                <>
+                  <button
+                    onClick={handleOpenEditor}
+                    disabled={!currentFile}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold transition shadow-xs disabled:opacity-40 cursor-pointer"
+                    title="線上編輯目前教材的 Markdown 原始碼"
+                  >
+                    <span>✏️ 編輯教材</span>
+                  </button>
+                  <button 
+                    onClick={handleGenerateImage}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold transition shadow-xs"
+                    title="使用 Gemini 繪製教材插圖"
+                  >
+                    <span>✨ AI 生圖</span>
+                  </button>
+                  <label className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-xs cursor-pointer">
+                    <span>📤 上傳圖片</span>
+                    <input type="file" accept="image/*" onChange={handleUploadImage} className="hidden" />
+                  </label>
+                </>
+              )}
+
+              <button
+                onClick={() => setShowApiKeyModal(true)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 border ${
+                  userApiKey
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
+                    : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                }`}
+                title="設定個人 Gemini API Key（留空則使用系統預設金鑰）"
+              >
+                <span>{userApiKey ? '🔑 個人金鑰' : '🔑 AI 金鑰'}</span>
+              </button>
+
+              <button
+                onClick={handleAdminToggle}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
+                  isAdmin ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                <span>{isAdmin ? '🛡️ Admin (已登入)' : '🔒 管理員登入'}</span>
+              </button>
+
+              <button
+                onClick={() => setChatOpen(!chatOpen)}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition shadow-xs"
+              >
+                <span>💬 AI 助教</span>
+              </button>
+            </div>
+          </header>
+
+          {/* 主工作區 (左欄清單 + 中間內容 + 右側 AI 抽屜) */}
+          <div className="flex-1 flex overflow-hidden relative">
+            {/* 左側：教材目錄 */}
+            <aside className="w-72 bg-white border-r border-slate-200 flex flex-col shrink-0">
+              <div className="p-3 border-b border-slate-100 flex flex-col gap-2">
+                <input
+                  type="text"
+                  placeholder="🔍 搜尋教材關鍵字..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full px-3 py-1.5 text-xs bg-slate-100 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500"
+                />
+                <button
+                  onClick={handleOpenSopModal}
+                  className="w-full py-1.5 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
+                  title="上傳 SOP / 操作手冊並透過 AI 轉換"
+                >
+                  <span>📑 上傳 SOP / 文件轉換新教材</span>
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-2 space-y-1">
+                {filteredMaterials.map((file) => {
+                  const isActive = currentFile === file;
+                  const displayName = file.replace(/\.(md|txt)$/i, '');
+                  return (
+                    <div
+                      key={file}
+                      onClick={() => loadMaterial(file)}
+                      className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition flex items-center justify-between group cursor-pointer ${
+                        isActive 
+                          ? 'bg-blue-50 text-blue-700 font-bold border-l-4 border-blue-600' 
+                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      }`}
+                    >
+                      <span className="truncate pr-2">{displayName}</span>
+                      <div className="flex items-center gap-1">
+                        {isAdmin && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteMaterial(file);
+                            }}
+                            title="刪除此教材"
+                            className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-400 hover:text-rose-600 transition text-xs"
+                          >
+                            🗑️
+                          </button>
+                        )}
+                        <span className="text-[10px] text-slate-400">›</span>
+                      </div>
+                    </div>
+                  );
+                })}
+                {filteredMaterials.length === 0 && (
+                  <div className="text-center py-8 text-slate-400 text-xs">
+                    尚無教材或無搜尋結果
+                  </div>
+                )}
+              </div>
+
+              <div className="p-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
+                <span>共 {materials.length} 篇雲端教材</span>
+                <span className="text-emerald-700 font-mono text-[10px] font-semibold">● v2.7.5 線上版</span>
+              </div>
+            </aside>
+
+            {/* 中間：教材閱覽區 */}
+            <main 
+              onClick={handleArticleClick}
+              className="flex-1 bg-white overflow-y-auto p-8 lg:p-12 relative"
+            >
+              {loading && (
+                <div className="absolute inset-0 bg-white/70 backdrop-blur-xs flex items-center justify-center z-20">
+                  <div className="animate-spin rounded-full h-8 w-8 border-3 border-blue-600 border-t-transparent"></div>
+                </div>
+              )}
+
+              <div className="max-w-4xl mx-auto">
+                <div className="mb-4 flex items-center justify-between pb-3 border-b border-slate-100">
+                  <div className="text-xs text-slate-400">
+                    目前檔案：<span className="font-mono text-slate-600">{currentFile}</span>
+                  </div>
+                  {isAdmin && (
+                    <div className="text-xs text-blue-600 bg-blue-50 px-2.5 py-1 rounded-md font-medium">
+                      💡 提示：點擊教材中任何圖片可直接開啟「圖片標註修改器」
+                    </div>
+                  )}
+                </div>
+
+                <article 
+                  className="markdown-body"
+                  dangerouslySetInnerHTML={renderMarkdown()} 
+                  onClick={handleArticleClick}
+                  onErrorCapture={(e) => {
+                    if (e.target.tagName === 'IMG') {
+                      const img = e.target;
+                      if (!img.dataset.triedFallback) {
+                        img.dataset.triedFallback = '1';
+                        const currentSrc = img.getAttribute('src') || '';
+                        const filename = currentSrc.split('/').pop();
+                        if (filename.endsWith('.png')) {
+                          img.src = `/api/materials_static/${filename.replace(/\.png$/, '.jpg')}`;
+                          return;
+                        } else if (filename.endsWith('.jpg')) {
+                          img.src = `/api/materials_static/${filename.replace(/\.jpg$/, '.png')}`;
+                          return;
+                        }
+                        img.src = `/api/materials_static/${filename}`;
+                      } else if (!img.dataset.turnedToCard) {
+                        img.dataset.turnedToCard = '1';
+                        const alt = img.getAttribute('alt') || '系統操作畫面截圖';
+                        const card = document.createElement('div');
+                        card.className = "my-4 p-4 rounded-xl border border-dashed border-blue-200 bg-blue-50/70 flex items-center gap-3 text-blue-900 text-xs shadow-2xs";
+                        card.innerHTML = `<span class="text-xl">📸</span><div><span class="font-bold text-blue-800">【操作畫面】</span><span class="text-slate-700">${alt}</span></div>`;
+                        img.replaceWith(card);
+                      }
+                    }
+                  }}
+                />
+              </div>
+            </main>
+
+            {/* 右側：AI 智能助教抽屜 */}
+            {chatOpen && (
+              <aside className="w-84 lg:w-96 bg-white border-l border-slate-200 flex flex-col shrink-0 shadow-lg z-30">
+                <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg">🤖</span>
+                    <div>
+                      <h3 className="text-xs font-bold text-slate-800">AI 智能內訓助教</h3>
+                      <p className="text-[10px] text-slate-500">基於最新 Gemini 3.5 Flash 邊緣即時串流運作</p>
+                    </div>
+                  </div>
+                  <button 
+                    onClick={() => setChatOpen(false)}
+                    className="text-slate-400 hover:text-slate-600 p-1 text-sm font-bold"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/50">
+                  {messages.map((m, idx) => (
+                    <div 
+                      key={idx} 
+                      className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
+                    >
+                      <div className={`max-w-[90%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed shadow-2xs ${
+                        m.role === 'user' 
+                          ? 'bg-blue-600 text-white rounded-br-xs' 
+                          : 'bg-white border border-slate-200 text-slate-700 rounded-bl-xs'
+                      }`}>
+                        {m.text || (aiStreaming && idx === messages.length - 1 ? 'AI 正在思索整理中...' : '')}
+                      </div>
+                    </div>
+                  ))}
+                  <div ref={chatEndRef} />
+                </div>
+
+                <form onSubmit={handleSendMessage} className="p-3 bg-white border-t border-slate-200 flex gap-2">
+                  <input
+                    type="text"
+                    value={inputMsg}
+                    onChange={(e) => setInputMsg(e.target.value)}
+                    placeholder="輸入對本篇教材的問題..."
+                    disabled={aiStreaming}
+                    className="flex-1 px-3 py-1.5 text-xs bg-slate-100 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 disabled:opacity-50"
+                  />
+                  <button
+                    type="submit"
+                    disabled={aiStreaming || !inputMsg.trim()}
+                    className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition disabled:opacity-40"
+                  >
+                    發送
+                  </button>
+                </form>
+              </aside>
+            )}
+          </div>
+
+          {/* 圖片 Lightbox 放大預覽 */}
+          {lightboxSrc && (
+            <div 
+              onClick={() => setLightboxSrc(null)}
+              className="fixed inset-0 bg-black/85 backdrop-blur-xs flex items-center justify-center p-4 z-50 cursor-zoom-out"
+            >
+              <img 
+                src={lightboxSrc} 
+                alt="放大檢視" 
+                className="max-w-[92vw] max-h-[92vh] object-contain rounded-lg shadow-2xl"
+              />
+            </div>
+          )}
+
+          {/* 圖片加框標註編輯器 Modal */}
+          {annotatingSrc && (
+            <ImageAnnotatorModal 
+              imageSrc={annotatingSrc}
+              onClose={() => setAnnotatingSrc(null)}
+              onSaveSuccess={(newUrl) => {
+                // 替換教材內容中的圖片網址
+                setContent(prev => prev.replace(annotatingSrc, newUrl));
+                setAnnotatingSrc(null);
+                alert('圖片標註已成功儲存至 R2 雲端並更新至教材中！');
+              }}
+            />
+          )}
+
+          {/* 上傳 SOP 透過 AI 轉換教材 Modal */}
+          <SopUploadModal 
+            isOpen={showSopModal}
+            onClose={() => setShowSopModal(false)}
+            onSubmit={handleSopSubmit}
+          />
+
+          {/* 個人 Gemini API Key 設定 Modal */}
+          <ApiKeyModal
+            isOpen={showApiKeyModal}
+            initialKey={userApiKey}
+            onClose={() => setShowApiKeyModal(false)}
+            onSave={(newKey) => {
+              const cleaned = newKey.trim();
+              setUserApiKey(cleaned);
+              try {
+                if (cleaned) {
+                  localStorage.setItem(USER_API_KEY_STORAGE_KEY, cleaned);
+                } else {
+                  localStorage.removeItem(USER_API_KEY_STORAGE_KEY);
+                }
+              } catch (_) {}
+              setShowApiKeyModal(false);
+            }}
+          />
+
+          {/* 管理員線上 Markdown 編輯器 Modal */}
+          {showEditorModal && (
+            <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+              <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden">
+                <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-lg">✏️</span>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-slate-800 truncate">線上編輯教材：{currentFile}</h3>
+                      <p className="text-[11px] text-slate-500">儲存後將同步寫入 Cloudflare R2 與 D1 資料庫</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setEditDraft(prev => sanitizeMermaidBlocksInMarkdown(prev))}
+                      className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition cursor-pointer"
+                      title="自動為 Mermaid 流程圖節點補上雙引號，修復括號語法錯誤"
+                    >
+                      🧹 一鍵修正流程圖語法
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowEditorModal(false)}
+                      disabled={savingEdit}
+                      className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold transition cursor-pointer"
+                    >
+                      取消
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveEditor}
+                      disabled={savingEdit}
+                      className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
+                    >
+                      {savingEdit ? '儲存中...' : '💾 儲存並同步雲端'}
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  value={editDraft}
+                  onChange={(e) => setEditDraft(e.target.value)}
+                  spellCheck={false}
+                  className="flex-1 w-full p-5 font-mono text-xs leading-relaxed text-slate-800 bg-slate-50/40 focus:outline-none resize-none"
+                  placeholder="請輸入 Markdown 教材內容..."
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // 個人 Gemini API Key 設定與即時測試 Modal（留空即自動使用系統預設）
+    function ApiKeyModal({ isOpen, initialKey, onClose, onSave }) {
+      const [keyInput, setKeyInput] = useState(initialKey || '');
+      const [showPlain, setShowPlain] = useState(false);
+      const [testing, setTesting] = useState(false);
+      const [testResult, setTestResult] = useState(null);
+
+      useEffect(() => {
+        if (isOpen) {
+          setKeyInput(initialKey || '');
+          setTestResult(null);
+        }
+      }, [isOpen, initialKey]);
+
+      if (!isOpen) return null;
+
+      const handleTestKey = async () => {
+        setTesting(true);
+        setTestResult(null);
+        try {
+          const headers = {};
+          const trimmed = keyInput.trim();
+          if (trimmed) headers['X-User-Gemini-Key'] = trimmed;
+          const res = await fetch(`${API_BASE}/models?refresh=1`, { headers, cache: 'no-store' });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            setTestResult({ ok: false, message: data.error || `HTTP ${res.status}` });
+          } else {
+            setTestResult({
+              ok: true,
+              keySource: data.keySource,
+              textDynamic: data.textDynamic,
+              textModels: data.textModels || [],
+              imagenModels: data.imagenModels || [],
+              geminiImageModels: data.geminiImageModels || [],
+              listError: data.listError
+            });
+          }
+        } catch (err) {
+          setTestResult({ ok: false, message: err.message });
+        } finally {
+          setTesting(false);
+        }
+      };
+
+      return (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200">
+            <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-lg">🔑</span>
+                <div>
+                  <h3 className="text-sm font-bold">個人 Gemini API Key 設定</h3>
+                  <p className="text-[11px] text-slate-300">留空即自動使用系統預設公用金鑰</p>
+                </div>
+              </div>
+              <button onClick={onClose} className="text-slate-400 hover:text-white text-lg px-2">✕</button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="text-xs text-slate-600 bg-blue-50 border border-blue-200 rounded-lg p-3 leading-relaxed">
+                <div className="font-bold text-blue-800 mb-1">💡 使用說明</div>
+                <ul className="list-disc pl-4 space-y-0.5">
+                  <li><strong>未填寫（留空）</strong>：自動使用公司系統預設的公用 Gemini API Key。</li>
+                  <li><strong>填入個人金鑰</strong>：AI 助教、SOP 轉教材與 AI 生圖皆優先使用您的個人金鑰（支援單組或多組逗號分隔）。</li>
+                  <li><strong>隱私安全</strong>：個人金鑰只儲存在您目前這台電腦的瀏覽器本機，不會存進共用資料庫，也不會分享給其他人。</li>
+                </ul>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-bold text-slate-700">Gemini API Key（選填）</label>
+                  <a
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] text-blue-600 hover:underline font-medium"
+                  >
+                    ↗ 前往 Google AI Studio 免費申請
+                  </a>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type={showPlain ? 'text' : 'password'}
+                    value={keyInput}
+                    onChange={e => setKeyInput(e.target.value)}
+                    placeholder="留空 = 使用系統預設；或貼上 AIza... / AQ...."
+                    className="flex-1 px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPlain(v => !v)}
+                    className="px-3 py-2 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg border border-slate-200"
+                    title={showPlain ? '隱藏金鑰' : '顯示金鑰'}
+                  >
+                    {showPlain ? '🙈' : '👁️'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleTestKey}
+                  disabled={testing}
+                  className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold disabled:opacity-50"
+                >
+                  {testing ? '🔄 連線 Google 查詢中...' : '🧪 測試連線並抓取最新模型'}
+                </button>
+                {keyInput && (
+                  <button
+                    type="button"
+                    onClick={() => { setKeyInput(''); setTestResult(null); }}
+                    className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs font-medium"
+                  >
+                    ↺ 清空並改用系統預設
+                  </button>
+                )}
+              </div>
+
+              {testResult && (
+                <div className={`p-3 rounded-lg border text-xs ${testResult.ok && testResult.textDynamic ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+                  {!testResult.ok ? (
+                    <div className="font-bold text-red-700">❌ 連線失敗：{testResult.message}</div>
+                  ) : (
+                    <div className="space-y-1">
+                      <div className="font-bold">
+                        {testResult.textDynamic ? '✅ 連線成功！' : '⚠️ 金鑰查詢模型清單失敗（已退回保底清單）：'}
+                        <span className="ml-1 font-normal">
+                          （來源：{testResult.keySource === 'custom' ? '您輸入的個人金鑰' : '系統預設金鑰'}）
+                        </span>
+                      </div>
+                      {testResult.listError && (
+                        <div className="text-red-700 break-all">錯誤詳情：{testResult.listError}</div>
+                      )}
+                      <div className="text-[11px] text-slate-700 break-all">
+                        <strong>最新文字模型順位：</strong>{testResult.textModels.slice(0, 5).join(' → ')}
+                      </div>
+                      <div className="text-[11px] text-slate-700 break-all">
+                        <strong>最新生圖模型：</strong>{[...testResult.imagenModels.slice(0, 2), ...testResult.geminiImageModels.slice(0, 2)].join(', ')}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-medium"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={() => onSave(keyInput)}
+                className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-xs"
+              >
+                {keyInput.trim() ? '💾 儲存個人金鑰' : '💾 使用系統預設'}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // 上傳 SOP 透過 AI 轉換教材 Modal 組件
+    function SopUploadModal({ isOpen, onClose, onSubmit }) {
+      const [file, setFile] = useState(null);
+      const [title, setTitle] = useState('');
+      const [instruction, setInstruction] = useState('');
+      const [statusMsg, setStatusMsg] = useState('');
+      const [isProcessing, setIsProcessing] = useState(false);
+      const [dragOver, setDragOver] = useState(false);
+      const fileInputRef = useRef(null);
+
+      if (!isOpen) return null;
+
+      const handleFileChange = (selectedFile) => {
+        if (!selectedFile) return;
+        setFile(selectedFile);
+        if (!title) {
+          const autoTitle = selectedFile.name.replace(/\.[^/.]+$/, '');
+          setTitle(autoTitle);
+        }
+      };
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (!file) {
+          alert('請先選擇要轉換的 SOP 或手冊檔案！');
+          return;
+        }
+        setIsProcessing(true);
+        setStatusMsg('正在初始化檔案解析環境...');
+        try {
+          const result = await onSubmit({
+            file,
+            title: title || file.name.replace(/\.[^/.]+$/, ''),
+            instruction,
+            onProgress: (msg) => setStatusMsg(msg)
+          });
+          alert(`🎉 恭喜！SOP「${result.title}」已成功由 Gemini AI 提煉並轉換為完整教育訓練教材！`);
+          onClose();
+        } catch (err) {
+          alert(`❌ 轉換失敗：${err.message}`);
+        } finally {
+          setIsProcessing(false);
+          setStatusMsg('');
+        }
+      };
+
+      return (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-100 flex flex-col animate-in zoom-in-95 duration-200">
+            {/* 標題列 */}
+            <div className="p-4 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-xl">📑</span>
+                <div>
+                  <h3 className="text-sm font-bold">上傳 SOP 透過 AI 自動轉換教材</h3>
+                  <p className="text-[10px] text-blue-100 flex items-center gap-1.5 mt-0.5">
+                    <span>⚡ 核心引擎：Google 最新 Gemini 3.8 Flash (自動階梯降級)</span>
+                    <span>·</span>
+                    <span>自動萃取內嵌圖</span>
+                  </p>
+                </div>
+              </div>
+              {!isProcessing && (
+                <button onClick={onClose} className="text-white/80 hover:text-white p-1 text-sm font-bold">✕</button>
+              )}
+            </div>
+
+            {/* 表單內容 */}
+            <form onSubmit={handleSubmit} className="p-5 space-y-4">
+              {/* 拖曳上傳區 */}
+              <div
+                onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  if (e.dataTransfer.files?.[0]) handleFileChange(e.dataTransfer.files[0]);
+                }}
+                onClick={() => fileInputRef.current?.click()}
+                className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition ${
+                  dragOver ? 'border-blue-500 bg-blue-50' : 'border-slate-300 hover:border-blue-400 bg-slate-50/60'
+                }`}
+              >
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={(e) => handleFileChange(e.target.files?.[0])}
+                  accept=".pdf,.docx,.doc,.pptx,.ppt,.xlsx,.xls,.png,.jpg,.jpeg,.webp,.txt,.md,.csv"
+                  className="hidden"
+                />
+                <div className="flex flex-col items-center gap-2">
+                  <span className="text-3xl">{file ? '📄' : '📤'}</span>
+                  {file ? (
+                    <div>
+                      <p className="text-xs font-bold text-slate-800">{file.name}</p>
+                      <p className="text-[10px] text-slate-400 font-mono">{(file.size / 1024).toFixed(1)} KB</p>
+                    </div>
+                  ) : (
+                    <div>
+                      <p className="text-xs font-bold text-slate-700">點擊選取或拖曳 SOP 檔案至此</p>
+                      <p className="text-[10px] text-slate-400 mt-1">
+                        支援 PDF · Word (.docx) · PPT (.pptx) · Excel (.xlsx) · 圖片 · 純文字
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* 格式標籤 */}
+              <div className="flex flex-wrap gap-1.5 text-[10px] text-slate-500">
+                <span className="px-2 py-0.5 bg-rose-50 text-rose-700 border border-rose-200 rounded">📕 PDF文件</span>
+                <span className="px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded">📘 Word說明書</span>
+                <span className="px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded">📙 PPT簡報</span>
+                <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded">📗 Excel表單</span>
+                <span className="px-2 py-0.5 bg-purple-50 text-purple-700 border border-purple-200 rounded">🖼️ 流程圖截圖</span>
+              </div>
+
+              {/* 教材名稱 */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  教材名稱 / 單元標題 <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="例如：BPM一般費用報銷單操作流程"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              {/* 補充自訂要求 */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  AI 提煉強化指示 <span className="text-slate-400 font-normal">(選填)</span>
+                </label>
+                <textarea
+                  rows="2"
+                  placeholder="例如：請著重開關安全順序，並將異常排除步驟以表格整理..."
+                  value={instruction}
+                  onChange={(e) => setInstruction(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 resize-none"
+                />
+              </div>
+
+              {/* 處理中進度狀態 */}
+              {isProcessing && (
+                <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl flex items-center gap-3">
+                  <div className="animate-spin rounded-full h-5 w-5 border-2 border-blue-600 border-t-transparent shrink-0"></div>
+                  <div className="flex-1">
+                    <p className="text-xs font-bold text-blue-800">AI 正在深度解析與製作教材中...</p>
+                    <p className="text-[11px] text-blue-600 mt-0.5">{statusMsg || '請稍候...'}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* 按鈕列 */}
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={isProcessing}
+                  onClick={onClose}
+                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition"
+                >
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  disabled={isProcessing || !file}
+                  className="px-5 py-2 text-xs font-bold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-lg shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
+                >
+                  {isProcessing ? 'AI 提煉中...' : '🚀 開始 AI 深度提煉與轉換'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // 圖片加框標註畫布組件（支援預設/自訂重點印章工具、文字、復原與即時預覽）
+    const CUSTOM_STAMPS_STORAGE_KEY = 'edu_custom_stamp_presets_v1';
+    const STAMP_THEMES = [
+      { name: '紅', bg: '#fee2e2', border: '#ef4444', text: '#991b1b' },
+      { name: '綠', bg: '#dcfce7', border: '#10b981', text: '#166534' },
+      { name: '黃', bg: '#fef08a', border: '#eab308', text: '#854d0e' },
+      { name: '藍', bg: '#dbeafe', border: '#3b82f6', text: '#1e40af' },
+      { name: '橘', bg: '#ffedd5', border: '#f97316', text: '#9a3412' },
+      { name: '紫', bg: '#f3e8ff', border: '#8b5cf6', text: '#6b21a8' },
+      { name: '白紅', bg: '#ffffff', border: '#ef4444', text: '#dc2626' }
+    ];
+    const STAMP_EMOJIS = ['❗', '✔️', '⚠️', '📌', '🔑', '💡', '⛔', '★', '👉', '📎', ''];
+
+    function drawRoundedRectPath(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + w - radius, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+      ctx.lineTo(x + w, y + h - radius);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      ctx.lineTo(x + radius, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+
+    function ImageAnnotatorModal({ imageSrc, onClose, onSaveSuccess }) {
+      const canvasRef = useRef(null);
+      const [tool, setTool] = useState('rect'); // 'rect', 'badge', 'warning', 'text'
+      const [color, setColor] = useState('#ef4444');
+      const [badgeNum, setBadgeNum] = useState(1);
+      const [customText, setCustomText] = useState('重要欄位');
+      const [shapes, setShapes] = useState([]);
+      const [drawing, setDrawing] = useState(false);
+      const [startPos, setStartPos] = useState({ x: 0, y: 0 });
+      const [saving, setSaving] = useState(false);
+      const [imgEl, setImgEl] = useState(null);
+
+      // 預設 + 人員自訂標籤印章工具（Cloudflare D1 全員雲端共用 + localStorage 離線秒開快取）
+      const [customStamps, setCustomStamps] = useState(() => {
+        try {
+          const saved = localStorage.getItem(CUSTOM_STAMPS_STORAGE_KEY);
+          return saved ? JSON.parse(saved) : [];
+        } catch (_) {
+          return [];
+        }
+      });
+      const [stampSyncStatus, setStampSyncStatus] = useState('syncing'); // 'syncing' | 'synced' | 'offline'
+      const allStamps = [...WARNING_PRESETS, ...customStamps];
+      const [activeStamp, setActiveStamp] = useState(WARNING_PRESETS[1]); // 預設選中「❗ 重要」
+      const [showAddStamp, setShowAddStamp] = useState(false);
+      const [newStampEmoji, setNewStampEmoji] = useState('📌');
+      const [newStampText, setNewStampText] = useState('');
+      const [newStampThemeIdx, setNewStampThemeIdx] = useState(0);
+
+      // 開啟標註視窗時，與 Cloudflare D1 同步全公司共用自訂標籤
+      useEffect(() => {
+        let cancelled = false;
+        (async () => {
+          try {
+            const res = await fetch(`${API_BASE}/stamps`, { cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            if (!cancelled && data.ok && Array.isArray(data.stamps)) {
+              const cloudStamps = data.stamps;
+              // 若本機曾建過尚未同步的標籤，自動補傳上雲端 D1
+              let localOnly = [];
+              try {
+                const localSaved = JSON.parse(localStorage.getItem(CUSTOM_STAMPS_STORAGE_KEY) || '[]');
+                const cloudIds = new Set(cloudStamps.map(s => s.id));
+                localOnly = localSaved.filter(s => s && s.id && !cloudIds.has(s.id));
+              } catch (_) {}
+
+              if (localOnly.length > 0) {
+                for (const item of localOnly) {
+                  try {
+                    await fetch(`${API_BASE}/stamps`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify(item)
+                    });
+                  } catch (_) {}
+                }
+              }
+
+              const merged = [...cloudStamps, ...localOnly];
+              setCustomStamps(merged);
+              try {
+                localStorage.setItem(CUSTOM_STAMPS_STORAGE_KEY, JSON.stringify(merged));
+              } catch (_) {}
+              setStampSyncStatus('synced');
+            }
+          } catch (_) {
+            if (!cancelled) setStampSyncStatus('offline');
+          }
+        })();
+        return () => { cancelled = true; };
+      }, []);
+
+      const handleCreateCustomStamp = async (e) => {
+        e?.preventDefault();
+        const trimmed = newStampText.trim();
+        if (!trimmed) return;
+        const theme = STAMP_THEMES[newStampThemeIdx] || STAMP_THEMES[0];
+        const label = newStampEmoji ? `${newStampEmoji} ${trimmed}` : trimmed;
+        const newPreset = {
+          id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          label,
+          bg: theme.bg,
+          border: theme.border,
+          text: theme.text,
+          custom: true
+        };
+        const nextList = [...customStamps, newPreset];
+        setCustomStamps(nextList);
+        try {
+          localStorage.setItem(CUSTOM_STAMPS_STORAGE_KEY, JSON.stringify(nextList));
+        } catch (_) {}
+        setActiveStamp(newPreset);
+        setTool('warning');
+        setNewStampText('');
+        setShowAddStamp(false);
+
+        // 非同步寫入 Cloudflare D1 讓全公司跨機共用
+        try {
+          const res = await fetch(`${API_BASE}/stamps`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newPreset)
+          });
+          if (res.ok) setStampSyncStatus('synced');
+        } catch (_) {
+          setStampSyncStatus('offline');
+        }
+      };
+
+      const handleDeleteCustomStamp = async (id, e) => {
+        e.stopPropagation();
+        const nextList = customStamps.filter(item => item.id !== id);
+        setCustomStamps(nextList);
+        try {
+          localStorage.setItem(CUSTOM_STAMPS_STORAGE_KEY, JSON.stringify(nextList));
+        } catch (_) {}
+        if (activeStamp && activeStamp.id === id) {
+          setActiveStamp(WARNING_PRESETS[1]);
+        }
+
+        try {
+          await fetch(`${API_BASE}/stamps?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+        } catch (_) {}
+      };
+
+      useEffect(() => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          setImgEl(img);
+          const cvs = canvasRef.current;
+          if (cvs) {
+            cvs.width = img.naturalWidth;
+            cvs.height = img.naturalHeight;
+            redraw(img, []);
+          }
+        };
+        img.src = imageSrc;
+      }, [imageSrc]);
+
+      const redraw = (img, shapeList, previewRect = null) => {
+        const cvs = canvasRef.current;
+        if (!cvs || !img) return;
+        const ctx = cvs.getContext('2d');
+        ctx.clearRect(0, 0, cvs.width, cvs.height);
+        ctx.drawImage(img, 0, 0);
+
+        const drawOne = (s) => {
+          ctx.save();
+          ctx.strokeStyle = s.color || '#ef4444';
+          ctx.fillStyle = s.color || '#ef4444';
+          ctx.lineWidth = 4;
+
+          if (s.type === 'rect') {
+            ctx.strokeRect(s.x, s.y, s.w, s.h);
+          } else if (s.type === 'badge') {
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, 18, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 16px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(s.num), s.x, s.y + 0.5);
+          } else if (s.type === 'warning') {
+            const label = s.text || '⚠️ 注意';
+            ctx.font = 'bold 15px "Microsoft JhengHei", "Noto Sans TC", sans-serif';
+            const textWidth = ctx.measureText(label).width;
+            const w = Math.max(82, Math.ceil(textWidth + 24));
+            const h = 32;
+            const bx = s.x - w / 2;
+            const by = s.y - h / 2;
+
+            ctx.shadowColor = 'rgba(0,0,0,0.18)';
+            ctx.shadowBlur = 4;
+            ctx.shadowOffsetY = 2;
+            ctx.fillStyle = s.bg || '#fef08a';
+            drawRoundedRectPath(ctx, bx, by, w, h, 8);
+            ctx.fill();
+
+            ctx.shadowColor = 'transparent';
+            ctx.strokeStyle = s.border || '#eab308';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            ctx.fillStyle = s.textColor || '#854d0e';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, s.x, s.y + 0.5);
+          } else if (s.type === 'text') {
+            ctx.font = 'bold 20px "Microsoft JhengHei", "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+            ctx.strokeText(s.text, s.x, s.y);
+            ctx.fillStyle = s.color || '#ef4444';
+            ctx.fillText(s.text, s.x, s.y);
+          }
+          ctx.restore();
+        };
+
+        shapeList.forEach(drawOne);
+
+        if (previewRect) {
+          ctx.save();
+          ctx.strokeStyle = previewRect.color || '#ef4444';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([8, 4]);
+          ctx.strokeRect(previewRect.x, previewRect.y, previewRect.w, previewRect.h);
+          ctx.restore();
+        }
+      };
+
+      const getCanvasPos = (e) => {
+        const cvs = canvasRef.current;
+        const rect = cvs.getBoundingClientRect();
+        return {
+          x: (e.clientX - rect.left) * (cvs.width / rect.width),
+          y: (e.clientY - rect.top) * (cvs.height / rect.height)
+        };
+      };
+
+      const handleMouseDown = (e) => {
+        if (!canvasRef.current) return;
+        const { x, y } = getCanvasPos(e);
+
+        if (tool === 'badge') {
+          const newShapes = [...shapes, { type: 'badge', x, y, num: badgeNum, color }];
+          setShapes(newShapes);
+          setBadgeNum(n => n + 1);
+          redraw(imgEl, newShapes);
+        } else if (tool === 'warning') {
+          const stamp = activeStamp || WARNING_PRESETS[0];
+          const newShapes = [
+            ...shapes,
+            {
+              type: 'warning',
+              x,
+              y,
+              text: stamp.label,
+              bg: stamp.bg,
+              border: stamp.border,
+              textColor: stamp.text
+            }
+          ];
+          setShapes(newShapes);
+          redraw(imgEl, newShapes);
+        } else if (tool === 'text') {
+          if (!customText.trim()) return;
+          const newShapes = [...shapes, { type: 'text', x, y, text: customText.trim(), color }];
+          setShapes(newShapes);
+          redraw(imgEl, newShapes);
+        } else if (tool === 'rect') {
+          setStartPos({ x, y });
+          setDrawing(true);
+        }
+      };
+
+      const handleMouseMove = (e) => {
+        if (!drawing || tool !== 'rect' || !canvasRef.current) return;
+        const { x, y } = getCanvasPos(e);
+        redraw(imgEl, shapes, {
+          x: startPos.x,
+          y: startPos.y,
+          w: x - startPos.x,
+          h: y - startPos.y,
+          color
+        });
+      };
+
+      const handleMouseUp = (e) => {
+        if (!drawing) return;
+        setDrawing(false);
+        const { x: currentX, y: currentY } = getCanvasPos(e);
+        const w = currentX - startPos.x;
+        const h = currentY - startPos.y;
+        if (Math.abs(w) > 5 && Math.abs(h) > 5) {
+          const newShapes = [...shapes, { type: 'rect', x: startPos.x, y: startPos.y, w, h, color }];
+          setShapes(newShapes);
+          redraw(imgEl, newShapes);
+        } else {
+          redraw(imgEl, shapes);
+        }
+      };
+
+      const handleUndo = () => {
+        if (shapes.length === 0) return;
+        const removed = shapes[shapes.length - 1];
+        const nextShapes = shapes.slice(0, -1);
+        setShapes(nextShapes);
+        if (removed.type === 'badge' && badgeNum > 1) {
+          setBadgeNum(n => Math.max(1, n - 1));
+        }
+        redraw(imgEl, nextShapes);
+      };
+
+      const handleSave = async () => {
+        const cvs = canvasRef.current;
+        if (!cvs) return;
+        setSaving(true);
+        try {
+          const base64 = cvs.toDataURL('image/png');
+          const res = await fetch(`${API_BASE}/upload`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              image: base64,
+              filename: `annotated_${Date.now()}.png`
+            })
+          });
+          const data = await res.json();
+          if (data.url) {
+            onSaveSuccess(data.url);
+          } else {
+            alert('存檔失敗: ' + (data.error || '未知錯誤'));
+          }
+        } catch (err) {
+          alert('上傳失敗: ' + err.message);
+        } finally {
+          setSaving(false);
+        }
+      };
+
+      return (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl shadow-2xl flex flex-col w-[95vw] h-[92vh] overflow-hidden">
+            {/* 第一排：主工具列 */}
+            <div className="px-3 py-2.5 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-slate-700">工具：</span>
+                <button
+                  onClick={() => setTool('rect')}
+                  className={`px-3 py-1 rounded text-xs font-bold ${tool === 'rect' ? 'bg-blue-600 text-white shadow-xs' : 'bg-white text-slate-700 border hover:bg-slate-50'}`}
+                >
+                  ▢ 框線
+                </button>
+                <div className="inline-flex items-center">
+                  <button
+                    onClick={() => setTool('badge')}
+                    className={`px-3 py-1 rounded-l text-xs font-bold ${tool === 'badge' ? 'bg-blue-600 text-white shadow-xs' : 'bg-white text-slate-700 border hover:bg-slate-50'}`}
+                  >
+                    ① 序號 ({badgeNum})
+                  </button>
+                  <button
+                    title="重置序號為 1"
+                    onClick={() => setBadgeNum(1)}
+                    className="px-1.5 py-1 bg-white hover:bg-slate-200 text-slate-600 border border-l-0 rounded-r text-xs"
+                  >
+                    ↺
+                  </button>
+                </div>
+                <button
+                  onClick={() => setTool('warning')}
+                  className={`px-3 py-1 rounded text-xs font-bold ${tool === 'warning' ? 'bg-blue-600 text-white shadow-xs' : 'bg-white text-slate-700 border hover:bg-slate-50'}`}
+                >
+                  🏷️ 標籤印章
+                </button>
+                <button
+                  onClick={() => setTool('text')}
+                  className={`px-3 py-1 rounded text-xs font-bold ${tool === 'text' ? 'bg-blue-600 text-white shadow-xs' : 'bg-white text-slate-700 border hover:bg-slate-50'}`}
+                >
+                  Aa 文字
+                </button>
+
+                {tool === 'text' && (
+                  <input
+                    type="text"
+                    value={customText}
+                    onChange={e => setCustomText(e.target.value)}
+                    placeholder="輸入標註文字..."
+                    className="px-2 py-1 text-xs border border-blue-400 rounded bg-white w-36 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  />
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-bold text-slate-700">顏色：</span>
+                {COLORS.slice(0, 6).map(c => (
+                  <button
+                    key={c.value}
+                    title={c.name}
+                    onClick={() => setColor(c.value)}
+                    style={{ backgroundColor: c.value }}
+                    className={`w-5 h-5 rounded-full border-2 ${color === c.value ? 'border-slate-900 scale-110' : 'border-white shadow-xs'}`}
+                  />
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleUndo}
+                  disabled={shapes.length === 0}
+                  className="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded text-xs font-bold disabled:opacity-40"
+                >
+                  ↩ 復原
+                </button>
+                <button
+                  onClick={() => { setShapes([]); setBadgeNum(1); redraw(imgEl, []); }}
+                  className="px-2.5 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded text-xs font-medium"
+                >
+                  清空標記
+                </button>
+                <button
+                  onClick={onClose}
+                  className="px-2.5 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded text-xs font-medium"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-bold shadow disabled:opacity-50"
+                >
+                  {saving ? '上傳 R2 中...' : '完成並儲存至雲端'}
+                </button>
+              </div>
+            </div>
+
+            {/* 第二排：快捷標籤印章列（內建重點/必填 + 人員自訂工具） */}
+            <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-1.5 shrink-0">
+              <span className="text-[11px] font-bold text-slate-500 mr-1">快捷標籤（點選後直接點圖蓋章）：</span>
+              {allStamps.map((preset, idx) => {
+                const isSelected = tool === 'warning' && activeStamp?.label === preset.label && activeStamp?.bg === preset.bg;
+                return (
+                  <div key={preset.id || `preset_${idx}`} className="inline-flex items-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveStamp(preset);
+                        setTool('warning');
+                      }}
+                      style={{
+                        backgroundColor: preset.bg,
+                        borderColor: preset.border,
+                        color: preset.text
+                      }}
+                      className={`px-2.5 py-0.5 text-xs font-bold border-2 transition ${
+                        preset.custom ? 'rounded-l-full border-r-0' : 'rounded-full'
+                      } ${isSelected ? 'ring-2 ring-blue-500 ring-offset-1 scale-105' : 'opacity-90 hover:opacity-100'}`}
+                    >
+                      {preset.label}
+                    </button>
+                    {preset.custom && (
+                      <button
+                        type="button"
+                        title="刪除此自訂標籤"
+                        onClick={(e) => handleDeleteCustomStamp(preset.id, e)}
+                        style={{
+                          backgroundColor: preset.bg,
+                          borderColor: preset.border,
+                          color: preset.text
+                        }}
+                        className="px-1.5 py-0.5 text-xs font-bold border-2 border-l-0 rounded-r-full hover:brightness-90"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => setShowAddStamp(v => !v)}
+                className="ml-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-dashed border-indigo-400"
+              >
+                {showAddStamp ? '✕ 收起' : '➕ 自訂新標籤'}
+              </button>
+              <span
+                title="自訂標籤自動同步至 Cloudflare D1，所有人員跨電腦共用"
+                className={`ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  stampSyncStatus === 'synced'
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : stampSyncStatus === 'offline'
+                    ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                    : 'bg-slate-100 text-slate-500'
+                }`}
+              >
+                {stampSyncStatus === 'synced' ? '☁️ D1 全員共用中' : stampSyncStatus === 'offline' ? '💾 本機快取模式' : '🔄 同步雲端標籤...'}
+              </span>
+
+              {/* 行內新增自訂標籤表單 */}
+              {showAddStamp && (
+                <form
+                  onSubmit={handleCreateCustomStamp}
+                  className="w-full mt-1.5 p-2 bg-white border border-indigo-200 rounded-lg flex flex-wrap items-center gap-2 shadow-xs"
+                >
+                  <span className="text-xs font-bold text-indigo-700">自訂標籤工具：</span>
+                  <select
+                    value={newStampEmoji}
+                    onChange={e => setNewStampEmoji(e.target.value)}
+                    className="px-2 py-1 text-xs border border-slate-300 rounded bg-white"
+                  >
+                    {STAMP_EMOJIS.map((em, i) => (
+                      <option key={i} value={em}>{em ? em : '（無圖示）'}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    value={newStampText}
+                    onChange={e => setNewStampText(e.target.value)}
+                    placeholder="輸入標籤文字（如：核對、主管簽核、必選）"
+                    maxLength={14}
+                    className="px-2.5 py-1 text-xs border border-slate-300 rounded w-56 focus:outline-none focus:border-indigo-500"
+                  />
+                  <div className="flex items-center gap-1">
+                    <span className="text-[11px] text-slate-500">配色：</span>
+                    {STAMP_THEMES.map((t, i) => (
+                      <button
+                        type="button"
+                        key={t.name}
+                        title={t.name}
+                        onClick={() => setNewStampThemeIdx(i)}
+                        style={{ backgroundColor: t.bg, borderColor: t.border, color: t.text }}
+                        className={`px-2 py-0.5 text-[11px] font-bold rounded-full border-2 ${newStampThemeIdx === i ? 'ring-2 ring-indigo-500' : ''}`}
+                      >
+                        {t.name}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="submit"
+                    className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs font-bold"
+                  >
+                    加入工具列
+                  </button>
+                </form>
+              )}
+            </div>
+
+            {/* 畫布工作區 */}
+            <div className="flex-1 overflow-auto bg-slate-900 flex items-center justify-center p-4">
+              <canvas
+                ref={canvasRef}
+                onMouseDown={handleMouseDown}
+                onMouseMove={handleMouseMove}
+                onMouseUp={handleMouseUp}
+                onMouseLeave={() => { if (drawing) { setDrawing(false); redraw(imgEl, shapes); } }}
+                className="max-w-full max-h-full object-contain cursor-crosshair shadow-2xl bg-white"
+              />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
