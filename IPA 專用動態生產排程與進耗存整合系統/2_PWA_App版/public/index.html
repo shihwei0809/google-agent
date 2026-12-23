@@ -754,6 +754,8 @@
 
       const [tankDailyData, setTankDailyData] = useState({});
 
+      const [tankDailyAutoSyncMeta, setTankDailyAutoSyncMeta] = useState(null);
+
       const [selectedReportDate, setSelectedReportDate] = useState('');
 
       const [showDailyExcelModal, setShowDailyExcelModal] = useState(false);
@@ -810,6 +812,8 @@
 
         // 🌟 2. 非同步向雲端 D1 /api/data 對齊
 
+        let cloudData = null;
+
         try {
 
           const res = await fetch('/api/data');
@@ -826,9 +830,17 @@
 
             } else if (Object.keys(data).length > 0) {
 
+              cloudData = data;
+
               applyDataToState(data);
 
               localStorage.setItem('ipa_schedule_local_data', JSON.stringify(data));
+
+              if (data.tankDailyAutoSyncMeta && typeof data.tankDailyAutoSyncMeta === 'object') {
+
+                setTankDailyAutoSyncMeta(data.tankDailyAutoSyncMeta);
+
+              }
 
             }
 
@@ -850,7 +862,7 @@
 
 
 
-          // 讀取儲槽作業日報 08:00 重量快照索引
+          // 讀取儲槽作業日報 08:00 重量快照索引（靜態檔 + 本機快取 + 雲端 D1 自動同步）
 
           try {
 
@@ -874,11 +886,33 @@
 
                 const cachedDaily = JSON.parse(cachedStr);
 
-                mergedDaily = { ...mergedDaily, ...cachedDaily };
+                Object.keys(cachedDaily || {}).forEach(dk => {
+
+                  mergedDaily[dk] = { ...(mergedDaily[dk] || {}), ...(cachedDaily[dk] || {}) };
+
+                });
 
               }
 
             } catch (e) {}
+
+            // 合併雲端 D1 自動同步之日報快照（跨裝置即時一致，雲端優先）
+
+            if (cloudData && cloudData.tankDailyData && typeof cloudData.tankDailyData === 'object') {
+
+              Object.keys(cloudData.tankDailyData).forEach(dk => {
+
+                mergedDaily[dk] = { ...(mergedDaily[dk] || {}), ...(cloudData.tankDailyData[dk] || {}) };
+
+              });
+
+              try {
+
+                localStorage.setItem('ipa_custom_tank_daily', JSON.stringify(mergedDaily));
+
+              } catch (e) {}
+
+            }
 
             setTankDailyData(mergedDaily || {});
 
@@ -2519,6 +2553,22 @@
           try {
 
             localStorage.setItem('ipa_custom_tank_daily', JSON.stringify(updatedDaily));
+
+          } catch(e) {}
+
+          // 同步手動上傳之日報快照至雲端 D1
+
+          try {
+
+            fetch('/api/data', {
+
+              method: 'POST',
+
+              headers: { 'Content-Type': 'application/json' },
+
+              body: JSON.stringify({ tankDailyData: updatedDaily })
+
+            }).catch(() => {});
 
           } catch(e) {}
 
@@ -5758,7 +5808,11 @@
 
                             <div className="flex items-center justify-between text-[10px] text-amber-800 leading-tight">
 
-                              <span>💡 支援直接匯入 Excel，自動讀取各日期分頁（如 10.12），選取即可自動填入產銷起算。</span>
+                              <span>
+                                {tankDailyAutoSyncMeta && tankDailyAutoSyncMeta.targetDate
+                                  ? `🤖 已自動同步 ${tankDailyAutoSyncMeta.targetDate} 日報（更新時間：${tankDailyAutoSyncMeta.lastSyncAt || ''}）`
+                                  : '💡 支援直接匯入 Excel，自動讀取各日期分頁（如 10.12），選取即可自動填入產銷起算。'}
+                              </span>
 
                               {parsedExcelSheetsList.length > 0 && (
 

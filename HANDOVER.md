@@ -1,5 +1,23 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-23 IPA 儲槽作業日報每日 08:10 自動同步至雲端 D1、全槽 IPA 空間 Teams 推播與 PWA 雲端日報升級)
+* **專案位置**：`IPA 專用動態生產排程與進耗存整合系統\2_PWA_App版\`、`IPA 專用動態生產排程與進耗存整合系統\2_PWA_App版\auto_sync_daily\`
+* **正式站與雲端資料庫**：
+  - `ipa-pwa-app`（`v4.3.5`）：`https://ipa-pwa-app.pages.dev`（D1：`qc-db` / `a4cbfe74-f067-462b-b70a-be242f9fafb9`、Binding：`DB`、資料表：`ipa_data`）
+* **已完成**：
+  1. **建置 O 槽儲槽作業日報自動同步系統（`auto_sync_daily\sync_tank_daily_to_ipa.py`）**：
+     - 串接台灣行政院人事行政總處辦公日曆表（`TaiwanCalendar`，快取於 `cache/`），自動跳過週六日與所有國定假日（已實測 `2026-12-25 行憲紀念日` 與 `2026-12-26 週六` 皆自動略過且不發通知；亦支援 `custom_holidays.json` 覆寫）。
+     - 自動定位 `O:\各單位對外\資材部對外\!儲槽作業日報\儲槽作業日報` 當年度當月「一廠」與「崙尾二廠」`.xlsm`（先複製至本機暫存區再讀取，避免檔案鎖定），嚴格抓取 08:00 儲槽重量（排除 16:00／下午）；內建遲交防呆重試（每 3 分鐘重試，最長 20 分鐘至 08:30）。
+     - 先讀取雲端 `/api/data` 取得即時 `tanksList`（依 `isSharedPool` 動態加總一廠共用池）與 `ipaSG`（`0.78`），合併寫入 `tankDailyData`、`salesPlanData`、`calcMode: "SALES"` 與 `tankDailyAutoSyncMeta`，絕不覆蓋其他排程資料。
+  2. **Teams 推播全廠 10 顆 IPA 儲槽空間摘要卡片**：沿用 `outlook-daily-brief` 之 Teams Workflows Webhook，每次同步完成推送 Adaptive Card v1.4，顯示一廠共用池、全廠原料總空間以及一廠（`TK604A/604B/696/697/693/652`）與二廠（`TK617/618/611/613`）全部 10 顆 IPA 槽的剩餘可用空間、現存／滿槽噸數與液位％（下腳料槽 ≥70% 標示 `⚠️`、≥85% 標示 `🔴`），已實測推送成功（HTTP 202）。
+  3. **PWA 前端升級與部署上線（`v4.3.5`）**：更新 `public\index.html` 與 `public\sw.js`，啟動時優先合併雲端 D1 `tankDailyData`（手動上傳亦自動同步至雲端），並於「快速帶入儲槽作業日報」卡片顯示最後自動同步時間標記，已完成 Cloudflare Pages 部署。
+  4. **Windows 工作排程器與標準文件補齊**：透過 `auto_sync_daily\setup_schedule.ps1` 註冊 `IpaTankDailyAutoSync`（每日 `08:10`，狀態 `Ready`，含 `-StartWhenAvailable` 開機補跑），並補齊 `README.md`、`SKILL.md`、`setup_env.ps1` 與 `手動立即同步日報.bat`。
+* **避坑指南**：
+  - Python 呼叫 Cloudflare Pages `/api/data` 必須帶入標準瀏覽器 `User-Agent` Header，否則預設 `Python-urllib` 會觸發 Cloudflare Bot 防護回傳 HTTP 403。
+  - `tanksList` 的共用池欄位名稱為 `isSharedPool`（非 `sharedPool`），且「崙尾」與「一廠」兩份日報皆含 `TK611 / TK613`，解析順序須先讀一廠再讀崙尾覆寫 `TK611 / TK613` 以對齊二廠下腳料槽真實重量。
+
+---
+
 ## 今日進度與交接事項 (2026-12-23 企業教育訓練平台 PWA v2.7.5 PDF 圖片解析修復、16 份地磅 SOP 批次自動補圖與 PWA 稍後按鈕)
 * **專案位置**：`教育訓練教材\2_PWA_App版\`
 * **正式站與雲端資料庫**：
