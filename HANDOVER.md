@@ -1,5 +1,13 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-23 晚間 Antigravity 2.0 桌面版中文化方案評估與收工)
+* **工作項目**：評估 Antigravity 2.0 桌面版（非 IDE 版）介面中文化可行性、GitHub 開源專案（如 `workkkkkkez00m/antigravity2.0-zh-tw`、`littleyi22/antigravity2.0-zh-tw`、`qqxpee/antigravity2-cn`）與自寫 `app.asar` DOM 注入方案。
+* **結論**：因官方自動更新會覆蓋 `resources/app.asar` 導致中文化失效，決定暫不修改宿主程式、維持原版運行，直接收工同步。
+* **避坑指南**：
+  - Antigravity IDE（VS Code 核心）可直接裝 Microsoft 官方繁中語言包；但 Antigravity 2.0 獨立桌面版目前無內建語言切換，所有 `app.asar` 外掛或自行注入腳本於每次官方更新後皆須重新套用，或於 `Settings → General → Application` 關閉 `Automatic check for updates`。
+
+---
+
 ## 今日進度與交接事項 (2026-12-23 IPA 儲槽作業日報每日 08:10 自動同步至雲端 D1、全槽 IPA 空間 Teams 推播與 PWA 雲端日報升級)
 * **專案位置**：`IPA 專用動態生產排程與進耗存整合系統\2_PWA_App版\`、`IPA 專用動態生產排程與進耗存整合系統\2_PWA_App版\auto_sync_daily\`
 * **正式站與雲端資料庫**：
