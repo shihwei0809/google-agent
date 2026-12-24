@@ -7,7 +7,7 @@ IPA 儲槽作業日報自動同步至 Cloudflare D1 (https://ipa-pwa-app.pages.d
 1. 自動檢查台灣休假日與國定假日（行政院人事行政總處 TaiwanCalendar，含週六日、國定假日與 12/25 行憲紀念日等），假日自動跳過不抓、不發通知。
 2. 讀取 O:\各單位對外\資材部對外\!儲槽作業日報\儲槽作業日報 當年度當月「一廠」與「崙尾二廠」.xlsm 檔案（先複製至暫存檔再讀取，避免檔案鎖定）。
 3. 嚴格抓取 08:00 儲槽重量（排除 16:00／下午數據），解析本月所有 M.D 分頁。
-4. 若 08:10 尚未出現今日分頁，支援自動重試（預設每 3 分鐘重試一次，最長 20 分鐘至 08:30）。
+4. 若 08:10 尚未出現今日分頁，支援自動重試（預設每 5 分鐘重試一次，最長 20 分鐘至 08:30）。
 5. 透過 GET/POST https://ipa-pwa-app.pages.dev/api/data 安全合併：
    - 更新雲端 tankDailyData（跨裝置日報清單）
    - 依網頁目前勾選之「一廠共用池 (isSharedPool)」自動加總並帶入今日產銷起算 (salesPlanData)
@@ -643,7 +643,7 @@ def main() -> int:
     o_drive_base = os.getenv("O_DRIVE_BASE", DEFAULT_O_DRIVE_BASE).strip()
     api_url = os.getenv("IPA_API_URL", DEFAULT_IPA_API_URL).strip()
     webhook_url = os.getenv("TEAMS_WEBHOOK_URL", "").strip()
-    retry_interval = int(os.getenv("RETRY_INTERVAL_SEC", "180"))
+    retry_interval = int(os.getenv("RETRY_INTERVAL_SEC", "300"))
     max_retry_minutes = int(os.getenv("MAX_RETRY_MINUTES", "20"))
 
     # 2. 讀取 O 槽 Excel（含遲交自動重試）

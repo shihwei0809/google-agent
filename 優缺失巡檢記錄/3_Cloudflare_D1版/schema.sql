@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS insp_records (
   status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
   close_note TEXT DEFAULT '',
   close_photo TEXT DEFAULT '',
+  closed_by TEXT DEFAULT '',
   closed_at_tw TEXT DEFAULT '',
   record_date_tw TEXT NOT NULL,
   created_at_tw TEXT NOT NULL,

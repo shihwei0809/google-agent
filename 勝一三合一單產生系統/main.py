@@ -1525,8 +1525,12 @@ class App(tk.Tk):
         self.configure(padx=15, pady=15)
         
         self.base_dir = RUNTIME_DIR
+        self.settings_path = os.path.join(self.base_dir, "user_settings.json")
         self.template_path = os.path.join(self.base_dir, "台積電槽車barcode三合一單-範本.xlsx")
         self.mapping_path = os.path.join(self.base_dir, "地點代號對照表.xlsx")
+
+        self.DATE_FOLDER_FORMATS = ["YYYYMMDD", "YYYY-MM-DD", "YYYY.MM.DD", "MMDD"]
+        self.FOLDER_MODES = ["日期 → 廠區", "廠區 → 日期", "僅日期", "僅廠區", "不建子資料夾"]
 
         # 1. 自動釋放內建預設檔案（範本、地點代號對照表、預設 COA CSV、預設 Chemical_Lorry）
         #    只有在外部目錄尚無該檔案時才釋放，絕不覆蓋使用者既有檔案！
@@ -1555,6 +1559,16 @@ class App(tk.Tk):
                         self.template_path = bun_p
                     elif b_fname == "地點代號對照表.xlsx":
                         self.mapping_path = bun_p
+
+        # 2. 初始化輸出位置與資料夾層級設定（從 user_settings.json 載入記憶）
+        self.out_dir_3in1_var = tk.StringVar(value=self.base_dir)
+        self.out_dir_coa_var = tk.StringVar(value=self.base_dir)
+        self.out_dir_lorry_var = tk.StringVar(value=self.base_dir)
+        self.date_folder_fmt_var = tk.StringVar(value="YYYYMMDD")
+        self.folder_mode_3in1_var = tk.StringVar(value="日期 → 廠區")
+        self.folder_mode_coa_var = tk.StringVar(value="日期 → 廠區")
+        self.folder_mode_lorry_var = tk.StringVar(value="日期 → 廠區")
+        self.load_user_settings()
         
         self.mapping_dict = {}
         self.part_mapping_dict = {}
@@ -1565,6 +1579,135 @@ class App(tk.Tk):
         self.entries = []
         self.coa_paths = []
         self.add_input_rows(20)
+
+    def load_user_settings(self):
+        if not os.path.exists(self.settings_path):
+            return
+        try:
+            with open(self.settings_path, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+            saved_tpl = str(cfg.get("template_path", "")).strip()
+            if saved_tpl and os.path.exists(saved_tpl):
+                self.template_path = saved_tpl
+            for key, var in [
+                ("out_dir_3in1", self.out_dir_3in1_var),
+                ("out_dir_coa", self.out_dir_coa_var),
+                ("out_dir_lorry", self.out_dir_lorry_var),
+            ]:
+                val = str(cfg.get(key, "")).strip()
+                if val:
+                    var.set(val)
+            saved_fmt = str(cfg.get("date_folder_fmt", "")).strip()
+            if saved_fmt in self.DATE_FOLDER_FORMATS:
+                self.date_folder_fmt_var.set(saved_fmt)
+            for key, var in [
+                ("folder_mode_3in1", self.folder_mode_3in1_var),
+                ("folder_mode_coa", self.folder_mode_coa_var),
+                ("folder_mode_lorry", self.folder_mode_lorry_var),
+            ]:
+                val = str(cfg.get(key, "")).strip()
+                if val in self.FOLDER_MODES:
+                    var.set(val)
+        except Exception:
+            pass
+
+    def save_user_settings(self, *args):
+        cfg = {
+            "template_path": self.template_path,
+            "out_dir_3in1": self.out_dir_3in1_var.get().strip() or self.base_dir,
+            "out_dir_coa": self.out_dir_coa_var.get().strip() or self.base_dir,
+            "out_dir_lorry": self.out_dir_lorry_var.get().strip() or self.base_dir,
+            "date_folder_fmt": self.date_folder_fmt_var.get().strip() or "YYYYMMDD",
+            "folder_mode_3in1": self.folder_mode_3in1_var.get().strip() or "日期 → 廠區",
+            "folder_mode_coa": self.folder_mode_coa_var.get().strip() or "日期 → 廠區",
+            "folder_mode_lorry": self.folder_mode_lorry_var.get().strip() or "日期 → 廠區",
+        }
+        try:
+            with open(self.settings_path, "w", encoding="utf-8") as f:
+                json.dump(cfg, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+
+    def update_template_status(self):
+        if not hasattr(self, "lbl_template_status"):
+            return
+        if self.template_path and os.path.exists(self.template_path):
+            fname = os.path.basename(self.template_path)
+            self.lbl_template_status.config(
+                text=f"範本檔案 ({fname}): ✅ 已就緒",
+                fg="green"
+            )
+        else:
+            fname = os.path.basename(self.template_path) if self.template_path else "台積電槽車barcode三合一單-範本.xlsx"
+            self.lbl_template_status.config(
+                text=f"範本檔案 ({fname}): ❌ 未找到 (請點擊右側『📂 選擇範本檔』手動載入)",
+                fg="red"
+            )
+
+    def select_template_file(self):
+        init_dir = os.path.dirname(self.template_path) if self.template_path and os.path.exists(os.path.dirname(self.template_path)) else self.base_dir
+        filepath = filedialog.askopenfilename(
+            title="選擇三合一單 Excel 範本檔案",
+            initialdir=init_dir,
+            filetypes=[("Excel 檔案", "*.xlsx"), ("所有檔案", "*.*")]
+        )
+        if not filepath:
+            return False
+        self.template_path = filepath
+        self.save_user_settings()
+        self.update_template_status()
+        messagebox.showinfo("範本已載入", f"已成功載入三合一單範本：\n{filepath}")
+        return True
+
+    def _select_output_dir(self, target_var, title):
+        cur = target_var.get().strip()
+        init_dir = cur if cur and os.path.isdir(cur) else self.base_dir
+        chosen = filedialog.askdirectory(title=title, initialdir=init_dir)
+        if chosen:
+            target_var.set(os.path.normpath(chosen))
+            self.save_user_settings()
+
+    def _apply_3in1_dir_to_all(self):
+        base_path = self.out_dir_3in1_var.get().strip() or self.base_dir
+        self.out_dir_coa_var.set(base_path)
+        self.out_dir_lorry_var.set(base_path)
+        self.save_user_settings()
+        messagebox.showinfo("已套用", f"已將三個檔案輸出位置統一設為：\n{base_path}")
+
+    def _format_date_folder(self, dt_obj):
+        fmt = self.date_folder_fmt_var.get().strip() if hasattr(self, "date_folder_fmt_var") else "YYYYMMDD"
+        if fmt == "YYYY-MM-DD":
+            return dt_obj.strftime("%Y-%m-%d")
+        if fmt == "YYYY.MM.DD":
+            return dt_obj.strftime("%Y.%m.%d")
+        if fmt == "MMDD":
+            return dt_obj.strftime("%m%d")
+        return dt_obj.strftime("%Y%m%d")
+
+    def _build_output_folder(self, base_out_dir, folder_mode, dt_obj, safe_loc):
+        root_dir = (base_out_dir or "").strip() or self.base_dir
+        date_folder = self._format_date_folder(dt_obj)
+        loc_folder_name = safe_loc or "未命名廠區"
+        mode = (folder_mode or "日期 → 廠區").strip()
+
+        if mode == "日期 → 廠區":
+            target = os.path.join(root_dir, date_folder, loc_folder_name)
+            open_dir = os.path.join(root_dir, date_folder)
+        elif mode == "廠區 → 日期":
+            target = os.path.join(root_dir, loc_folder_name, date_folder)
+            open_dir = root_dir
+        elif mode == "僅日期":
+            target = os.path.join(root_dir, date_folder)
+            open_dir = target
+        elif mode == "僅廠區":
+            target = os.path.join(root_dir, loc_folder_name)
+            open_dir = root_dir
+        else:  # 不建子資料夾
+            target = root_dir
+            open_dir = root_dir
+
+        os.makedirs(target, exist_ok=True)
+        return target, open_dir
 
     def show_loading(self, msg="⏳ 系統處理中，請稍候..."):
         self.config(cursor="wait")
@@ -1834,10 +1977,24 @@ class App(tk.Tk):
         status_frame = tk.LabelFrame(self, text="系統狀態", font=("Microsoft JhengHei", 10, "bold"), padx=10, pady=8)
         status_frame.pack(fill="x", pady=(0, 8))
         
-        # 範本狀態
-        t_color = "green" if os.path.exists(self.template_path) else "red"
-        t_text = "✅ 已找到" if os.path.exists(self.template_path) else "❌ 未找到 (請將檔案放入資料夾)"
-        tk.Label(status_frame, text=f"範本檔案 (台積電槽車barcode三合一單-範本.xlsx): {t_text}", fg=t_color).pack(anchor="w")
+        # 範本狀態列 + 手動選擇範本按鈕（讀不到時免重開程式）
+        tpl_status_frame = tk.Frame(status_frame)
+        tpl_status_frame.pack(anchor="w")
+
+        self.lbl_template_status = tk.Label(tpl_status_frame, text="", fg="green")
+        self.lbl_template_status.pack(side="left")
+
+        tk.Button(
+            tpl_status_frame,
+            text="📂 選擇範本檔",
+            command=self.select_template_file,
+            bg="#1565C0",
+            fg="white",
+            font=("Microsoft JhengHei", 8, "bold"),
+            padx=6,
+            cursor="hand2"
+        ).pack(side="left", padx=10)
+        self.update_template_status()
         
         # 對照表狀態列 + 重新載入按鈕
         map_status_frame = tk.Frame(status_frame)
@@ -1878,6 +2035,75 @@ class App(tk.Tk):
             cursor="hand2"
         ).pack(side="left", padx=10)
         self.update_lorry_status()
+
+        # 1.5 檔案輸出位置與資料夾層級設定區
+        output_frame = tk.LabelFrame(self, text="檔案輸出位置與資料夾層級設定 (自動記憶)", font=("Microsoft JhengHei", 9, "bold"), padx=10, pady=6)
+        output_frame.pack(fill="x", pady=(0, 6))
+
+        out_top_row = tk.Frame(output_frame)
+        out_top_row.pack(fill="x", pady=(0, 4))
+        tk.Label(out_top_row, text="日期資料夾格式:", font=("Microsoft JhengHei", 9)).pack(side="left")
+        fmt_cb = ttk.Combobox(
+            out_top_row,
+            textvariable=self.date_folder_fmt_var,
+            values=self.DATE_FOLDER_FORMATS,
+            state="readonly",
+            width=12
+        )
+        fmt_cb.pack(side="left", padx=(4, 12))
+        fmt_cb.bind("<<ComboboxSelected>>", self.save_user_settings)
+
+        tk.Button(
+            out_top_row,
+            text="📋 套用三合一單位置到全部",
+            command=self._apply_3in1_dir_to_all,
+            bg="#455A64",
+            fg="white",
+            font=("Microsoft JhengHei", 8, "bold"),
+            padx=8,
+            cursor="hand2"
+        ).pack(side="left")
+        tk.Label(
+            out_top_row,
+            text="(預設：選定位置 \\ 日期 \\ 廠區 \\ 檔案，可依各類檔案獨立自訂層級)",
+            fg="#555555",
+            font=("Microsoft JhengHei", 8)
+        ).pack(side="left", padx=10)
+
+        out_grid = tk.Frame(output_frame)
+        out_grid.pack(fill="x")
+        out_grid.columnconfigure(1, weight=1)
+
+        out_specs = [
+            ("三合一單位置:", self.out_dir_3in1_var, self.folder_mode_3in1_var, "選擇三合一單輸出位置", "#1976D2"),
+            ("COA 表單位置:", self.out_dir_coa_var, self.folder_mode_coa_var, "選擇 COA 表單輸出位置", "#8E24AA"),
+            ("生產履歷位置:", self.out_dir_lorry_var, self.folder_mode_lorry_var, "選擇生產履歷 (Chemical_Lorry) 輸出位置", "#E65100"),
+        ]
+        for r_idx, (label_txt, path_var, mode_var, dlg_title, btn_bg) in enumerate(out_specs):
+            tk.Label(out_grid, text=label_txt, font=("Microsoft JhengHei", 9), width=12, anchor="w").grid(row=r_idx, column=0, sticky="w", pady=1)
+            ent = tk.Entry(out_grid, textvariable=path_var, font=("Microsoft JhengHei", 9))
+            ent.grid(row=r_idx, column=1, sticky="ew", padx=(4, 4), pady=1)
+            ent.bind("<FocusOut>", self.save_user_settings)
+            tk.Button(
+                out_grid,
+                text="📂 選擇",
+                command=lambda v=path_var, t=dlg_title: self._select_output_dir(v, t),
+                bg=btn_bg,
+                fg="white",
+                font=("Microsoft JhengHei", 8, "bold"),
+                padx=6,
+                cursor="hand2"
+            ).grid(row=r_idx, column=2, padx=(0, 8), pady=1)
+            tk.Label(out_grid, text="層級:", font=("Microsoft JhengHei", 9)).grid(row=r_idx, column=3, sticky="e", pady=1)
+            mode_cb = ttk.Combobox(
+                out_grid,
+                textvariable=mode_var,
+                values=self.FOLDER_MODES,
+                state="readonly",
+                width=12
+            )
+            mode_cb.grid(row=r_idx, column=4, sticky="w", padx=(4, 0), pady=1)
+            mode_cb.bind("<<ComboboxSelected>>", self.save_user_settings)
 
         # 2. 頂部快捷功能與檔案載入工具列
         top_ctrl_frame = tk.Frame(self)
@@ -2552,6 +2778,7 @@ class App(tk.Tk):
             self.show_loading("⏳ 正在處理 COA 表單，請稍候...")
             success_count = 0
             error_msgs = []
+            coa_output_dirs = []
 
             for file_path in file_paths:
                 try:
@@ -2587,21 +2814,29 @@ class App(tk.Tk):
                         part_str = row.get("part_var", tk.StringVar()).get().strip().upper() or self.resolve_part_no(loc_str, prod_str) or coa_mat
 
                         date_str = row["date_var"].get().strip()
-                        formatted_date = date_str.replace("/", "").replace("-", "")
-                        date_MMDD = formatted_date[4:8] if len(formatted_date) >= 8 else formatted_date
+                        dt_coa = None
+                        if date_str:
+                            for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%Y.%m.%d", "%Y%m%d", "%m/%d/%Y", "%d/%m/%Y"):
+                                try:
+                                    dt_coa = datetime.strptime(date_str.split()[0], fmt)
+                                    break
+                                except ValueError:
+                                    pass
+                        if not dt_coa:
+                            dt_coa = datetime.now()
+                        date_MMDD = f"{dt_coa.month:02d}{dt_coa.day:02d}"
 
                         prefix_match = re.match(r'^([A-Za-z0-9_]+)', base_name)
                         product_prefix = prefix_match.group(1) if prefix_match else f"{part_str}_{prod_str}_Lorry_TSMC"
 
                         new_base = f"{product_prefix} {date_MMDD} {loc_str}_{matched_batch}"
-                        output_dir = os.path.join(self.base_dir, f"勝一三合一單輸出_{formatted_date}")
-
-                        tank_str = row["tank_var"].get().strip()
                         safe_loc = "".join(c for c in loc_str if c.isalnum() or c in (' ', '_', '-')).rstrip() or "未命名地點"
-                        loc_sub_dir = f"{date_MMDD} {safe_loc} {tank_str}".strip()
 
-                        loc_folder = os.path.join(output_dir, loc_sub_dir)
-                        os.makedirs(loc_folder, exist_ok=True)
+                        coa_base_dir = self.out_dir_coa_var.get().strip() or self.base_dir
+                        coa_mode = self.folder_mode_coa_var.get().strip() or "日期 → 廠區"
+                        loc_folder, coa_open_dir = self._build_output_folder(coa_base_dir, coa_mode, dt_coa, safe_loc)
+                        if coa_open_dir not in coa_output_dirs:
+                            coa_output_dirs.append(coa_open_dir)
                         new_file_path = os.path.join(loc_folder, new_base + ext)
 
                         self._update_and_write_coa(
@@ -2619,11 +2854,16 @@ class App(tk.Tk):
             self.hide_loading()
 
         msg = f"成功處理並產出 {success_count} 份 COA 表單。"
+        if coa_output_dirs:
+            msg += "\n\n儲存位置:\n" + "\n".join(coa_output_dirs)
         if error_msgs:
             msg += "\n\n錯誤紀錄:\n" + "\n".join(error_msgs)
             messagebox.showwarning("完成", msg)
         else:
             messagebox.showinfo("完成", msg)
+        for d in coa_output_dirs:
+            if os.path.exists(d):
+                os.startfile(d)
 
 
     def upload_coa(self):
@@ -3012,9 +3252,16 @@ class App(tk.Tk):
 
 
     def generate_files(self):
-        if not os.path.exists(self.template_path):
-            messagebox.showerror("錯誤", f"找不到範本檔案:\n{self.template_path}")
-            return
+        if not self.template_path or not os.path.exists(self.template_path):
+            ans = messagebox.askyesno(
+                "找不到範本檔案",
+                f"找不到三合一單範本檔案：\n{self.template_path}\n\n是否要立即手動選擇範本檔？（無需重開程式）"
+            )
+            if ans:
+                if not self.select_template_file() or not os.path.exists(self.template_path):
+                    return
+            else:
+                return
         if not os.path.exists(self.mapping_path):
             messagebox.showerror("錯誤", f"找不到對照表檔案:\n{self.mapping_path}")
             return
@@ -3103,9 +3350,10 @@ class App(tk.Tk):
 
         for _g_date_str, _g_data in groups.items():
             valid_data = _g_data
-            output_dir = os.path.join(self.base_dir, f"勝一三合一單輸出_{_g_date_str}")
-            os.makedirs(output_dir, exist_ok=True)
-            all_output_dirs.append(output_dir)
+            base_3in1_dir = self.out_dir_3in1_var.get().strip() or self.base_dir
+            mode_3in1 = self.folder_mode_3in1_var.get().strip() or "日期 → 廠區"
+            base_lorry_dir = self.out_dir_lorry_var.get().strip() or self.base_dir
+            mode_lorry = self.folder_mode_lorry_var.get().strip() or "日期 → 廠區"
             success_3in1 = 0
             error_msgs = []
             success_transport = False
@@ -3340,14 +3588,10 @@ class App(tk.Tk):
                         tank_part = f"{tank_no} " if tank_no else ""
                         base_filename = f"{date_prefix}{tank_part}{safe_loc}台積電槽車barcode三合一單.xlsx"
                     
-                        # 修正產出資料夾結構為 [出貨日] [廠區] [槽號]
-                        date_MMDD = f"{dt_file.month:02d}{dt_file.day:02d}"
-                        safe_tank = str(tank_no).strip() if tank_no else ""
-                        loc_sub_dir = f"{date_MMDD} {safe_loc} {safe_tank}".strip()
-                        loc_folder = os.path.join(output_dir, loc_sub_dir)
-                    
-                        if not os.path.exists(loc_folder):
-                            os.makedirs(loc_folder)
+                        # 依使用者設定的輸出位置與資料夾層級建立目標資料夾（預設：日期 → 廠區 → 檔案）
+                        loc_folder, open_3in1_dir = self._build_output_folder(base_3in1_dir, mode_3in1, dt_file, safe_loc)
+                        if open_3in1_dir not in all_output_dirs:
+                            all_output_dirs.append(open_3in1_dir)
                         output_path = os.path.join(loc_folder, base_filename)
                         
                         output_filename = base_filename
@@ -3359,7 +3603,10 @@ class App(tk.Tk):
 
                 if do_transport:
                     try:
-                        transport_path = os.path.join(output_dir, "運輸通知表.xlsx")
+                        dt_trans = datetime.strptime(_g_date_str, "%Y%m%d")
+                        trans_dir = os.path.join(base_3in1_dir, self._format_date_folder(dt_trans))
+                        os.makedirs(trans_dir, exist_ok=True)
+                        transport_path = os.path.join(trans_dir, "運輸通知表.xlsx")
                         generate_transport_notice_file(transport_path, valid_data, mat_no=mat_no)
                         success_transport = True
                     except Exception as e:
@@ -3398,14 +3645,13 @@ class App(tk.Tk):
                                 dt_l = datetime.now()
                                 date_MMDD = f"{dt_l.month:02d}{dt_l.day:02d}"
 
-                            safe_loc = "".join(c for c in l_loc if c.isalnum() or c in (' ', '_', '-')).rstrip()
-                            safe_tank = str(t_no).strip() if t_no else ""
-                            loc_sub_dir = f"{date_MMDD} {safe_loc} {safe_tank}".strip()
-                            current_loc_folder = os.path.join(output_dir, loc_sub_dir)
-                            os.makedirs(current_loc_folder, exist_ok=True)
+                            safe_loc = "".join(c for c in l_loc if c.isalnum() or c in (' ', '_', '-')).rstrip() or "未命名地點"
 
                             # 嚴格核對：只有在生產履歷中核對到該批號時，才擷取該列產生單列生產履歷
                             if b_no in batch_info_map:
+                                current_loc_folder, open_lorry_dir = self._build_output_folder(base_lorry_dir, mode_lorry, dt_l, safe_loc)
+                                if open_lorry_dir not in all_output_dirs:
+                                    all_output_dirs.append(open_lorry_dir)
                                 b_info = batch_info_map[b_no]
                                 src_ws_l = _get_ws(b_info["file"], b_info["sheet"])
                                 wb_l = build_single_row_lorry_workbook(src_ws_l, b_info["row"])
@@ -3468,7 +3714,8 @@ class App(tk.Tk):
             messagebox.showinfo("成功", msg)
 
         for d in all_output_dirs:
-            os.startfile(d)
+            if os.path.exists(d):
+                os.startfile(d)
 
 if __name__ == "__main__":
     try:

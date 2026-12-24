@@ -19,4 +19,5 @@ description: 每日自動讀取本機桌面版 Outlook 365 收件匣信件，透
 
 ## 安全與規範
 - `.env` 存放 `TEAMS_WEBHOOK_URL` 與 `GEMINI_API_KEYS`，已列入 `.gitignore`，絕不可提交至 Git。
+- 預設掃描全部信箱的收件匣與所有與收件匣同層之自訂郵件資料夾（自動排除刪除的郵件／寄件備份／草稿／垃圾郵件等系統夾，並自動合併跨信箱重複信件）。
 - 預設早／午智慧回溯：上午 08:30 看近 16 小時（週一上午 64 小時）、下午 16:30 看近 9 小時，單次上限 `MAX_EMAILS=150`；可於 `.env` 調整 `EXCLUDE_FOLDERS`、`EXCLUDE_CATEGORIES` 與 `EXCLUDE_SUBJECT_KEYWORDS`。

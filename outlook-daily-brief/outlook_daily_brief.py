@@ -93,6 +93,40 @@ def _parse_csv_env(name: str) -> List[str]:
     return [x.strip().lower() for x in (os.getenv(name, "") or "").split(",") if x.strip()]
 
 
+# 內建排除之 Outlook 非收件系統資料夾（避免掃到寄件備份、草稿、垃圾桶、同步問題等）
+BUILTIN_SKIP_FOLDERS = {
+    "刪除的郵件",
+    "deleted items",
+    "寄件匣",
+    "outbox",
+    "寄件備份",
+    "sent items",
+    "草稿",
+    "drafts",
+    "垃圾郵件",
+    "junk email",
+    "同步問題",
+    "sync issues",
+    "衝突",
+    "conflicts",
+    "本機失敗",
+    "local failures",
+    "伺服器失敗",
+    "server failures",
+    "rss 訂閱",
+    "rss 摘要",
+    "rss feeds",
+    "yammer 根目錄",
+    "新聞摘要",
+    "交談動作設定",
+    "conversation action settings",
+    "快速步驟設定",
+    "archive",
+    "封存",
+    "檔案",
+}
+
+
 def _scan_folder_recursive(
     folder: Any,
     account_label: str,
@@ -100,14 +134,35 @@ def _scan_folder_recursive(
     exclude_folders: List[str],
     exclude_categories: List[str],
     exclude_subject_keywords: List[str],
+    skip_entry_ids: set,
     results: List[Dict[str, Any]],
     stats: Dict[str, int],
+    folder_path_prefix: str = "",
     per_folder_limit: int = 300,
 ) -> None:
     folder_name = str(getattr(folder, "Name", "") or "").strip()
     folder_lower = folder_name.lower()
+
+    # 依 EntryID 或名稱略過系統非收件資料夾
+    try:
+        entry_id = str(getattr(folder, "EntryID", "") or "")
+        if entry_id and entry_id in skip_entry_ids:
+            return
+    except Exception:
+        pass
+    if folder_lower in BUILTIN_SKIP_FOLDERS:
+        return
+
+    # 僅掃描郵件型資料夾 (0 = olMailItem)，自動略過行事曆、連絡人、工作、記事、日誌
+    try:
+        if getattr(folder, "DefaultItemType", -1) != 0:
+            return
+    except Exception:
+        return
+
+    full_folder_label = f"{folder_path_prefix}/{folder_name}" if folder_path_prefix else folder_name
     if any(ex == folder_lower or ex in folder_lower for ex in exclude_folders):
-        logger.info("已略過排除資料夾：%s/%s", account_label, folder_name)
+        logger.info("已略過排除資料夾：%s/%s", account_label, full_folder_label)
         return
 
     try:
@@ -165,9 +220,14 @@ def _scan_folder_recursive(
                 results.append(
                     {
                         "_sort_ts": recv_dt.timestamp(),
+                        "_dedupe_key": (
+                            sender.lower(),
+                            re.sub(r"\s+", " ", subject_lower).strip(),
+                            recv_dt.strftime("%Y%m%d%H%M"),
+                        ),
                         "time": recv_dt.strftime("%m/%d %H:%M"),
                         "account": account_label,
-                        "folder": folder_name,
+                        "folder": full_folder_label,
                         "sender": sender,
                         "subject": subject,
                         "unread": unread,
@@ -177,10 +237,10 @@ def _scan_folder_recursive(
                     }
                 )
             except Exception as e:
-                logger.warning("略過一封無法解析的項目（%s）：%s", folder_name, e)
+                logger.warning("略過一封無法解析的項目（%s）：%s", full_folder_label, e)
                 continue
     except Exception as e:
-        logger.warning("無法讀取資料夾 %s：%s", folder_name, e)
+        logger.warning("無法讀取資料夾 %s：%s", full_folder_label, e)
 
     try:
         for sub in folder.Folders:
@@ -191,16 +251,18 @@ def _scan_folder_recursive(
                 exclude_folders,
                 exclude_categories,
                 exclude_subject_keywords,
+                skip_entry_ids,
                 results,
                 stats,
-                per_folder_limit,
+                folder_path_prefix=full_folder_label,
+                per_folder_limit=per_folder_limit,
             )
     except Exception:
         pass
 
 
 def fetch_outlook_emails(lookback_hours: int, max_emails: int = 150) -> Tuple[List[Dict[str, Any]], int]:
-    """透過本機 Outlook 365 COM 介面，掃描所有信箱的收件匣與其子資料夾近 N 小時信件。"""
+    """透過本機 Outlook 365 COM 介面，掃描所有信箱的收件匣及全部自訂郵件資料夾（含與收件匣同層之資料夾）近 N 小時信件。"""
     import pythoncom
     import win32com.client
 
@@ -216,7 +278,7 @@ def fetch_outlook_emails(lookback_hours: int, max_emails: int = 150) -> Tuple[Li
         now = dt.datetime.now()
         cutoff = now - dt.timedelta(hours=lookback_hours)
 
-        results: List[Dict[str, Any]] = []
+        raw_results: List[Dict[str, Any]] = []
         stats = {"skipped": 0}
         scanned_stores = []
 
@@ -225,24 +287,59 @@ def fetch_outlook_emails(lookback_hours: int, max_emails: int = 150) -> Tuple[Li
                 store_name = str(getattr(store, "DisplayName", "") or "").strip()
                 if store_filter and store_name.lower() not in store_filter:
                     continue
-                inbox = store.GetDefaultFolder(6)  # 6 = olFolderInbox
+
+                # 收集該信箱的系統非收件資料夾 EntryID（3=刪除, 4=寄件匣, 5=寄件備份, 16=草稿, 23=垃圾郵件）
+                skip_entry_ids = set()
+                for sys_folder_id in (3, 4, 5, 16, 23):
+                    try:
+                        sf = store.GetDefaultFolder(sys_folder_id)
+                        if sf and getattr(sf, "EntryID", None):
+                            skip_entry_ids.add(str(sf.EntryID))
+                    except Exception:
+                        pass
+
+                root_folder = store.GetRootFolder()
                 account_label = store_name.split("@")[0] if "@" in store_name else store_name
                 scanned_stores.append(store_name)
-                _scan_folder_recursive(
-                    inbox,
-                    account_label,
-                    cutoff,
-                    exclude_folders,
-                    exclude_categories,
-                    exclude_subject_keywords,
-                    results,
-                    stats,
-                )
+
+                for top_folder in root_folder.Folders:
+                    _scan_folder_recursive(
+                        top_folder,
+                        account_label,
+                        cutoff,
+                        exclude_folders,
+                        exclude_categories,
+                        exclude_subject_keywords,
+                        skip_entry_ids,
+                        raw_results,
+                        stats,
+                    )
             except Exception as e:
                 logger.warning("略過信箱 %s：%s", getattr(store, "DisplayName", "?"), e)
                 continue
 
-        logger.info("已掃描信箱（含所有子資料夾）：%s", ", ".join(scanned_stores) or "(無)")
+        # 跨信箱去重（同一封信同時寄到 shihwei 與 asset 時只保留一筆，優先保留未讀或個人信箱）
+        deduped_map: Dict[Any, Dict[str, Any]] = {}
+        for item in raw_results:
+            dkey = item.get("_dedupe_key")
+            if dkey not in deduped_map:
+                deduped_map[dkey] = item
+            else:
+                prev = deduped_map[dkey]
+                # 合併未讀狀態；若新項目是 shihwei 個人分類夾則優先保留其路徑
+                merged_unread = bool(prev.get("unread") or item.get("unread"))
+                if prev.get("account") != "shihwei" and item.get("account") == "shihwei":
+                    item["unread"] = merged_unread
+                    deduped_map[dkey] = item
+                else:
+                    prev["unread"] = merged_unread
+
+        dup_removed = len(raw_results) - len(deduped_map)
+        results = list(deduped_map.values())
+
+        logger.info("已掃描信箱（含收件匣及全部自訂郵件資料夾）：%s", ", ".join(scanned_stores) or "(無)")
+        if dup_removed > 0:
+            logger.info("已自動合併跨信箱重複信件：%d 封", dup_removed)
         if stats["skipped"] > 0:
             logger.info("已依排除規則略過 %d 封信件（系統信／進出貨明細等）", stats["skipped"])
         results.sort(key=lambda x: x.get("_sort_ts", 0), reverse=True)
@@ -315,7 +412,10 @@ def summarize_with_gemini(
     for model_name in models:
         for key_idx, api_key in enumerate(keys, 1):
             try:
-                client = genai.Client(api_key=api_key)
+                client = genai.Client(
+                    api_key=api_key,
+                    http_options=types.HttpOptions(timeout=35_000),
+                )
                 resp = client.models.generate_content(
                     model=model_name,
                     contents=prompt,

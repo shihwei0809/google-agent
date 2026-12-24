@@ -107,7 +107,11 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+        <button id="btnRoleToggle" type="button" onclick="handleRoleButtonClick()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold surface-sub border hover:border-blue-500 cursor-pointer transition">
+          <span id="roleIcon">👷</span>
+          <span id="roleText">組長模式 · 解鎖管理</span>
+        </button>
         <span id="netBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs surface-sub border">
           <span id="netDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
           <span id="netText">雲端連線</span>
@@ -122,14 +126,14 @@
     </div>
 
     <!-- 主分頁切換 -->
-    <div class="max-w-4xl mx-auto mt-3 grid grid-cols-2 gap-2">
+    <div id="tabBar" class="max-w-4xl mx-auto mt-3 grid grid-cols-1 gap-2">
       <button id="tabBtnForm" type="button" onclick="switchTab('form')"
-        class="py-2 px-3 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white transition cursor-pointer">
+        class="hidden py-2 px-3 rounded-xl text-xs sm:text-sm font-bold surface-sub border txt-muted hover:text-[var(--text)] transition cursor-pointer">
         📝 新增優缺失記錄
       </button>
       <button id="tabBtnList" type="button" onclick="switchTab('list')"
-        class="py-2 px-3 rounded-xl text-xs sm:text-sm font-bold surface-sub border txt-muted hover:text-[var(--text)] transition cursor-pointer">
-        📋 記錄清單與 Excel 匯出 (<span id="tabListCount">0</span>)
+        class="py-2 px-3 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white transition cursor-pointer">
+        📋 <span id="tabListLabel">記錄清單與結案</span> (<span id="tabListCount">0</span>)
       </button>
     </div>
   </header>
@@ -138,7 +142,7 @@
     <div class="max-w-4xl mx-auto">
 
       <!-- ==================== TAB 1: 新增表單 ==================== -->
-      <section id="tabForm" class="max-w-2xl mx-auto space-y-4">
+      <section id="tabForm" class="hidden max-w-2xl mx-auto space-y-4">
         <form id="inspectForm" onsubmit="handleSubmit(event)" class="surface border rounded-2xl overflow-hidden shadow-sm">
           <!-- 1. 優點 / 缺失 -->
           <div class="p-4 border-b border-[var(--border)]">
@@ -365,10 +369,10 @@
         <!-- 篩選列 + Excel 匯出 -->
         <div class="surface border rounded-2xl p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="text-xs font-bold txt-muted">🔍 篩選條件（匯出 Excel 會依照目前篩選結果）</div>
+            <div id="filterHint" class="text-xs font-bold txt-muted">🔍 篩選條件（組長結案模式：缺失人員已隱藏）</div>
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" onclick="loadRecords()" class="px-3 py-1.5 rounded-lg border border-[var(--border)] surface-sub text-xs font-semibold hover:border-blue-500 cursor-pointer">🔄 重新整理</button>
-              <button type="button" onclick="exportExcel()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer shadow">
+              <button id="btnExportExcel" type="button" onclick="exportExcel()" class="hidden px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer shadow">
                 📊 匯出 Excel (.xlsx)
               </button>
             </div>
@@ -390,7 +394,7 @@
             </select>
             <input id="fFrom" type="date" onchange="renderRecords()" title="起始日期" class="px-2.5 py-1.5 rounded-lg surface-sub border text-xs" />
             <input id="fTo" type="date" onchange="renderRecords()" title="結束日期" class="px-2.5 py-1.5 rounded-lg surface-sub border text-xs" />
-            <input id="fQuery" type="text" oninput="renderRecords()" placeholder="搜尋人員/內容..." class="px-2.5 py-1.5 rounded-lg surface-sub border text-xs" />
+            <input id="fQuery" type="text" oninput="renderRecords()" placeholder="搜尋區域/內容..." class="px-2.5 py-1.5 rounded-lg surface-sub border text-xs" />
           </div>
         </div>
 
@@ -408,6 +412,11 @@
         <button type="button" onclick="closeModalDialog()" class="txt-muted hover:text-[var(--text)] cursor-pointer">✕</button>
       </div>
       <div id="closeModalTitle" class="text-xs txt-muted"></div>
+      <div class="space-y-2">
+        <label for="closeByInput" class="block text-xs txt-muted">結案人（組長姓名） <span class="text-red-500">*</span></label>
+        <input id="closeByInput" type="text" placeholder="請輸入結案組長姓名，例：王組長"
+          class="w-full px-3 py-2 rounded-xl surface-sub border text-sm focus:outline-none focus:border-blue-500" />
+      </div>
       <div class="space-y-2">
         <label class="block text-xs txt-muted">改善措施 / 複查說明</label>
         <textarea id="closeNoteInput" rows="3" placeholder="例：已清理完畢並確認恢復整潔..."
@@ -431,6 +440,26 @@
     </div>
   </div>
 
+  <!-- 管理員解鎖 Modal -->
+  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+    <div class="surface border rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">🔒 管理員解鎖</h3>
+        <button type="button" onclick="closeAdminModal()" class="txt-muted hover:text-[var(--text)] cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs txt-muted">解鎖後可檢視缺失人員、新增記錄、刪除記錄與匯出 Excel。</p>
+      <div class="space-y-2">
+        <label for="adminPasscodeInput" class="block text-xs txt-muted">管理員密碼</label>
+        <input id="adminPasscodeInput" type="password" placeholder="請輸入管理員密碼" onkeydown="if(event.key==='Enter') submitAdminUnlock()"
+          class="w-full px-3 py-2 rounded-xl surface-sub border text-sm focus:outline-none focus:border-blue-500" />
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeAdminModal()" class="px-4 py-2 rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer">取消</button>
+        <button type="button" onclick="submitAdminUnlock()" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-500 cursor-pointer">驗證解鎖</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 照片燈箱 -->
   <div id="lightbox" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-black/85 flex flex-col items-center justify-center p-4 cursor-pointer">
     <img id="lightboxImg" class="max-h-[82vh] max-w-full rounded-xl shadow-2xl" />
@@ -444,16 +473,18 @@
   <footer class="mt-8 border-t border-[var(--border)] py-3 px-4 text-xs txt-muted">
     <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <span id="envBadge">☁️ Cloudflare D1 雲端正式版</span>
-      <span class="font-mono">v1.0.0 ｜ 製作人 shihwei0809</span>
+      <span class="font-mono">v1.1.0 ｜ 製作人 shihwei0809</span>
     </div>
   </footer>
 
   <script>
-    const APP_VERSION = 'v1.0.0';
+    const APP_VERSION = 'v1.1.0';
     const RECORDER = 'shihwei';
     const STORAGE_OPT_KEY = 'insp_custom_options_v1';
     const STORAGE_QUEUE_KEY = 'insp_offline_queue_v1';
     const STORAGE_CACHE_RECORDS_KEY = 'insp_cached_records_v1';
+    const STORAGE_ADMIN_PASSCODE_KEY = 'insp_admin_passcode';
+    const STORAGE_LAST_CLOSER_KEY = 'insp_last_closer';
 
     const DEFAULT_OPTIONS = {
       locations: ['地磅區', '廠區大門', '倉儲區', '作業現場', '停車場', '辦公區'],
@@ -479,8 +510,87 @@
     let editingTarget = null;
     let timeOffsetMs = 0;
     let cloudAvailable = true;
+    let isAdmin = false;
     let closingRecordId = null;
     let closePhotoDataUrl = '';
+
+    function getAuthHeaders(extra = {}) {
+      const headers = { ...extra };
+      const pass = localStorage.getItem(STORAGE_ADMIN_PASSCODE_KEY) || '';
+      if (pass) headers['X-Admin-Passcode'] = pass;
+      return headers;
+    }
+
+    function applyRoleUI() {
+      const roleIcon = document.getElementById('roleIcon');
+      const roleText = document.getElementById('roleText');
+      const btnRole = document.getElementById('btnRoleToggle');
+      const tabBar = document.getElementById('tabBar');
+      const tabBtnForm = document.getElementById('tabBtnForm');
+      const tabListLabel = document.getElementById('tabListLabel');
+      const btnExport = document.getElementById('btnExportExcel');
+      const filterHint = document.getElementById('filterHint');
+      const fQuery = document.getElementById('fQuery');
+
+      if (isAdmin) {
+        roleIcon.textContent = '🛡️';
+        roleText.textContent = '管理員 · 切回組長';
+        btnRole.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-600/20 text-blue-400 border border-blue-500/40 hover:bg-blue-600/30 cursor-pointer transition';
+        tabBar.className = 'max-w-4xl mx-auto mt-3 grid grid-cols-2 gap-2';
+        tabBtnForm.classList.remove('hidden');
+        tabListLabel.textContent = '記錄清單與 Excel 匯出';
+        btnExport.classList.remove('hidden');
+        filterHint.textContent = '🔍 篩選條件（匯出 Excel 會依照目前篩選結果）';
+        fQuery.placeholder = '搜尋人員/內容...';
+      } else {
+        roleIcon.textContent = '👷';
+        roleText.textContent = '組長模式 · 解鎖管理';
+        btnRole.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold surface-sub border hover:border-blue-500 cursor-pointer transition';
+        tabBar.className = 'max-w-4xl mx-auto mt-3 grid grid-cols-1 gap-2';
+        tabBtnForm.classList.add('hidden');
+        tabListLabel.textContent = '記錄清單與結案';
+        btnExport.classList.add('hidden');
+        filterHint.textContent = '🔍 篩選條件（組長結案模式：缺失人員已隱藏）';
+        fQuery.placeholder = '搜尋區域/內容...';
+        switchTab('list');
+      }
+    }
+
+    function handleRoleButtonClick() {
+      if (isAdmin) {
+        localStorage.removeItem(STORAGE_ADMIN_PASSCODE_KEY);
+        localStorage.removeItem(STORAGE_CACHE_RECORDS_KEY);
+        isAdmin = false;
+        applyRoleUI();
+        loadRecords();
+        showToast('已切回組長結案模式（缺失人員已隱藏）');
+      } else {
+        document.getElementById('adminPasscodeInput').value = '';
+        document.getElementById('adminModal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('adminPasscodeInput').focus(), 50);
+      }
+    }
+
+    function closeAdminModal() {
+      document.getElementById('adminModal').classList.add('hidden');
+    }
+
+    async function submitAdminUnlock() {
+      const pass = document.getElementById('adminPasscodeInput').value.trim();
+      if (!pass) {
+        showToast('請輸入管理員密碼', true);
+        return;
+      }
+      localStorage.setItem(STORAGE_ADMIN_PASSCODE_KEY, pass);
+      await loadRecords();
+      if (isAdmin) {
+        closeAdminModal();
+        showToast('🛡️ 管理員模式已解鎖');
+      } else {
+        localStorage.removeItem(STORAGE_ADMIN_PASSCODE_KEY);
+        showToast('密碼錯誤，請重新輸入', true);
+      }
+    }
 
     let state = {
       type: 'deficiency',
@@ -544,12 +654,13 @@
     }
 
     function switchTab(tab) {
+      if (tab === 'form' && !isAdmin) tab = 'list';
       const isForm = tab === 'form';
       document.getElementById('tabForm').classList.toggle('hidden', !isForm);
       document.getElementById('tabList').classList.toggle('hidden', isForm);
       document.getElementById('tabBtnForm').className = isForm
         ? 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white transition cursor-pointer'
-        : 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold surface-sub border txt-muted hover:text-[var(--text)] transition cursor-pointer';
+        : `${isAdmin ? '' : 'hidden '}py-2 px-3 rounded-xl text-xs sm:text-sm font-bold surface-sub border txt-muted hover:text-[var(--text)] transition cursor-pointer`;
       document.getElementById('tabBtnList').className = !isForm
         ? 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white transition cursor-pointer'
         : 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold surface-sub border txt-muted hover:text-[var(--text)] transition cursor-pointer';
@@ -1097,7 +1208,7 @@
         try {
           const res = await fetch('/api/records', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify(item),
           });
           if (!res.ok) throw new Error('http ' + res.status);
@@ -1117,11 +1228,15 @@
 
     async function loadRecords() {
       try {
-        const res = await fetch('/api/records?limit=500');
+        const res = await fetch('/api/records?limit=500', { headers: getAuthHeaders() });
         if (!res.ok) throw new Error('api unavailable');
         const data = await res.json();
         if (!data.ok) throw new Error(data.error);
         cloudAvailable = true;
+        isAdmin = Boolean(data.isAdmin);
+        if (!isAdmin && localStorage.getItem(STORAGE_ADMIN_PASSCODE_KEY)) {
+          localStorage.removeItem(STORAGE_ADMIN_PASSCODE_KEY);
+        }
         if (data.serverTimeMs) {
           timeOffsetMs = data.serverTimeMs - Date.now();
           updateClock();
@@ -1134,11 +1249,13 @@
           cloudAvailable = false;
         }
         try {
-          state.records = JSON.parse(localStorage.getItem(STORAGE_CACHE_RECORDS_KEY) || '[]');
+          const cached = JSON.parse(localStorage.getItem(STORAGE_CACHE_RECORDS_KEY) || '[]');
+          state.records = isAdmin ? cached : cached.map(r => r.type === 'deficiency' ? { ...r, target_person: '' } : r);
         } catch {
           state.records = [];
         }
       }
+      applyRoleUI();
       updateNetworkUI();
       updateFilterLocations();
       renderRecords();
@@ -1169,7 +1286,7 @@
         if (!navigator.onLine) throw new Error('offline');
         const res = await fetch('/api/records', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify(payload),
         });
         if (!res.ok) throw new Error('api error');
@@ -1276,7 +1393,7 @@
                 </span>
                 ${isDef ? `<span class="px-2 py-0.5 rounded-md font-semibold ${isOpen ? 'bg-amber-500/15 text-amber-400' : 'bg-blue-500/15 text-blue-400'}">${isOpen ? '待改善' : '已結案'}</span>` : ''}
                 <span class="font-bold">${escapeHtml(r.location)}</span>
-                <span class="txt-muted">· 👤 ${escapeHtml(r.target_person)}</span>
+                ${r.target_person ? `<span class="txt-muted">· 👤 ${escapeHtml(r.target_person)}</span>` : ''}
                 <span class="txt-muted">· ${escapeHtml(r.category)}</span>
                 ${isDef && r.severity ? `<span class="txt-muted">· ${escapeHtml(r.severity)}</span>` : ''}
               </div>
@@ -1300,9 +1417,9 @@
               </div>
             ` : ''}
 
-            ${r.close_note || r.close_photo ? `
+            ${r.close_note || r.close_photo || r.closed_by ? `
               <div class="rounded-xl surface-sub border p-2.5 text-xs space-y-1.5">
-                <div class="font-semibold text-emerald-400">✔️ 結案複查（${escapeHtml(r.closed_at_tw || '')}）</div>
+                <div class="font-semibold text-emerald-400">✔️ 結案複查（${escapeHtml(r.closed_at_tw || '')}${r.closed_by ? ` · 結案人：${escapeHtml(r.closed_by)}` : ''}）</div>
                 ${r.close_note ? `<div>${escapeHtml(r.close_note)}</div>` : ''}
                 ${r.close_photo ? `<img src="${r.close_photo}" onclick="openLightbox(this.src,'改善後照片')" class="w-24 h-18 object-cover rounded-lg border border-[var(--border)] cursor-pointer" />` : ''}
               </div>
@@ -1312,7 +1429,7 @@
               <span>${isDef ? `改善期限：${escapeHtml(r.due_date || '未指定')}` : `建議：${escapeHtml(r.praise_action || '-')}`} · 記錄人：${escapeHtml(r.inspector || RECORDER)}</span>
               <div class="flex items-center gap-2">
                 ${isDef && isOpen && r.id > 0 ? `<button type="button" onclick="openCloseModal(${r.id},'${escapeHtml(r.record_no)} ${escapeHtml(r.location)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600 hover:text-white font-semibold cursor-pointer transition">✔️ 結案</button>` : ''}
-                ${r.id > 0 ? `<button type="button" onclick="deleteRecord(${r.id},'${escapeHtml(r.record_no)}')" class="px-2.5 py-1 rounded-lg hover:bg-red-600/20 text-red-400 cursor-pointer transition">🗑️ 刪除</button>` : ''}
+                ${isAdmin && r.id > 0 ? `<button type="button" onclick="deleteRecord(${r.id},'${escapeHtml(r.record_no)}')" class="px-2.5 py-1 rounded-lg hover:bg-red-600/20 text-red-400 cursor-pointer transition">🗑️ 刪除</button>` : ''}
               </div>
             </div>
           </article>
@@ -1324,6 +1441,7 @@
       closingRecordId = id;
       closePhotoDataUrl = '';
       document.getElementById('closeModalTitle').textContent = `單號與區域：${title}`;
+      document.getElementById('closeByInput').value = localStorage.getItem(STORAGE_LAST_CLOSER_KEY) || '';
       document.getElementById('closeNoteInput').value = '';
       document.getElementById('closePhotoPreview').classList.add('hidden');
       document.getElementById('closeModal').classList.remove('hidden');
@@ -1350,24 +1468,32 @@
 
     async function submitCloseRecord() {
       if (!closingRecordId) return;
+      const closedBy = document.getElementById('closeByInput').value.trim();
+      if (!closedBy) {
+        showToast('請填寫結案人（組長姓名）', true);
+        document.getElementById('closeByInput').focus();
+        return;
+      }
       try {
         const res = await fetch('/api/records', {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({
             id: closingRecordId,
             action: 'close',
+            closed_by: closedBy,
             close_note: document.getElementById('closeNoteInput').value.trim(),
             close_photo: closePhotoDataUrl,
           }),
         });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error);
+        localStorage.setItem(STORAGE_LAST_CLOSER_KEY, closedBy);
         const idx = state.records.findIndex(r => r.id === closingRecordId);
         if (idx >= 0) state.records[idx] = data.record;
         closeModalDialog();
         renderRecords();
-        showToast('✔️ 已完成結案更新');
+        showToast(`✔️ 已完成結案更新（結案人：${closedBy}）`);
       } catch (err) {
         showToast('結案失敗：' + err.message, true);
       }
@@ -1376,7 +1502,7 @@
     async function deleteRecord(id, recordNo) {
       if (!confirm(`確定要刪除「${recordNo}」這筆記錄嗎？`)) return;
       try {
-        const res = await fetch(`/api/records?id=${id}`, { method: 'DELETE' });
+        const res = await fetch(`/api/records?id=${id}`, { method: 'DELETE', headers: getAuthHeaders() });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error);
         state.records = state.records.filter(r => r.id !== id);
@@ -1389,13 +1515,17 @@
 
     // ==================== 匯出 Excel (.xlsx / CSV fallback) ====================
     function exportExcel() {
+      if (!isAdmin) {
+        showToast('僅管理員可匯出 Excel', true);
+        return;
+      }
       const list = getFilteredRecords();
       if (!list.length) {
         showToast('目前篩選條件下沒有可匯出的記錄', true);
         return;
       }
 
-      const headers = ['單號', '記錄日期', '記錄時間', '性質', '狀態', '區域', '相關人員', '事項分類', '嚴重等級', '事項內容', '改善期限/推廣方式', '結案說明', '結案時間', '照片張數', '語音檔', '記錄人'];
+      const headers = ['單號', '記錄日期', '記錄時間', '性質', '狀態', '區域', '相關人員', '事項分類', '嚴重等級', '事項內容', '改善期限/推廣方式', '結案人', '結案說明', '結案時間', '照片張數', '語音檔', '記錄人'];
       const rows = list.map(r => [
         r.record_no || '',
         r.record_date_tw || '',
@@ -1408,6 +1538,7 @@
         r.type === 'deficiency' ? (r.severity || '') : '-',
         r.description || '',
         r.type === 'deficiency' ? (r.due_date || '') : (r.praise_action || ''),
+        r.closed_by || '',
         r.close_note || '',
         r.closed_at_tw || '',
         Array.isArray(r.photos) ? r.photos.length : 0,
@@ -1423,9 +1554,9 @@
         wsMain['!cols'] = [
           { wch: 18 }, { wch: 12 }, { wch: 20 }, { wch: 8 }, { wch: 8 },
           { wch: 12 }, { wch: 16 }, { wch: 14 }, { wch: 10 }, { wch: 42 },
-          { wch: 16 }, { wch: 26 }, { wch: 20 }, { wch: 9 }, { wch: 8 }, { wch: 10 },
+          { wch: 16 }, { wch: 12 }, { wch: 26 }, { wch: 20 }, { wch: 9 }, { wch: 8 }, { wch: 10 },
         ];
-        wsMain['!autofilter'] = { ref: `A1:P${rows.length + 1}` };
+        wsMain['!autofilter'] = { ref: `A1:Q${rows.length + 1}` };
         XLSX.utils.book_append_sheet(wb, wsMain, '優缺失巡檢記錄');
 
         // Sheet 2: 統計彙總

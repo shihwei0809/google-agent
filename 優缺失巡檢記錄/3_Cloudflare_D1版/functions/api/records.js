@@ -30,11 +30,31 @@ function jsonResp(data, status = 200) {
   });
 }
 
-function normalizeRow(row) {
+let closedByEnsured = false;
+
+async function ensureClosedByColumn(env) {
+  if (closedByEnsured) return;
+  try {
+    await env.DB.prepare("ALTER TABLE insp_records ADD COLUMN closed_by TEXT DEFAULT ''").run();
+  } catch (e) {
+    const msg = String(e?.message || e).toLowerCase();
+    if (!msg.includes('duplicate column')) throw e;
+  }
+  closedByEnsured = true;
+}
+
+function isAdmin(request, env) {
+  const expected = String(env.ADMIN_PASSCODE || 'shihwei').trim();
+  const provided = String(request.headers.get('X-Admin-Passcode') || '').trim();
+  return Boolean(expected) && provided === expected;
+}
+
+function normalizeRow(row, hideDeficiencyPerson = false) {
   let photos = [];
   let audio = null;
   try { photos = JSON.parse(row.photos_json || '[]'); } catch { photos = []; }
   try { audio = row.audio_json ? JSON.parse(row.audio_json) : null; } catch { audio = null; }
+  const maskPerson = hideDeficiencyPerson && row.type === 'deficiency';
   return {
     id: row.id,
     seq: row.seq,
@@ -43,7 +63,7 @@ function normalizeRow(row) {
     type: row.type,
     inspector: row.inspector,
     location: row.location,
-    target_person: row.target_person,
+    target_person: maskPerson ? '' : row.target_person,
     category: row.category,
     severity: row.severity,
     due_date: row.due_date,
@@ -54,6 +74,7 @@ function normalizeRow(row) {
     status: row.status,
     close_note: row.close_note || '',
     close_photo: row.close_photo || '',
+    closed_by: row.closed_by || '',
     closed_at_tw: row.closed_at_tw || '',
     record_date_tw: row.record_date_tw,
     created_at_tw: row.created_at_tw,
@@ -63,6 +84,8 @@ function normalizeRow(row) {
 
 export async function onRequestGet({ request, env }) {
   try {
+    await ensureClosedByColumn(env);
+    const admin = isAdmin(request, env);
     const { timeTw, serverTimeMs } = getTaiwanNow();
     const url = new URL(request.url);
     const type = url.searchParams.get('type') || '';
@@ -89,8 +112,13 @@ export async function onRequestGet({ request, env }) {
       binds.push(location);
     }
     if (person) {
-      where.push('target_person LIKE ?');
-      binds.push(`%${person}%`);
+      if (admin) {
+        where.push('target_person LIKE ?');
+        binds.push(`%${person}%`);
+      } else {
+        where.push("(type = 'strength' AND target_person LIKE ?)");
+        binds.push(`%${person}%`);
+      }
     }
     if (from) {
       where.push('record_date_tw >= ?');
@@ -101,9 +129,14 @@ export async function onRequestGet({ request, env }) {
       binds.push(to);
     }
     if (q) {
-      where.push('(description LIKE ? OR location LIKE ? OR target_person LIKE ? OR category LIKE ? OR record_no LIKE ?)');
       const like = `%${q}%`;
-      binds.push(like, like, like, like, like);
+      if (admin) {
+        where.push('(description LIKE ? OR location LIKE ? OR target_person LIKE ? OR category LIKE ? OR record_no LIKE ?)');
+        binds.push(like, like, like, like, like);
+      } else {
+        where.push("(description LIKE ? OR location LIKE ? OR category LIKE ? OR record_no LIKE ? OR (type = 'strength' AND target_person LIKE ?))");
+        binds.push(like, like, like, like, like);
+      }
     }
 
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
@@ -114,9 +147,10 @@ export async function onRequestGet({ request, env }) {
 
     return jsonResp({
       ok: true,
+      isAdmin: admin,
       serverTimeMs,
       serverTimeTw: timeTw,
-      records: (results || []).map(normalizeRow),
+      records: (results || []).map((r) => normalizeRow(r, !admin)),
     });
   } catch (err) {
     return jsonResp({ ok: false, error: err.message || String(err) }, 500);
@@ -125,6 +159,9 @@ export async function onRequestGet({ request, env }) {
 
 export async function onRequestPost({ request, env }) {
   try {
+    if (!isAdmin(request, env)) {
+      return jsonResp({ ok: false, error: '需要管理員權限才能新增記錄' }, 403);
+    }
     const body = await request.json();
     const { dateTw, timeTw, dateCompact, serverTimeMs } = getTaiwanNow();
 
@@ -241,6 +278,8 @@ export async function onRequestPost({ request, env }) {
 
 export async function onRequestPut({ request, env }) {
   try {
+    await ensureClosedByColumn(env);
+    const admin = isAdmin(request, env);
     const body = await request.json();
     const { timeTw, serverTimeMs } = getTaiwanNow();
     const id = parseInt(body.id, 10);
@@ -251,15 +290,23 @@ export async function onRequestPut({ request, env }) {
     if (body.action === 'close') {
       const closeNote = String(body.close_note || '').trim();
       const closePhoto = String(body.close_photo || '');
+      const closedBy = String(body.closed_by || '').trim();
+      if (!closedBy) {
+        return jsonResp({ ok: false, error: '請填寫結案人（組長姓名）' }, 400);
+      }
       const updated = await env.DB.prepare(`
         UPDATE insp_records
-        SET status = 'closed', close_note = ?, close_photo = ?, closed_at_tw = ?, updated_at_tw = ?
+        SET status = 'closed', close_note = ?, close_photo = ?, closed_by = ?, closed_at_tw = ?, updated_at_tw = ?
         WHERE id = ?
         RETURNING *
-      `).bind(closeNote, closePhoto, timeTw, timeTw, id).first();
+      `).bind(closeNote, closePhoto, closedBy, timeTw, timeTw, id).first();
 
       if (!updated) return jsonResp({ ok: false, error: '找不到該筆記錄' }, 404);
-      return jsonResp({ ok: true, serverTimeMs, serverTimeTw: timeTw, record: normalizeRow(updated) });
+      return jsonResp({ ok: true, serverTimeMs, serverTimeTw: timeTw, record: normalizeRow(updated, !admin) });
+    }
+
+    if (!admin) {
+      return jsonResp({ ok: false, error: '需要管理員權限' }, 403);
     }
 
     if (body.action === 'reopen') {
@@ -270,7 +317,7 @@ export async function onRequestPut({ request, env }) {
         RETURNING *
       `).bind(timeTw, id).first();
       if (!updated) return jsonResp({ ok: false, error: '找不到該筆記錄' }, 404);
-      return jsonResp({ ok: true, serverTimeMs, serverTimeTw: timeTw, record: normalizeRow(updated) });
+      return jsonResp({ ok: true, serverTimeMs, serverTimeTw: timeTw, record: normalizeRow(updated, false) });
     }
 
     // 一般欄位更新
@@ -299,7 +346,7 @@ export async function onRequestPut({ request, env }) {
     ).first();
 
     if (!updated) return jsonResp({ ok: false, error: '找不到該筆記錄' }, 404);
-    return jsonResp({ ok: true, serverTimeMs, serverTimeTw: timeTw, record: normalizeRow(updated) });
+    return jsonResp({ ok: true, serverTimeMs, serverTimeTw: timeTw, record: normalizeRow(updated, false) });
   } catch (err) {
     return jsonResp({ ok: false, error: err.message || String(err) }, 500);
   }
@@ -317,6 +364,10 @@ export async function onRequestDelete({ request, env }) {
         'DELETE FROM insp_records WHERE client_uid LIKE ?'
       ).bind(`${testPrefix}%`).run();
       return jsonResp({ ok: true, deleted: res.meta?.changes ?? 0 });
+    }
+
+    if (!isAdmin(request, env)) {
+      return jsonResp({ ok: false, error: '需要管理員權限才能刪除記錄' }, 403);
     }
 
     if (!id) return jsonResp({ ok: false, error: '缺少有效的 id' }, 400);
