@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS insp_records (
   target_person TEXT NOT NULL,
   category TEXT NOT NULL DEFAULT '5S整理整頓',
   severity TEXT DEFAULT '一般',
+  points REAL DEFAULT NULL,
   due_date TEXT DEFAULT '',
   praise_action TEXT DEFAULT '',
   description TEXT NOT NULL,

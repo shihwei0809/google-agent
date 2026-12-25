@@ -30,17 +30,23 @@ function jsonResp(data, status = 200) {
   });
 }
 
-let closedByEnsured = false;
+let schemaEnsured = false;
 
-async function ensureClosedByColumn(env) {
-  if (closedByEnsured) return;
-  try {
-    await env.DB.prepare("ALTER TABLE insp_records ADD COLUMN closed_by TEXT DEFAULT ''").run();
-  } catch (e) {
-    const msg = String(e?.message || e).toLowerCase();
-    if (!msg.includes('duplicate column')) throw e;
+async function ensureSchemaColumns(env) {
+  if (schemaEnsured) return;
+  const alterSqls = [
+    "ALTER TABLE insp_records ADD COLUMN closed_by TEXT DEFAULT ''",
+    "ALTER TABLE insp_records ADD COLUMN points REAL DEFAULT NULL",
+  ];
+  for (const sql of alterSqls) {
+    try {
+      await env.DB.prepare(sql).run();
+    } catch (e) {
+      const msg = String(e?.message || e).toLowerCase();
+      if (!msg.includes('duplicate column')) throw e;
+    }
   }
-  closedByEnsured = true;
+  schemaEnsured = true;
 }
 
 function isAdmin(request, env) {
@@ -66,6 +72,7 @@ function normalizeRow(row, hideDeficiencyPerson = false) {
     target_person: maskPerson ? '' : row.target_person,
     category: row.category,
     severity: row.severity,
+    points: row.points !== undefined && row.points !== null ? Number(row.points) : null,
     due_date: row.due_date,
     praise_action: row.praise_action,
     description: row.description,
@@ -84,7 +91,7 @@ function normalizeRow(row, hideDeficiencyPerson = false) {
 
 export async function onRequestGet({ request, env }) {
   try {
-    await ensureClosedByColumn(env);
+    await ensureSchemaColumns(env);
     const admin = isAdmin(request, env);
     const { timeTw, serverTimeMs } = getTaiwanNow();
     const url = new URL(request.url);
@@ -159,23 +166,28 @@ export async function onRequestGet({ request, env }) {
 
 export async function onRequestPost({ request, env }) {
   try {
-    if (!isAdmin(request, env)) {
-      return jsonResp({ ok: false, error: '需要管理員權限才能新增記錄' }, 403);
-    }
+    await ensureSchemaColumns(env);
+    const admin = isAdmin(request, env);
     const body = await request.json();
     const { dateTw, timeTw, dateCompact, serverTimeMs } = getTaiwanNow();
 
     const type = body.type === 'strength' ? 'strength' : 'deficiency';
-    const inspector = String(body.inspector || 'shihwei').trim() || 'shihwei';
+    const inspector = String(body.inspector || (admin ? 'shihwei' : '')).trim();
     const location = String(body.location || '').trim();
     const targetPerson = String(body.target_person || '').trim();
     const category = String(body.category || '5S整理整頓').trim();
     const severity = type === 'deficiency' ? String(body.severity || '一般').trim() : '';
+    const points = (admin && body.points !== undefined && body.points !== null && body.points !== '' && Number.isFinite(Number(body.points)))
+      ? Number(body.points)
+      : null;
     const dueDate = type === 'deficiency' ? String(body.due_date || '').trim() : '';
     const praiseAction = type === 'strength' ? String(body.praise_action || '').trim() : '';
     const description = String(body.description || '').trim();
     const clientUid = body.client_uid ? String(body.client_uid).trim() : null;
 
+    if (!inspector) {
+      return jsonResp({ ok: false, error: '請填寫記錄人姓名' }, 400);
+    }
     if (!location || !targetPerson || !description) {
       return jsonResp({ ok: false, error: '區域、相關人員與事項內容為必填欄位' }, 400);
     }
@@ -190,13 +202,13 @@ export async function onRequestPost({ request, env }) {
         'SELECT * FROM insp_records WHERE client_uid = ?'
       ).bind(clientUid).first();
       if (existing) {
-        return jsonResp({
-          ok: true,
-          deduped: true,
-          serverTimeMs,
-          serverTimeTw: timeTw,
-          record: normalizeRow(existing),
-        });
+          return jsonResp({
+            ok: true,
+            deduped: true,
+            serverTimeMs,
+            serverTimeTw: timeTw,
+            record: normalizeRow(existing, !admin),
+          });
       }
     }
 
@@ -208,13 +220,13 @@ export async function onRequestPost({ request, env }) {
         const sql = `
           INSERT INTO insp_records (
             seq, record_no, client_uid, type, inspector, location, target_person,
-            category, severity, due_date, praise_action, description,
+            category, severity, points, due_date, praise_action, description,
             photos_json, audio_json, status, record_date_tw, created_at_tw, updated_at_tw
           )
           VALUES (
             (SELECT COALESCE(MAX(seq), 0) + 1 FROM insp_records),
             'INSP-' || ? || '-' || printf('%04d', (SELECT COALESCE(MAX(seq), 0) + 1 FROM insp_records)),
-            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
           )
           RETURNING *
         `;
@@ -227,6 +239,7 @@ export async function onRequestPost({ request, env }) {
           targetPerson,
           category,
           severity,
+          points,
           dueDate,
           praiseAction,
           description,
@@ -251,7 +264,7 @@ export async function onRequestPost({ request, env }) {
               deduped: true,
               serverTimeMs,
               serverTimeTw: timeTw,
-              record: normalizeRow(existing),
+              record: normalizeRow(existing, !admin),
             });
           }
         }
@@ -269,7 +282,7 @@ export async function onRequestPost({ request, env }) {
       ok: true,
       serverTimeMs,
       serverTimeTw: timeTw,
-      record: normalizeRow(inserted),
+      record: normalizeRow(inserted, !admin),
     }, 201);
   } catch (err) {
     return jsonResp({ ok: false, error: err.message || String(err) }, 500);
@@ -278,7 +291,7 @@ export async function onRequestPost({ request, env }) {
 
 export async function onRequestPut({ request, env }) {
   try {
-    await ensureClosedByColumn(env);
+    await ensureSchemaColumns(env);
     const admin = isAdmin(request, env);
     const body = await request.json();
     const { timeTw, serverTimeMs } = getTaiwanNow();
@@ -321,12 +334,16 @@ export async function onRequestPut({ request, env }) {
     }
 
     // 一般欄位更新
+    const putPoints = (body.points !== undefined && body.points !== null && body.points !== '' && Number.isFinite(Number(body.points)))
+      ? Number(body.points)
+      : null;
     const updated = await env.DB.prepare(`
       UPDATE insp_records
       SET location = COALESCE(?, location),
           target_person = COALESCE(?, target_person),
           category = COALESCE(?, category),
           severity = COALESCE(?, severity),
+          points = COALESCE(?, points),
           due_date = COALESCE(?, due_date),
           praise_action = COALESCE(?, praise_action),
           description = COALESCE(?, description),
@@ -338,6 +355,7 @@ export async function onRequestPut({ request, env }) {
       body.target_person ?? null,
       body.category ?? null,
       body.severity ?? null,
+      putPoints,
       body.due_date ?? null,
       body.praise_action ?? null,
       body.description ?? null,

@@ -135,6 +135,10 @@
         class="py-2 px-3 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white transition cursor-pointer">
         📋 <span id="tabListLabel">記錄清單與結案</span> (<span id="tabListCount">0</span>)
       </button>
+      <button id="tabBtnPoints" type="button" onclick="switchTab('points')"
+        class="py-2 px-3 rounded-xl text-xs sm:text-sm font-bold surface-sub border txt-muted hover:text-[var(--text)] transition cursor-pointer">
+        <span id="tabPointsLabel">⚙️ 區域保管人設定</span>
+      </button>
     </div>
   </header>
 
@@ -189,6 +193,7 @@
               </div>
               <input id="targetPerson" type="text" placeholder="點選下方人員（可複選）或手動輸入" required oninput="renderChips()"
                 class="w-full px-3 py-2 rounded-lg surface-sub border text-sm focus:outline-none focus:border-blue-500" />
+              <div id="custodianAutoHint" class="hidden text-xs text-blue-400"></div>
               <div class="flex flex-wrap gap-1.5 pt-0.5" id="staffChips"></div>
               <div id="staffEditBar" class="hidden flex items-center gap-1.5 pt-1">
                 <input id="newStaffInput" type="text" placeholder="輸入人員姓名或班別，按 Enter 新增..."
@@ -311,10 +316,11 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
               <div>
                 <label class="block text-xs txt-muted mb-1.5">嚴重等級</label>
-                <div class="grid grid-cols-3 gap-2">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <button type="button" data-sev="輕微" onclick="setSeverity('輕微')" class="sev-btn py-2 px-2 rounded-lg border text-xs font-semibold transition cursor-pointer">🟢 輕微</button>
                   <button type="button" data-sev="一般" onclick="setSeverity('一般')" class="sev-btn py-2 px-2 rounded-lg border text-xs font-semibold transition cursor-pointer">🟡 一般</button>
-                  <button type="button" data-sev="嚴重" onclick="setSeverity('嚴重')" class="sev-btn py-2 px-2 rounded-lg border text-xs font-semibold transition cursor-pointer">🔴 嚴重</button>
+                  <button type="button" data-sev="嚴重" onclick="setSeverity('嚴重')" class="sev-btn py-2 px-2 rounded-lg border text-xs font-semibold transition cursor-pointer">🟠 嚴重</button>
+                  <button type="button" data-sev="重大紅線" onclick="setSeverity('重大紅線')" class="sev-btn py-2 px-2 rounded-lg border text-xs font-semibold transition cursor-pointer">🔴 重大紅線</button>
                 </div>
               </div>
               <div>
@@ -334,6 +340,29 @@
             </select>
           </div>
 
+          <!-- 4C. 本次計點（自動依等級帶入，可個案微調，僅管理員顯示） -->
+          <div id="recordPointsRow" class="hidden p-4 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <label for="recordPoints" class="block text-xs font-semibold txt-muted">本次加減點數（負數為扣點、正數為加點）</label>
+              <div class="text-xs txt-muted mt-0.5">切換記錄性質／嚴重等級時會自動帶入預設點數，可依現場狀況微調</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="recordPoints" type="number" step="0.5" value="-2"
+                class="w-24 px-3 py-1.5 rounded-lg surface-sub border text-sm font-mono font-bold text-center focus:outline-none focus:border-blue-500" />
+              <span class="text-xs txt-muted">點</span>
+            </div>
+          </div>
+
+          <!-- 4D. 記錄人（組長模式顯示並必填） -->
+          <div id="inspectorRow" class="p-4 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <label for="inspectorInput" class="block text-xs font-semibold txt-muted">記錄人（填寫組長姓名） <span class="text-red-500">*</span></label>
+              <div class="text-xs txt-muted mt-0.5">會自動記憶上次填寫的姓名</div>
+            </div>
+            <input id="inspectorInput" type="text" placeholder="例：王組長"
+              class="w-44 px-3 py-1.5 rounded-lg surface-sub border text-sm focus:outline-none focus:border-blue-500" />
+          </div>
+
           <!-- 送出列 -->
           <div class="p-4 flex flex-wrap items-center justify-between gap-2">
             <button type="button" onclick="resetForm()" class="px-4 py-2.5 rounded-xl border border-[var(--border)] text-xs font-semibold txt-muted hover:text-[var(--text)] cursor-pointer">重設</button>
@@ -345,7 +374,7 @@
       </section>
 
       <!-- ==================== TAB 2: 記錄清單與 Excel 匯出 ==================== -->
-      <section id="tabList" class="hidden space-y-4">
+      <section id="tabList" class="space-y-4">
         <!-- 統計卡 -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div class="surface border rounded-xl p-3">
@@ -400,6 +429,117 @@
 
         <!-- 清單內容 -->
         <div id="recordsList" class="space-y-3"></div>
+      </section>
+
+      <!-- ==================== TAB 3: 計點報表與設定（組長僅見區域保管人） ==================== -->
+      <section id="tabPoints" class="hidden space-y-4">
+        <!-- 3A. 人員點數總表 -->
+        <div id="cardPointsScoreboard" class="hidden surface border rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold">📊 人員計點總表與明細</h2>
+              <p class="text-xs txt-muted mt-0.5">依目前計點規則與篩選區間即時試算每位同仁的扣／加點與剩餘點數</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="setPointsPeriod('month')" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] surface-sub text-xs font-semibold hover:border-blue-500 cursor-pointer">本月</button>
+              <button type="button" onclick="setPointsPeriod('all')" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] surface-sub text-xs font-semibold hover:border-blue-500 cursor-pointer">全部</button>
+              <button type="button" onclick="exportPointsExcel()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer shadow">
+                📊 匯出計點報表 (.xlsx)
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="pFrom" type="date" onchange="renderPointsDashboard()" title="起始日期" class="px-2.5 py-1.5 rounded-lg surface-sub border text-xs" />
+            <input id="pTo" type="date" onchange="renderPointsDashboard()" title="結束日期" class="px-2.5 py-1.5 rounded-lg surface-sub border text-xs" />
+            <input id="pQuery" type="text" oninput="renderPointsDashboard()" placeholder="搜尋人員姓名..." class="px-2.5 py-1.5 rounded-lg surface-sub border text-xs" />
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs border-collapse">
+              <thead>
+                <tr class="border-b border-[var(--border)] txt-muted text-left">
+                  <th class="py-2 px-2">人員</th>
+                  <th class="py-2 px-2">保管區域</th>
+                  <th class="py-2 px-2 text-right">基準</th>
+                  <th class="py-2 px-2 text-right">缺失扣點</th>
+                  <th class="py-2 px-2 text-right">優點加點</th>
+                  <th class="py-2 px-2 text-right">目前點數</th>
+                  <th class="py-2 px-2 text-center">明細</th>
+                </tr>
+              </thead>
+              <tbody id="pointsScoreboardBody"></tbody>
+            </table>
+          </div>
+
+          <div id="personDetailBox" class="hidden rounded-xl surface-sub border p-3 space-y-2"></div>
+        </div>
+
+        <!-- 3B. 區域保管人設定 -->
+        <div id="cardCustodiansEditor" class="surface border rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold">⚙️ 區域保管人設定（可複選多位，不限人數）</h2>
+              <p class="text-xs txt-muted mt-0.5">選取區域時會自動帶入該區保管人（第一位為「主保管」），現場可取消當日休假人員</p>
+            </div>
+            <button type="button" onclick="saveCustodiansToCloud()" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer">
+              💾 儲存保管人設定
+            </button>
+          </div>
+          <div id="custodiansEditor" class="space-y-3"></div>
+        </div>
+
+        <!-- 3C. 計點規則設定 -->
+        <div id="cardScoringConfig" class="hidden surface border rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold">⚙️ 計點基準與扣點規則設定</h2>
+              <p class="text-xs txt-muted mt-0.5">週一與副理拍板後可直接於此處調整，無需修改程式碼</p>
+            </div>
+            <button type="button" onclick="saveScoringConfigToCloud()" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer">
+              💾 儲存計點規則
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div>
+              <label for="cfgBasePoints" class="block txt-muted mb-1">起始基準點</label>
+              <input id="cfgBasePoints" type="number" step="1" class="w-full px-2.5 py-1.5 rounded-lg surface-sub border text-sm font-mono" />
+            </div>
+            <div>
+              <label for="cfgMaxPoints" class="block txt-muted mb-1">點數上限（0=不設限）</label>
+              <input id="cfgMaxPoints" type="number" step="1" class="w-full px-2.5 py-1.5 rounded-lg surface-sub border text-sm font-mono" />
+            </div>
+            <div class="col-span-2">
+              <label for="cfgMultiMode" class="block txt-muted mb-1">多人共同缺失扣點方式</label>
+              <select id="cfgMultiMode" class="w-full px-2.5 py-1.5 rounded-lg surface-sub border text-xs">
+                <option value="full">每人各扣全額（連帶責任）</option>
+                <option value="primary_half">主保管扣全額、協同人員扣半額</option>
+                <option value="split">依當次人數平均分攤</option>
+              </select>
+            </div>
+            <div>
+              <label for="cfgSevMinor" class="block txt-muted mb-1">🟢 輕微扣點</label>
+              <input id="cfgSevMinor" type="number" step="0.5" min="0" class="w-full px-2.5 py-1.5 rounded-lg surface-sub border text-sm font-mono" />
+            </div>
+            <div>
+              <label for="cfgSevNormal" class="block txt-muted mb-1">🟡 一般扣點</label>
+              <input id="cfgSevNormal" type="number" step="0.5" min="0" class="w-full px-2.5 py-1.5 rounded-lg surface-sub border text-sm font-mono" />
+            </div>
+            <div>
+              <label for="cfgSevSevere" class="block txt-muted mb-1">🟠 嚴重扣點</label>
+              <input id="cfgSevSevere" type="number" step="0.5" min="0" class="w-full px-2.5 py-1.5 rounded-lg surface-sub border text-sm font-mono" />
+            </div>
+            <div>
+              <label for="cfgSevCritical" class="block txt-muted mb-1">🔴 重大紅線扣點</label>
+              <input id="cfgSevCritical" type="number" step="0.5" min="0" class="w-full px-2.5 py-1.5 rounded-lg surface-sub border text-sm font-mono" />
+            </div>
+            <div>
+              <label for="cfgStrengthPts" class="block txt-muted mb-1">✅ 優點預設加點</label>
+              <input id="cfgStrengthPts" type="number" step="0.5" min="0" class="w-full px-2.5 py-1.5 rounded-lg surface-sub border text-sm font-mono" />
+            </div>
+          </div>
+        </div>
       </section>
     </div>
   </main>
@@ -473,18 +613,29 @@
   <footer class="mt-8 border-t border-[var(--border)] py-3 px-4 text-xs txt-muted">
     <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <span id="envBadge">☁️ Cloudflare D1 雲端正式版</span>
-      <span class="font-mono">v1.1.0 ｜ 製作人 shihwei0809</span>
+      <span class="font-mono">v1.3.3 ｜ 製作人 shihwei0809</span>
     </div>
   </footer>
 
   <script>
-    const APP_VERSION = 'v1.1.0';
+    const APP_VERSION = 'v1.3.3';
     const RECORDER = 'shihwei';
     const STORAGE_OPT_KEY = 'insp_custom_options_v1';
     const STORAGE_QUEUE_KEY = 'insp_offline_queue_v1';
     const STORAGE_CACHE_RECORDS_KEY = 'insp_cached_records_v1';
     const STORAGE_ADMIN_PASSCODE_KEY = 'insp_admin_passcode';
     const STORAGE_LAST_CLOSER_KEY = 'insp_last_closer';
+    const STORAGE_LAST_INSPECTOR_KEY = 'insp_last_inspector';
+    const STORAGE_CUSTODIANS_KEY = 'insp_location_custodians_v1';
+    const STORAGE_SCORING_KEY = 'insp_scoring_config_v1';
+
+    const DEFAULT_SCORING_CONFIG = {
+      base_points: 90,
+      max_points: 100,
+      multi_person_mode: 'full',
+      deficiency_points: { '輕微': 1, '一般': 2, '嚴重': 5, '重大紅線': 10 },
+      strength_points: 1,
+    };
 
     const DEFAULT_OPTIONS = {
       locations: ['地磅區', '廠區大門', '倉儲區', '作業現場', '停車場', '辦公區'],
@@ -506,6 +657,9 @@
     };
 
     let customOptions = loadLocalOptions();
+    let locationCustodians = {};
+    let scoringConfig = structuredClone(DEFAULT_SCORING_CONFIG);
+    let selectedDetailPerson = '';
     let editMode = { locations: false, staff: false, categories: false, phrases: false };
     let editingTarget = null;
     let timeOffsetMs = 0;
@@ -527,32 +681,59 @@
       const btnRole = document.getElementById('btnRoleToggle');
       const tabBar = document.getElementById('tabBar');
       const tabBtnForm = document.getElementById('tabBtnForm');
+      const tabBtnPoints = document.getElementById('tabBtnPoints');
+      const tabPointsLabel = document.getElementById('tabPointsLabel');
+      const cardPointsScoreboard = document.getElementById('cardPointsScoreboard');
+      const cardScoringConfig = document.getElementById('cardScoringConfig');
       const tabListLabel = document.getElementById('tabListLabel');
       const btnExport = document.getElementById('btnExportExcel');
       const filterHint = document.getElementById('filterHint');
       const fQuery = document.getElementById('fQuery');
+      const recordPointsRow = document.getElementById('recordPointsRow');
+      const inspectorRow = document.getElementById('inspectorRow');
+      const inspectorInput = document.getElementById('inspectorInput');
+      const editBtnIds = ['btnEditLoc', 'btnEditStaff', 'btnEditCat', 'btnEditPhrase'];
+      const editBarIds = ['locEditBar', 'staffEditBar', 'catEditBar', 'phraseEditBar'];
 
       if (isAdmin) {
         roleIcon.textContent = '🛡️';
         roleText.textContent = '管理員 · 切回組長';
         btnRole.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-600/20 text-blue-400 border border-blue-500/40 hover:bg-blue-600/30 cursor-pointer transition';
-        tabBar.className = 'max-w-4xl mx-auto mt-3 grid grid-cols-2 gap-2';
+        tabBar.className = 'max-w-4xl mx-auto mt-3 grid grid-cols-3 gap-2';
         tabBtnForm.classList.remove('hidden');
+        tabBtnPoints.classList.remove('hidden');
+        tabPointsLabel.textContent = '📊 計點報表與設定';
+        cardPointsScoreboard.classList.remove('hidden');
+        cardScoringConfig.classList.remove('hidden');
         tabListLabel.textContent = '記錄清單與 Excel 匯出';
         btnExport.classList.remove('hidden');
         filterHint.textContent = '🔍 篩選條件（匯出 Excel 會依照目前篩選結果）';
         fQuery.placeholder = '搜尋人員/內容...';
+        recordPointsRow.classList.remove('hidden');
+        inspectorRow.classList.add('hidden');
+        editBtnIds.forEach(id => document.getElementById(id)?.classList.remove('hidden'));
       } else {
         roleIcon.textContent = '👷';
         roleText.textContent = '組長模式 · 解鎖管理';
         btnRole.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold surface-sub border hover:border-blue-500 cursor-pointer transition';
-        tabBar.className = 'max-w-4xl mx-auto mt-3 grid grid-cols-1 gap-2';
-        tabBtnForm.classList.add('hidden');
+        tabBar.className = 'max-w-4xl mx-auto mt-3 grid grid-cols-3 gap-2';
+        tabBtnForm.classList.remove('hidden');
+        tabBtnPoints.classList.remove('hidden');
+        tabPointsLabel.textContent = '⚙️ 區域保管人設定';
+        cardPointsScoreboard.classList.add('hidden');
+        cardScoringConfig.classList.add('hidden');
         tabListLabel.textContent = '記錄清單與結案';
         btnExport.classList.add('hidden');
         filterHint.textContent = '🔍 篩選條件（組長結案模式：缺失人員已隱藏）';
         fQuery.placeholder = '搜尋區域/內容...';
-        switchTab('list');
+        recordPointsRow.classList.add('hidden');
+        inspectorRow.classList.remove('hidden');
+        if (inspectorInput && !inspectorInput.value.trim()) {
+          inspectorInput.value = localStorage.getItem(STORAGE_LAST_INSPECTOR_KEY) || localStorage.getItem(STORAGE_LAST_CLOSER_KEY) || '';
+        }
+        editBtnIds.forEach(id => document.getElementById(id)?.classList.add('hidden'));
+        editBarIds.forEach(id => document.getElementById(id)?.classList.add('hidden'));
+        editMode = { locations: false, staff: false, categories: false, phrases: false };
       }
     }
 
@@ -563,7 +744,7 @@
         isAdmin = false;
         applyRoleUI();
         loadRecords();
-        showToast('已切回組長結案模式（缺失人員已隱藏）');
+        showToast('已切回組長模式（缺失人員與點數已隱藏）');
       } else {
         document.getElementById('adminPasscodeInput').value = '';
         document.getElementById('adminModal').classList.remove('hidden');
@@ -584,6 +765,7 @@
       localStorage.setItem(STORAGE_ADMIN_PASSCODE_KEY, pass);
       await loadRecords();
       if (isAdmin) {
+        await syncOptionsFromCloud();
         closeAdminModal();
         showToast('🛡️ 管理員模式已解鎖');
       } else {
@@ -654,17 +836,27 @@
     }
 
     function switchTab(tab) {
-      if (tab === 'form' && !isAdmin) tab = 'list';
       const isForm = tab === 'form';
+      const isList = tab === 'list';
+      const isPoints = tab === 'points';
       document.getElementById('tabForm').classList.toggle('hidden', !isForm);
-      document.getElementById('tabList').classList.toggle('hidden', isForm);
-      document.getElementById('tabBtnForm').className = isForm
-        ? 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white transition cursor-pointer'
-        : `${isAdmin ? '' : 'hidden '}py-2 px-3 rounded-xl text-xs sm:text-sm font-bold surface-sub border txt-muted hover:text-[var(--text)] transition cursor-pointer`;
-      document.getElementById('tabBtnList').className = !isForm
-        ? 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white transition cursor-pointer'
-        : 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold surface-sub border txt-muted hover:text-[var(--text)] transition cursor-pointer';
-      if (!isForm) renderRecords();
+      document.getElementById('tabList').classList.toggle('hidden', !isList);
+      document.getElementById('tabPoints').classList.toggle('hidden', !isPoints);
+
+      const activeCls = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white transition cursor-pointer';
+      const idleCls = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold surface-sub border txt-muted hover:text-[var(--text)] transition cursor-pointer';
+      document.getElementById('tabBtnForm').className = isForm ? activeCls : idleCls;
+      document.getElementById('tabBtnList').className = isList ? activeCls : idleCls;
+      document.getElementById('tabBtnPoints').className = isPoints ? activeCls : idleCls;
+
+      if (isList) renderRecords();
+      if (isPoints) {
+        renderCustodiansEditor();
+        if (isAdmin) {
+          renderPointsDashboard();
+          renderScoringConfigForm();
+        }
+      }
     }
 
     // ==================== PWA 安裝與更新 ====================
@@ -729,31 +921,62 @@
 
     async function syncOptionsFromCloud() {
       try {
-        const res = await fetch('/api/options');
+        const res = await fetch('/api/options', { headers: getAuthHeaders() });
         if (!res.ok) throw new Error('no api');
         const data = await res.json();
         if (data.ok && data.options) {
           customOptions = data.options;
           saveLocalOptions();
+          if (data.location_custodians) {
+            locationCustodians = data.location_custodians;
+            try { localStorage.setItem(STORAGE_CUSTODIANS_KEY, JSON.stringify(locationCustodians)); } catch {}
+          }
+          if (data.scoring_config) {
+            scoringConfig = {
+              ...DEFAULT_SCORING_CONFIG,
+              ...data.scoring_config,
+              deficiency_points: {
+                ...DEFAULT_SCORING_CONFIG.deficiency_points,
+                ...(data.scoring_config.deficiency_points || {}),
+              },
+            };
+            try { localStorage.setItem(STORAGE_SCORING_KEY, JSON.stringify(scoringConfig)); } catch {}
+            updateFormDefaultPoints();
+          }
           renderChips();
           renderPhrases();
           updateFilterLocations();
+          if (!document.getElementById('tabPoints').classList.contains('hidden')) {
+            renderPointsDashboard();
+            renderCustodiansEditor();
+            renderScoringConfigForm();
+          }
         }
       } catch {
         // 本機或離線時使用快取
+        if (isAdmin) {
+          try { locationCustodians = JSON.parse(localStorage.getItem(STORAGE_CUSTODIANS_KEY) || '{}'); } catch {}
+          try {
+            const sc = JSON.parse(localStorage.getItem(STORAGE_SCORING_KEY) || 'null');
+            if (sc) scoringConfig = { ...DEFAULT_SCORING_CONFIG, ...sc };
+          } catch {}
+        }
       }
     }
 
     async function pushOptionGroupToCloud(groupKey, items) {
       saveLocalOptions();
-      if (!navigator.onLine || !cloudAvailable) return;
+      if (!navigator.onLine || !cloudAvailable) return false;
       try {
-        await fetch('/api/options', {
+        const res = await fetch('/api/options', {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ group_key: groupKey, items }),
         });
-      } catch {}
+        return res.ok;
+      } catch {
+        return false;
+      }
     }
 
     function resolveGroupKey(group) {
@@ -851,6 +1074,15 @@
 
     function selectLocation(loc) {
       document.getElementById('location').value = loc;
+      const hint = document.getElementById('custodianAutoHint');
+      const custodians = Array.isArray(locationCustodians[loc]) ? locationCustodians[loc] : [];
+      if (custodians.length) {
+        document.getElementById('targetPerson').value = custodians.join('、');
+        hint.textContent = `✨ 已自動帶入「${loc}」保管人（${custodians.join('、')}），可直接點選取消休假人員`;
+        hint.classList.remove('hidden');
+      } else {
+        hint.classList.add('hidden');
+      }
       renderChips();
     }
 
@@ -921,6 +1153,17 @@
       ta.focus();
     }
 
+    function updateFormDefaultPoints() {
+      const el = document.getElementById('recordPoints');
+      if (!el) return;
+      if (state.type === 'deficiency') {
+        const pts = scoringConfig.deficiency_points[state.severity] ?? 2;
+        el.value = -Math.abs(pts);
+      } else {
+        el.value = Math.abs(scoringConfig.strength_points ?? 1);
+      }
+    }
+
     function setRecordType(type) {
       state.type = type;
       const btnD = document.getElementById('typeDeficiency');
@@ -944,6 +1187,7 @@
         document.getElementById('strengthSection').classList.remove('hidden');
         document.getElementById('deficiencySection').classList.add('hidden');
       }
+      updateFormDefaultPoints();
       renderPhrases();
     }
 
@@ -951,7 +1195,7 @@
       state.severity = sev;
       document.querySelectorAll('.sev-btn').forEach(btn => {
         const active = btn.dataset.sev === sev;
-        const c = sev === '嚴重' ? '#ef4444' : sev === '一般' ? '#f59e0b' : '#22c55e';
+        const c = (sev === '嚴重' || sev === '重大紅線') ? '#ef4444' : sev === '一般' ? '#f59e0b' : '#22c55e';
         if (active) {
           btn.style.borderColor = c;
           btn.style.background = c + '26';
@@ -962,6 +1206,7 @@
           btn.style.color = 'var(--muted)';
         }
       });
+      updateFormDefaultPoints();
     }
 
     // ==================== 語音辨識 + 真實錄音 ====================
@@ -1264,17 +1509,36 @@
     async function handleSubmit(e) {
       e.preventDefault();
       if (state.isRecording) stopVoice();
+
+      let inspectorName = RECORDER;
+      if (!isAdmin) {
+        inspectorName = document.getElementById('inspectorInput').value.trim();
+        if (!inspectorName) {
+          showToast('請填寫記錄人（組長姓名）', true);
+          document.getElementById('inspectorInput').focus();
+          return;
+        }
+        localStorage.setItem(STORAGE_LAST_INSPECTOR_KEY, inspectorName);
+        if (!localStorage.getItem(STORAGE_LAST_CLOSER_KEY)) {
+          localStorage.setItem(STORAGE_LAST_CLOSER_KEY, inspectorName);
+        }
+      }
+
       const btn = document.getElementById('submitBtn');
       btn.disabled = true;
+
+      const rawPts = isAdmin ? document.getElementById('recordPoints')?.value : null;
+      const parsedPts = rawPts !== undefined && rawPts !== null && rawPts !== '' && Number.isFinite(Number(rawPts)) ? Number(rawPts) : null;
 
       const payload = {
         client_uid: `uid_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         type: state.type,
-        inspector: RECORDER,
+        inspector: inspectorName,
         location: document.getElementById('location').value.trim(),
         target_person: document.getElementById('targetPerson').value.trim(),
         category: state.category,
         severity: state.type === 'deficiency' ? state.severity : '',
+        points: parsedPts,
         due_date: state.type === 'deficiency' ? document.getElementById('dueDate').value : '',
         praise_action: state.type === 'strength' ? document.getElementById('praiseAction').value : '',
         description: document.getElementById('description').value.trim(),
@@ -1396,6 +1660,10 @@
                 ${r.target_person ? `<span class="txt-muted">· 👤 ${escapeHtml(r.target_person)}</span>` : ''}
                 <span class="txt-muted">· ${escapeHtml(r.category)}</span>
                 ${isDef && r.severity ? `<span class="txt-muted">· ${escapeHtml(r.severity)}</span>` : ''}
+                ${isAdmin ? (() => {
+                  const pts = computeRecordEffectivePoints(r);
+                  return `<span class="px-1.5 py-0.5 rounded font-mono font-bold ${pts < 0 ? 'bg-red-500/15 text-red-400' : 'bg-emerald-500/15 text-emerald-400'}">${pts > 0 ? '+' : ''}${pts}點</span>`;
+                })() : ''}
               </div>
               <span class="font-mono txt-muted">${escapeHtml(r.record_no || '')} · ${escapeHtml((r.created_at_tw || '').slice(0, 16))}</span>
             </div>
@@ -1605,6 +1873,304 @@
       }
     }
 
+    // ==================== 計點報表、保管人與規則設定（僅管理員） ====================
+    function computeRecordEffectivePoints(r) {
+      if (r.points !== undefined && r.points !== null && r.points !== '' && Number.isFinite(Number(r.points))) {
+        return Number(r.points);
+      }
+      if (r.type === 'deficiency') {
+        const val = scoringConfig.deficiency_points[r.severity] ?? 2;
+        return -Math.abs(val);
+      }
+      return Math.abs(scoringConfig.strength_points ?? 1);
+    }
+
+    function setPointsPeriod(mode) {
+      const pFrom = document.getElementById('pFrom');
+      const pTo = document.getElementById('pTo');
+      if (mode === 'all') {
+        pFrom.value = '';
+        pTo.value = '';
+      } else {
+        const tw = getTaiwanDateObj();
+        const ym = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(tw).slice(0, 7);
+        pFrom.value = `${ym}-01`;
+        pTo.value = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(tw);
+      }
+      renderPointsDashboard();
+    }
+
+    function getPointsFilteredRecords() {
+      const pf = document.getElementById('pFrom')?.value || '';
+      const pt = document.getElementById('pTo')?.value || '';
+      return state.records.filter(r => {
+        if (pf && (r.record_date_tw || '') < pf) return false;
+        if (pt && (r.record_date_tw || '') > pt) return false;
+        return true;
+      });
+    }
+
+    function computeStaffScoreboard(records) {
+      const map = new Map();
+      const ensurePerson = (name) => {
+        if (!map.has(name)) {
+          const locs = Object.entries(locationCustodians)
+            .filter(([, arr]) => Array.isArray(arr) && arr.includes(name))
+            .map(([loc]) => loc);
+          map.set(name, {
+            name,
+            locations: locs,
+            defCount: 0,
+            strCount: 0,
+            deduct: 0,
+            bonus: 0,
+            details: [],
+          });
+        }
+        return map.get(name);
+      };
+
+      // 先納入已設定為保管人或人員清單內的人員（排除群組名稱視個人需要，這裡全部納入）
+      for (const list of Object.values(locationCustodians)) {
+        if (Array.isArray(list)) list.forEach(ensurePerson);
+      }
+
+      const mode = scoringConfig.multi_person_mode || 'full';
+      for (const r of records) {
+        const people = String(r.target_person || '').split(/[、,，\s]+/).map(s => s.trim()).filter(Boolean);
+        if (!people.length) continue;
+        const basePts = computeRecordEffectivePoints(r);
+        const locCusts = Array.isArray(locationCustodians[r.location]) ? locationCustodians[r.location] : [];
+        const primary = locCusts[0] && people.includes(locCusts[0]) ? locCusts[0] : people[0];
+
+        people.forEach((person) => {
+          let sharePts = basePts;
+          if (people.length > 1 && r.type === 'deficiency') {
+            if (mode === 'primary_half') {
+              sharePts = person === primary ? basePts : Math.round((basePts / 2) * 2) / 2;
+            } else if (mode === 'split') {
+              sharePts = Math.round((basePts / people.length) * 10) / 10;
+            }
+          }
+          const entry = ensurePerson(person);
+          if (r.type === 'deficiency') {
+            entry.defCount++;
+            entry.deduct += sharePts; // 負數
+          } else {
+            entry.strCount++;
+            entry.bonus += sharePts; // 正數
+          }
+          entry.details.push({ record: r, sharePts });
+        });
+      }
+
+      const base = Number(scoringConfig.base_points ?? 90);
+      const maxP = Number(scoringConfig.max_points ?? 100);
+      return Array.from(map.values()).map(item => {
+        const raw = Math.round((base + item.deduct + item.bonus) * 10) / 10;
+        const current = maxP > 0 ? Math.min(maxP, raw) : raw;
+        return { ...item, base, current };
+      }).sort((a, b) => a.current - b.current || a.name.localeCompare(b.name, 'zh-Hant'));
+    }
+
+    function renderPointsDashboard() {
+      if (!isAdmin) return;
+      const body = document.getElementById('pointsScoreboardBody');
+      if (!body) return;
+      const q = (document.getElementById('pQuery')?.value || '').trim().toLowerCase();
+      const rows = computeStaffScoreboard(getPointsFilteredRecords()).filter(
+        item => !q || item.name.toLowerCase().includes(q) || item.locations.join(' ').toLowerCase().includes(q)
+      );
+
+      if (!rows.length) {
+        body.innerHTML = '<tr><td colspan="7" class="py-6 text-center txt-muted">尚無人員計點資料</td></tr>';
+        document.getElementById('personDetailBox').classList.add('hidden');
+        return;
+      }
+
+      body.innerHTML = rows.map(item => {
+        const scoreCls = item.current < item.base - 10 ? 'text-red-400' : item.current < item.base ? 'text-amber-400' : 'text-emerald-400';
+        const isSel = selectedDetailPerson === item.name;
+        return `
+          <tr class="border-b border-[var(--border)] hover:bg-white/5">
+            <td class="py-2 px-2 font-bold">${escapeHtml(item.name)}</td>
+            <td class="py-2 px-2 txt-muted">${item.locations.length ? escapeHtml(item.locations.join('、')) : '-'}</td>
+            <td class="py-2 px-2 text-right font-mono">${item.base}</td>
+            <td class="py-2 px-2 text-right font-mono text-red-400">${item.deduct ? item.deduct : 0}</td>
+            <td class="py-2 px-2 text-right font-mono text-emerald-400">${item.bonus ? '+' + item.bonus : 0}</td>
+            <td class="py-2 px-2 text-right font-mono font-bold text-sm ${scoreCls}">${item.current}</td>
+            <td class="py-2 px-2 text-center">
+              <button type="button" onclick="togglePersonDetail('${escapeHtml(item.name).replace(/'/g, "\\'")}')"
+                class="px-2 py-1 rounded-lg border border-[var(--border)] text-xs cursor-pointer ${isSel ? 'bg-blue-600 text-white border-blue-600' : 'hover:border-blue-500'}">
+                ${isSel ? '收合' : `明細 (${item.details.length})`}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const detailBox = document.getElementById('personDetailBox');
+      const selItem = rows.find(r => r.name === selectedDetailPerson);
+      if (selItem) {
+        detailBox.classList.remove('hidden');
+        detailBox.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-bold">👤 ${escapeHtml(selItem.name)} — 扣／加點明細（共 ${selItem.details.length} 筆）</div>
+            <button type="button" onclick="selectedDetailPerson='';renderPointsDashboard()" class="text-xs txt-muted hover:text-[var(--text)] cursor-pointer">✕ 關閉</button>
+          </div>
+          ${selItem.details.length ? selItem.details.map(d => `
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs py-1.5 border-t border-[var(--border)]">
+              <div class="min-w-0">
+                <span class="font-mono txt-muted">${escapeHtml(d.record.record_date_tw)}</span>
+                <span class="mx-1 font-bold">${escapeHtml(d.record.location)}</span>
+                <span>${escapeHtml(d.record.description)}</span>
+              </div>
+              <span class="font-mono font-bold ${d.sharePts < 0 ? 'text-red-400' : 'text-emerald-400'}">${d.sharePts > 0 ? '+' : ''}${d.sharePts} 點</span>
+            </div>
+          `).join('') : '<div class="text-xs txt-muted">此區間無扣加點紀錄</div>'}
+        `;
+      } else {
+        detailBox.classList.add('hidden');
+      }
+    }
+
+    function togglePersonDetail(name) {
+      selectedDetailPerson = selectedDetailPerson === name ? '' : name;
+      renderPointsDashboard();
+    }
+
+    function renderCustodiansEditor() {
+      const box = document.getElementById('custodiansEditor');
+      if (!box) return;
+      box.innerHTML = customOptions.locations.map(loc => {
+        const assigned = Array.isArray(locationCustodians[loc]) ? locationCustodians[loc] : [];
+        return `
+          <div class="rounded-xl surface-sub border p-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-bold">📍 ${escapeHtml(loc)}
+                <span class="font-normal txt-muted ml-1">(${assigned.length ? `目前：${assigned.map((n, i) => i === 0 ? `${n}[主]` : n).join('、')}` : '尚未指定保管人'})</span>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${customOptions.staff.map(person => {
+                const active = assigned.includes(person);
+                const isPrimary = assigned[0] === person;
+                return `<button type="button" onclick="toggleLocationCustodian('${escapeHtml(loc).replace(/'/g, "\\'")}','${escapeHtml(person).replace(/'/g, "\\'")}')"
+                  class="px-2.5 py-1 rounded-full text-xs border transition cursor-pointer ${
+                    active
+                      ? 'bg-blue-600 text-white border-blue-600 font-semibold'
+                      : 'surface txt-muted hover:text-[var(--text)] hover:border-blue-500'
+                  }">${escapeHtml(person)}${isPrimary ? ' ★主' : ''}</button>`;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleLocationCustodian(loc, person) {
+      const list = Array.isArray(locationCustodians[loc]) ? [...locationCustodians[loc]] : [];
+      const idx = list.indexOf(person);
+      if (idx >= 0) list.splice(idx, 1);
+      else list.push(person);
+      if (list.length) locationCustodians[loc] = list;
+      else delete locationCustodians[loc];
+      renderCustodiansEditor();
+      if (isAdmin) renderPointsDashboard();
+    }
+
+    async function saveCustodiansToCloud() {
+      try { localStorage.setItem(STORAGE_CUSTODIANS_KEY, JSON.stringify(locationCustodians)); } catch {}
+      const ok = await pushOptionGroupToCloud('location_custodians', locationCustodians);
+      showToast(ok ? '✅ 區域保管人設定已儲存至雲端' : '已暫存於本機（離線）', !ok);
+    }
+
+    function renderScoringConfigForm() {
+      if (!isAdmin) return;
+      document.getElementById('cfgBasePoints').value = scoringConfig.base_points ?? 90;
+      document.getElementById('cfgMaxPoints').value = scoringConfig.max_points ?? 100;
+      document.getElementById('cfgMultiMode').value = scoringConfig.multi_person_mode || 'full';
+      document.getElementById('cfgSevMinor').value = scoringConfig.deficiency_points['輕微'] ?? 1;
+      document.getElementById('cfgSevNormal').value = scoringConfig.deficiency_points['一般'] ?? 2;
+      document.getElementById('cfgSevSevere').value = scoringConfig.deficiency_points['嚴重'] ?? 5;
+      document.getElementById('cfgSevCritical').value = scoringConfig.deficiency_points['重大紅線'] ?? 10;
+      document.getElementById('cfgStrengthPts').value = scoringConfig.strength_points ?? 1;
+    }
+
+    async function saveScoringConfigToCloud() {
+      scoringConfig = {
+        base_points: Number(document.getElementById('cfgBasePoints').value) || 90,
+        max_points: Number(document.getElementById('cfgMaxPoints').value) || 0,
+        multi_person_mode: document.getElementById('cfgMultiMode').value || 'full',
+        deficiency_points: {
+          '輕微': Math.max(0, Number(document.getElementById('cfgSevMinor').value) || 0),
+          '一般': Math.max(0, Number(document.getElementById('cfgSevNormal').value) || 0),
+          '嚴重': Math.max(0, Number(document.getElementById('cfgSevSevere').value) || 0),
+          '重大紅線': Math.max(0, Number(document.getElementById('cfgSevCritical').value) || 0),
+        },
+        strength_points: Math.max(0, Number(document.getElementById('cfgStrengthPts').value) || 0),
+      };
+      try { localStorage.setItem(STORAGE_SCORING_KEY, JSON.stringify(scoringConfig)); } catch {}
+      updateFormDefaultPoints();
+      renderPointsDashboard();
+      renderRecords();
+      const ok = await pushOptionGroupToCloud('scoring_config', scoringConfig);
+      showToast(ok ? '✅ 計點規則設定已儲存至雲端' : '已暫存於本機（離線）', !ok);
+    }
+
+    function exportPointsExcel() {
+      if (!isAdmin) return;
+      const rowsData = computeStaffScoreboard(getPointsFilteredRecords());
+      if (!rowsData.length) {
+        showToast('目前沒有可匯出的人員計點資料', true);
+        return;
+      }
+      const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(getTaiwanDateObj()).replace(/-/g, '');
+      const sumHeaders = ['人員', '保管區域', '起始基準點', '缺失次數', '缺失扣點', '優點次數', '優點加點', '目前剩餘點數'];
+      const sumRows = rowsData.map(r => [
+        r.name, r.locations.join('、') || '-', r.base, r.defCount, r.deduct, r.strCount, r.bonus, r.current,
+      ]);
+      const detHeaders = ['人員', '單號', '日期', '性質', '區域', '等級', '事項內容', '個人加減點'];
+      const detRows = [];
+      for (const p of rowsData) {
+        for (const d of p.details) {
+          detRows.push([
+            p.name,
+            d.record.record_no || '',
+            d.record.record_date_tw || '',
+            d.record.type === 'deficiency' ? '缺失' : '優點',
+            d.record.location || '',
+            d.record.severity || '-',
+            d.record.description || '',
+            d.sharePts,
+          ]);
+        }
+      }
+
+      if (typeof XLSX !== 'undefined') {
+        const wb = XLSX.utils.book_new();
+        const ws1 = XLSX.utils.aoa_to_sheet([sumHeaders, ...sumRows]);
+        ws1['!cols'] = [{ wch: 14 }, { wch: 22 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 14 }];
+        XLSX.utils.book_append_sheet(wb, ws1, '人員點數總表');
+
+        const ws2 = XLSX.utils.aoa_to_sheet([detHeaders, ...detRows]);
+        ws2['!cols'] = [{ wch: 12 }, { wch: 18 }, { wch: 12 }, { wch: 8 }, { wch: 12 }, { wch: 10 }, { wch: 40 }, { wch: 12 }];
+        XLSX.utils.book_append_sheet(wb, ws2, '個人扣加點明細');
+
+        XLSX.writeFile(wb, `優缺失人員計點報表_${todayStr}.xlsx`);
+        showToast(`📊 已匯出人員計點報表（共 ${rowsData.length} 人）`);
+      } else {
+        const csv = [sumHeaders, ...sumRows].map(c => c.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `優缺失人員計點報表_${todayStr}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast('📊 離線模式已匯出人員計點 CSV');
+      }
+    }
+
     // ==================== 啟動初始化 ====================
     window.addEventListener('online', () => { updateNetworkUI(); flushOfflineQueue(); });
     window.addEventListener('offline', updateNetworkUI);
@@ -1617,8 +2183,12 @@
     setRecordType('deficiency');
     setSeverity('一般');
     updateNetworkUI();
+    switchTab('list');
     syncOptionsFromCloud();
-    loadRecords().then(() => flushOfflineQueue(false));
+    loadRecords().then(async () => {
+      if (isAdmin) await syncOptionsFromCloud();
+      flushOfflineQueue(false);
+    });
   </script>
 </body>
 </html>
