@@ -1,0 +1,8 @@
+.wrangler/
+.dev.vars
+.tokens.local.txt
+node_modules/
+__pycache__/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

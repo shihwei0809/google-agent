@@ -1,5 +1,24 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-25 晚間 AI 雲端辦公室 v1.0.0 → v1.2.2：Cloudflare Pages + D1 全語音開會、Streamable HTTP MCP、4 組 Gemini Key 降級與雲端秘書自動接單)
+* **專案位置**：`ai-cloud-office\`（雲端版：`ai-cloud-office\3_Cloudflare_D1版\`）
+* **正式站與雲端資料庫**：
+  - `ai-cloud-office`（`v1.2.2`）：`https://ai-cloud-office-f3z.pages.dev`（網頁 `/`、MCP `/mcp`、健康檢查 `/health`）
+  - D1 共用主庫：`hs-material-report-db`（`59cf5d46-4aa5-401a-bc57-29996b4b25c9`、Binding：`DB`）
+  - 專屬資料表（前綴 `off_`）：`off_meetings`、`off_messages`、`off_tasks`、`off_decisions`、`off_memories`、`off_read_cursors`、`off_member_activity`、`off_avatars`、`off_users`
+* **已完成**：
+  1. **建置 AI 雲端辦公室與完整 14 個 MCP 工具**：支援 Streamable HTTP JSON-RPC 2.0（`office_status`、`meeting_*`、`message_*`、`task_*`、`memory_*`、`decision_*`），7 位成員（`老闆`、`秘書`、`Antigravity`、`同事A`、`Claude`、`Codex`、`Muse`）全部完成本機亂數 Token 簽發與線上認證實測。
+  2. **全語音圓桌網頁會議室 + 4 組 Gemini API Key 雙層降級**：支援 `🎙️ 語音轉文字`（內建瀏覽器不支援 Web Speech 時自動無縫切換為錄音→`/api/ai-transcribe` 2 秒轉繁體中文）、`🔴 會議錄音 / 📎 上傳音訊檔 → AI 秘書一鍵整理`、`⚡ AI 自動接單執行`（`gemini-2.5-flash` + `thinkingBudget: 0`，實測 5.7 秒自動交作業並寫入金框決議與任務板）。
+  3. **真人同事帳號密碼登入與老闆成員管理（`v1.1.0` → `v1.2.1`）**：支援 SHA-256 雜湊帳密登入、老闆網頁一鍵設密碼／新增同事、任務板一鍵切換負責人與刪除單筆任務。
+  4. **本機 AI 工具一鍵自動串接腳本**：新增 `一鍵設定本機AI連線.bat`（自動偵測 Antigravity、Codex、傳統版與 Microsoft Store 版 Claude 桌面版、Claude Code）與 `點我一鍵登入老闆會議室.bat`。
+* **跨機交接與避坑指南**：
+  - **公司電腦接上 MCP**：`.tokens.local.txt` 已排除於 Git 之外，需私下複製至公司電腦 `C:\GOOGLE ANGET\ai-cloud-office\.tokens.local.txt`，再雙擊 `一鍵設定本機AI連線.bat` 即可自動接上所有本機 AI。
+  - **Cloudflare Pages 部署必帶 `--branch=main`**：未帶 `--branch=main` 會發到 Preview 預覽網址而未更新正式站；更新 Secret（`OFFICE_MEMBERS` / `GEMINI_API_KEY`）後必須再執行一次 `wrangler pages deploy` 才會生效。
+  - **瀏覽器錄音 Data URL 剝離**：`MediaRecorder` 產生的 Data URL 含 `;codecs=opus`（兩個分號），後端須以 `indexOf(',')` 切割 Base64 並剝除 `mime_type` 分號後參數。
+  - **Gemini 3.x 長思考逾時防呆**：`gemini.js` 已加上單次 timeout 立刻跳過慢模型（不重複卡 4 把 Key）與 `thinkingBudget: 0`，優先使用高速 `gemini-2.5-flash` 並保留 4 把 Key 輪替與降級。
+
+---
+
 ## 今日進度與交接事項 (2026-12-25 優缺失巡檢記錄系統 v1.1.0 → v1.3.3：組長結案/填報模式、缺失人員後端遮蔽、區域保管人與計點報表)
 * **專案位置**：`優缺失巡檢記錄\`（三軌同步：`1_Web_網頁版\`、`2_PWA_App版\`、`3_Cloudflare_D1版\`）
 * **正式站與雲端資料庫**：
