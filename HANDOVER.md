@@ -1,5 +1,22 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-26 AI 雲端辦公室 v1.2.2 → v1.6.0：圓桌腦力激盪、25分鐘自動分段多人錄音、公司標準格式 Word、台灣月曆與 AI 職責履歷)
+* **專案位置**：`ai-cloud-office\`（雲端正式站：`https://ai-cloud-office-f3z.pages.dev`、`v1.6.0`）
+* **雲端資料庫**：`hs-material-report-db`（`59cf5d46-4aa5-401a-bc57-29996b4b25c9`、Binding：`DB`、專屬表：`off_meetings`, `off_messages`, `off_tasks` [含 `due_date`], `off_decisions`, `off_memories`, `off_read_cursors`, `off_member_activity`, `off_avatars`, `off_users`, `off_profiles`）
+* **已完成**：
+  1. **長文防逾時與 JSON 防炸修復（`v1.2.3` / `v1.4.1`）**：將單次 Gemini 超時放寬至 26 秒、輸出上限調至 `4096`，新增 `safeParseJson` 自動修復尾端多餘逗號；將降級順位優化為高速 Flash / Lite 優先。
+  2. **🗣️ 圓桌多角腦力激盪（`v1.3.0`）**：新增 `/api/ai-roundtable`，按一鍵在 4 秒內由 `同事A`（現場實務）× `Antigravity`（系統防呆）× `秘書`（收斂拍板選項）三角色接力上桌討論並自動建立待拍板提醒，免切換 4 個 AI 軟體。
+  3. **❓ 內建 1 分鐘操作手冊與 🏆 一鍵拍板定案（`v1.4.0`）**：頂部新增線上操作指南彈窗；任務狀態全面中英對照；紅色 `blocked` 待拍板卡新增「🏆 拍板定案」按鈕，一鍵寫入金框決議並自動結案。
+  4. **🔴 25 分鐘自動無縫分段錄音＋多人語者分離（`v1.4.1` / `v1.4.2`）**：支援長會每滿 25 分鐘（或 14MB）自動切段背景送 AI 整理並無縫續錄下一段；AI 依聲音特徵自動區分不同發言者並整理「各發言人重點」。
+  5. **📝 100% 還原公司標準格式 Word 會議紀錄（`v1.5.0`）**：匯出單一大表格 `.doc`（米黃標題列、淺藍灰分區列：後續行動／議程／會議紀錄、底部記錄人與主席簽名欄），自動記憶常用地點與記錄人，並自動帶入任務完成期限。
+  6. **📅 台灣月曆＋完成期限＋📊 0 元簡報＋🪪 AI 職責履歷卡（`v1.6.0`）**：內建 2026–2027 台灣國定假日月曆與逾期紅點提醒；依「Antigravity 唯一付費主力、其餘免費省額度」量身建立 7 位成員職責履歷（可點擊編輯並連動圓桌激盪）；清空所有測試資料歸零備用。
+  7. **修正 Codex Windows Store 版 MCP 認證**：`~/.codex/config.toml` 與 `一鍵設定本機AI連線.ps1` 改用直接 `http_headers` 避開 Windows MSIX 沙盒讀不到 `OFFICE_TOKEN` 環境變數的問題。
+* **避坑指南**：
+  - Windows Microsoft Store 版 Codex App 無法繼承新設的 User 環境變數，改於本機 `config.toml` 使用 `http_headers` 傳遞 Bearer Token（絕不進 Git）。
+  - 開長會使用 25 分鐘自動分段錄音時，請避免筆電進入睡眠鎖定畫面以維持麥克風權限。
+
+---
+
 ## 今日進度與交接事項 (2026-12-25 晚間 AI 雲端辦公室 v1.0.0 → v1.2.2：Cloudflare Pages + D1 全語音開會、Streamable HTTP MCP、4 組 Gemini Key 降級與雲端秘書自動接單)
 * **專案位置**：`ai-cloud-office\`（雲端版：`ai-cloud-office\3_Cloudflare_D1版\`）
 * **正式站與雲端資料庫**：

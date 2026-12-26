@@ -30,8 +30,17 @@ CREATE TABLE IF NOT EXISTS off_tasks (
   assignee TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'todo', -- todo | doing | done | blocked
   blocked_reason TEXT NOT NULL DEFAULT '',
+  due_date TEXT NOT NULL DEFAULT '',
   created_by TEXT NOT NULL,
   created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS off_profiles (
+  member_name TEXT PRIMARY KEY,
+  specialty TEXT NOT NULL DEFAULT '',
+  tier TEXT NOT NULL DEFAULT '',
+  bio TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL
 );
 
@@ -82,5 +91,13 @@ CREATE TABLE IF NOT EXISTS off_users (
   session_token TEXT NOT NULL UNIQUE,
   enabled INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS off_profiles (
+  member_name TEXT PRIMARY KEY,
+  specialty TEXT NOT NULL DEFAULT '',
+  tier TEXT NOT NULL DEFAULT '',
+  bio TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL
 );

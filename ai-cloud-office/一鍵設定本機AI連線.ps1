@@ -57,7 +57,7 @@ if ($tokenMap["Codex"]) {
     $toml = Get-Content $codexCfg -Raw -Encoding UTF8
     if ($toml -notmatch '\[mcp_servers\.office\]') {
       Copy-Item $codexCfg "$codexCfg.bak" -Force
-      $block = "`r`n[mcp_servers.office]`r`nurl = `"$mcpUrl`"`r`nbearer_token_env_var = `"OFFICE_TOKEN`"`r`n"
+      $block = "`r`n[mcp_servers.office]`r`nurl = `"$mcpUrl`"`r`nhttp_headers = { Authorization = `"Bearer $($tokenMap['Codex'])`" }`r`n"
       [System.IO.File]::AppendAllText($codexCfg, $block, [System.Text.UTF8Encoding]::new($false))
     }
     Write-Host "✅ [Codex] 已設定環境變數 OFFICE_TOKEN 並寫入 ~/.codex/config.toml" -ForegroundColor Green

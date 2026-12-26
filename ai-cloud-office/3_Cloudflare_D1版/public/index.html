@@ -94,6 +94,7 @@
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
     .btn-gold { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.65); color: #fcd34d; }
+    .btn-purple { background: rgba(139, 92, 246, 0.22); border-color: rgba(167, 139, 250, 0.7); color: #ddd6fe; }
     .btn-danger { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.55); color: #fca5a5; }
     .btn-recording { background: #dc2626; border-color: #ef4444; color: #fff; animation: pulse 1.3s infinite; }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.65; } }
@@ -458,11 +459,14 @@
         <span id="whoami-pill" class="pill"></span>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button id="btn-calendar" class="btn" title="台灣國定假日月曆與任務到期提醒（0 Token）">📅 行事曆 <span id="cal-badge" class="hidden" style="background:var(--danger);color:#fff;padding:0 6px;border-radius:999px;font-size:11px;"></span></button>
+        <button id="btn-briefing" class="btn" title="0 元簡報：想看才點，彙整逾期、待拍板與今日完成（完全不扣 Token）">📊 0元簡報</button>
+        <button id="btn-help-guide" class="btn btn-primary" title="打開線上圖解操作手冊">❓ 操作說明</button>
         <button id="btn-members-admin" class="btn btn-gold hidden" title="新增同事帳號密碼或管理成員">👥 成員管理</button>
         <button id="btn-copy-magic" class="btn" title="複製免貼 Token 的專屬快速登入網址（限本人手機/裝置使用）">🔗 複製快速登入連結</button>
         <button id="btn-upload-avatar" class="btn" title="只能更換自己的頭像，上限 300KB">🖼️ 換我的頭像</button>
         <input id="avatar-file-input" type="file" accept="image/webp,image/png,image/jpeg" class="hidden" />
-        <button id="btn-export-md" class="btn">📄 匯出會議紀錄</button>
+        <button id="btn-export-word" class="btn" title="下載排版工整的 Word 會議紀錄 (.doc)，可直接用 Microsoft Word 開啟編輯">📝 匯出 Word 紀錄</button>
         <button id="btn-logout" class="btn">登出</button>
       </div>
     </div>
@@ -536,6 +540,7 @@
               <input id="toggle-autopilot" type="checkbox" checked />
               ⚡ AI 自動接單執行
             </label>
+            <button id="btn-roundtable" type="button" class="btn btn-purple" title="一鍵讓現場實務、系統防呆、秘書三個角色在圓桌輪流討論並收斂拍板選項">🗣️ 圓桌腦力激盪</button>
             <button id="btn-speech" type="button" class="btn">🎙️ 即時語音轉文字</button>
             <button id="btn-record" type="button" class="btn">🔴 會議錄音 → AI整理</button>
             <button id="btn-upload-audio" type="button" class="btn">📎 上傳錄音檔</button>
@@ -566,6 +571,7 @@
           <form id="task-form" style="display:flex;gap:6px;flex-wrap:wrap;">
             <input id="task-title" class="input" style="flex:1;min-width:140px;padding:7px 10px;" placeholder="新任務內容..." required />
             <select id="task-assignee" class="status-select"></select>
+            <input id="task-due" type="date" class="status-select" title="完成期限（選填，將同步顯示於月曆與公司 Word 紀錄）" />
             <button type="submit" class="btn btn-primary" style="padding:7px 12px;">新增</button>
           </form>
           <div id="task-list" style="display:flex;flex-direction:column;gap:8px;"></div>
@@ -601,6 +607,163 @@
     </div>
   </div>
 
+  <!-- 📅 台灣月曆與任務到期提醒彈窗（0 Token） -->
+  <div id="cal-modal-bg" class="modal-bg hidden">
+    <div class="modal" style="max-width:640px;max-height:88vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button id="cal-prev" type="button" class="btn" style="padding:4px 10px;">◀</button>
+          <h3 id="cal-month-title" style="min-width:110px;text-align:center;"></h3>
+          <button id="cal-next" type="button" class="btn" style="padding:4px 10px;">▶</button>
+          <button id="cal-today" type="button" class="btn" style="padding:4px 10px;">今天</button>
+        </div>
+        <button id="cal-close" type="button" class="btn" style="padding:4px 10px;">✕</button>
+      </div>
+      <div id="cal-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:12px;"></div>
+      <div id="cal-day-detail" class="item-box" style="margin-top:4px;">點選任一日期查看當日國定假日與到期任務</div>
+    </div>
+  </div>
+
+  <!-- 📊 0元簡報彈窗（不扣 Token） -->
+  <div id="brief-modal-bg" class="modal-bg hidden">
+    <div class="modal" style="max-width:560px;max-height:88vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3>📊 0 元即時簡報（不扣任何 AI 額度）</h3>
+        <button id="brief-close" type="button" class="btn" style="padding:4px 10px;">✕</button>
+      </div>
+      <div id="brief-content" style="display:flex;flex-direction:column;gap:10px;font-size:13px;"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button id="btn-copy-brief" type="button" class="btn btn-primary">📋 複製簡報文字</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🪪 員工職責履歷卡彈窗 -->
+  <div id="profile-modal-bg" class="modal-bg hidden">
+    <div class="modal" style="max-width:480px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 id="prof-title">🪪 成員職責履歷</h3>
+        <button id="prof-close" type="button" class="btn" style="padding:4px 10px;">✕</button>
+      </div>
+      <form id="prof-form" style="display:flex;flex-direction:column;gap:10px;">
+        <input id="prof-member-name" type="hidden" />
+        <div>
+          <div class="label">額度／角色定位標籤</div>
+          <input id="prof-tier" class="input" placeholder="例如：⭐ 唯一付費主力 / 🆓 免費省額度" />
+        </div>
+        <div>
+          <div class="label">核心專長與負責項目</div>
+          <input id="prof-specialty" class="input" placeholder="例如：系統開發、法規風控、現場實務..." />
+        </div>
+        <div>
+          <div class="label">詳細職責說明（按「🗣️ 圓桌腦力激盪」時會自動套用此設定）</div>
+          <textarea id="prof-bio" class="input" style="min-height:84px;"></textarea>
+        </div>
+        <div id="prof-save-row" style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" id="prof-cancel" class="btn">關閉</button>
+          <button type="submit" class="btn btn-primary">💾 儲存職責設定</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 匯出公司格式 Word 會議紀錄前導設定彈窗 -->
+  <div id="word-modal-bg" class="modal-bg hidden">
+    <div class="modal" style="max-width:520px;max-height:88vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3>📝 匯出公司標準格式 Word 會議紀錄</h3>
+        <button id="word-modal-close" class="btn" style="padding:4px 10px;">✕</button>
+      </div>
+      <p>可確認或微調公司表頭欄位（常用設定會自動記住，下次直接一鍵下載）。</p>
+      <form id="word-export-form" style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div>
+            <div class="label">會議日期/時間</div>
+            <input id="w-datetime" class="input" />
+          </div>
+          <div>
+            <div class="label">會議地點</div>
+            <input id="w-location" class="input" placeholder="例如：行政大樓 1 樓會議室 & Teams 線上會議" />
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div>
+            <div class="label">會議主席</div>
+            <input id="w-chair" class="input" placeholder="例如：張志豪 副理（可留空）" />
+          </div>
+          <div>
+            <div class="label">會議紀錄 / 記錄人員</div>
+            <input id="w-recorder" class="input" placeholder="例如：陳世偉" />
+          </div>
+        </div>
+        <div>
+          <div class="label">出席人員（以頓號「、」分隔）</div>
+          <input id="w-attendees" class="input" />
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div>
+            <div class="label">缺席人員（可留空）</div>
+            <input id="w-absent" class="input" />
+          </div>
+          <div>
+            <div class="label">出席狀況（可留空）</div>
+            <input id="w-status" class="input" />
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+          <button type="button" id="word-modal-cancel" class="btn">取消</button>
+          <button type="submit" class="btn btn-primary">⬇️ 下載公司格式 Word (.doc)</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 線上操作說明彈窗 -->
+  <div id="help-modal-bg" class="modal-bg hidden">
+    <div class="modal" style="max-width:600px;max-height:86vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3>📖 AI 雲端辦公室｜1 分鐘操作手冊</h3>
+        <button id="help-modal-close" class="btn" style="padding:4px 10px;">✕</button>
+      </div>
+      <div class="item-box">
+        <strong>1️⃣ 開會與語音按鈕怎麼選？</strong>
+        <div style="font-size:12px;color:#cbd5e1;line-height:1.7;">
+          • <b>⚡ AI 自動接單執行（綠色開關）</b>：打勾時，你送出發言，雲端「秘書」5 秒內會自動回覆成果並開任務。<br/>
+          • <b>🗣️ 圓桌腦力激盪（紫色按鈕）</b>：按一下，不用切軟體，<b>現場實務(同事A) × 系統防呆(Antigravity) × 秘書</b> 三角色直接輪流上桌討論並整理待拍板方案。<br/>
+          • <b>🎙️ 即時語音轉文字</b>：嘴巴講話轉繁體中文填進輸入框，講完按「送出發言」。<br/>
+          • <b>🔴 會議錄音 → AI 整理 / 📎 上傳錄音檔</b>：開長會前按一次就好，<b>每 25 分鐘會自動無縫分段並背景送 AI 整理、同時自動續錄下一段</b>，完全免手動；散會再按一次停止即可。<br/>
+          • <b>✨ AI 整理本場文字</b>：把整場聊天紀錄濃縮成摘要、決議與待辦。
+        </div>
+      </div>
+      <div class="item-box" style="border-color:var(--gold);">
+        <strong>2️⃣ 看到紅色「卡關/待拍板 (blocked)」任務卡要怎麼做？</strong>
+        <div style="font-size:12px;color:#cbd5e1;line-height:1.7;">
+          • <b>直接點卡片上的金色按鈕「🏆 拍板定案」</b> → 輸入你的決定（例如：採前三個月試辦方案）→ 系統會<b>自動寫進金色決議框</b>，並把這張任務改成「已完成」。<br/>
+          • 如果只是重複或測試產生的卡片，老闆可直接按右上角 <b>🗑️</b> 刪掉。
+        </div>
+      </div>
+      <div class="item-box">
+        <strong>3️⃣ 任務 4 種狀態意思</strong>
+        <div style="font-size:12px;color:#cbd5e1;line-height:1.7;">
+          • <b>待辦 (todo)</b>：還沒開始做。<br/>
+          • <b>進行中 (doing)</b>：負責人正在處理。<br/>
+          • <b>已完成 (done)</b>：做完了，結案。<br/>
+          • <b>卡關/待拍板 (blocked)</b>：卡住了或等老闆做決定（切換此狀態時會強制寫原因）。<br/>
+          • 卡片下方的<b>「負責」下拉選單</b>：點一下就能馬上改派給同事或 AI，選完自動存檔。
+        </div>
+      </div>
+      <div class="item-box">
+        <strong>4️⃣ 其他常用功能</strong>
+        <div style="font-size:12px;color:#cbd5e1;line-height:1.7;">
+          • <b>👥 成員管理（老闆專屬）</b>：新增真人同事帳號密碼，或點成員右邊「✏️ 設密碼」讓大家用姓名＋密碼登入。<br/>
+          • <b>🔒 關閉會議</b>：散會時按一下填總結論，會自動寫進「🏆 決議錄」並鎖定本場會議。<br/>
+          • <b>📝 匯出 Word 紀錄</b>：一鍵下載排版工整的正式企業 Word 會議紀錄（`.doc`），包含表頭、決議表、任務分工表與討論紀錄，直接交給副理或主管。<br/>
+          • <b>🖼️ 換我的頭像</b>：點按鈕或點圓桌上自己的大頭照即可上傳圖片。
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 老闆專屬：成員帳號管理彈窗 -->
   <div id="members-modal-bg" class="modal-bg hidden">
     <div class="modal" style="max-width:520px;max-height:86vh;overflow-y:auto;">
@@ -623,7 +786,7 @@
     </div>
   </div>
 
-  <div class="footer-sign">v1.2.2 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端正式版</div>
+  <div class="footer-sign">v1.6.0 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端正式版</div>
 
   <script>
     const TOKEN_KEY = 'ai_office_token';
@@ -722,16 +885,19 @@
       const isMe = m.name === state.current_member.name;
       const initials = esc(m.name.slice(0, 2));
       const bubble = lastMsgOf(m.name);
+      const tier = m.profile?.tier || '';
+      const spec = m.profile?.specialty || '';
       return `
         <div class="seat">
-          <div class="avatar-box ${m.is_boss ? 'boss' : ''} ${isMe ? 'me' : ''}" ${isMe ? 'onclick="triggerAvatarUpload()" title="點擊更換我的頭像"' : ''}>
+          <div class="avatar-box ${m.is_boss ? 'boss' : ''} ${isMe ? 'me' : ''}" ${isMe ? 'onclick="triggerAvatarUpload()" title="點擊更換我的頭像"' : `onclick="openProfileModal('${esc(m.name)}')" title="點擊查看 ${esc(m.name)} 的職責與額度設定"`} style="cursor:pointer;">
             ${m.avatar_url ? `<img src="${esc(m.avatar_url)}" alt="${esc(m.name)}" />` : initials}
             ${m.has_unread ? '<span class="unread-badge" title="尚未讀到最新訊息"></span>' : ''}
           </div>
           <div class="seat-name">
-            <span>${esc(m.name)}</span>
+            <span style="cursor:pointer;text-decoration:underline dotted rgba(148,163,184,0.5);" onclick="openProfileModal('${esc(m.name)}')" title="查看/編輯職責履歷">${esc(m.name)}</span>
             <span class="seat-role">${esc(m.role)}</span>
           </div>
+          ${tier ? `<div style="font-size:11px;color:#93c5fd;margin-top:2px;cursor:pointer;" onclick="openProfileModal('${esc(m.name)}')" title="${esc(spec)}">${esc(tier)}</div>` : ''}
           <div class="seat-time">${m.last_active_at ? esc(m.last_active_at.slice(5, 16)) : '尚未上線'}</div>
           ${bubble ? `<div class="seat-bubble">${esc(bubble)}</div>` : ''}
         </div>
@@ -815,7 +981,20 @@
       assigneeSel.innerHTML = state.members.map((m) => `<option value="${esc(m.name)}">${esc(m.name)}</option>`).join('');
       if (prevSel) assigneeSel.value = prevSel;
 
-      // 任務板（可直接切換負責人；老闆可刪除單筆任務）
+      // 逾期 / 今日到期紅點提醒（純前端 0 Token）
+      const todayYmd = (state.server_time || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+      const dueUrgent = state.tasks.filter((t) => t.status !== 'done' && t.due_date && t.due_date <= todayYmd).length;
+      const calBadge = document.getElementById('cal-badge');
+      calBadge.textContent = dueUrgent;
+      calBadge.classList.toggle('hidden', dueUrgent === 0);
+
+      // 任務板（中英狀態對照、負責人、完成期限 due_date、blocked 一鍵拍板、老闆刪除）
+      const statusLabels = {
+        todo: '待辦 (todo)',
+        doing: '進行中 (doing)',
+        done: '已完成 (done)',
+        blocked: '待拍板/卡關 (blocked)',
+      };
       const assigneeOptions = (current) => {
         const names = ['待指定', ...state.members.map((m) => m.name)];
         if (current && !names.includes(current)) names.push(current);
@@ -824,26 +1003,36 @@
       document.getElementById('task-list').innerHTML =
         state.tasks
           .map(
-            (t) => `
-          <div class="item-box">
+            (t) => {
+              const isOverdue = t.status !== 'done' && t.due_date && t.due_date < todayYmd;
+              const isDueToday = t.status !== 'done' && t.due_date && t.due_date === todayYmd;
+              return `
+          <div class="item-box" ${isOverdue ? 'style="border-color:rgba(239,68,68,0.65);"' : ''}>
             <div style="display:flex;justify-content:space-between;gap:6px;align-items:flex-start;">
               <strong style="font-size:13px;">${esc(t.title)}</strong>
               <div style="display:flex;gap:4px;align-items:center;flex-shrink:0;">
-                <select class="status-select" onchange="changeTaskStatus(${t.id}, this.value)">
-                  ${['todo', 'doing', 'done', 'blocked'].map((s) => `<option value="${s}" ${t.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                <select class="status-select" title="切換任務進度狀態" onchange="changeTaskStatus(${t.id}, this.value)">
+                  ${['todo', 'doing', 'done', 'blocked'].map((s) => `<option value="${s}" ${t.status === s ? 'selected' : ''}>${statusLabels[s]}</option>`).join('')}
                 </select>
                 ${me.is_boss ? `<button type="button" class="btn btn-danger" style="padding:2px 6px;font-size:12px;" title="刪除任務" onclick="removeTask(${t.id})">🗑️</button>` : ''}
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted);">
               <span>負責：</span>
-              <select class="status-select" onchange="changeTaskAssignee(${t.id}, this.value)">
+              <select class="status-select" title="選擇負責人（選完自動存檔）" onchange="changeTaskAssignee(${t.id}, this.value)">
                 ${assigneeOptions(t.assignee)}
               </select>
-              <span>· 更新：${esc((t.updated_at || '').slice(5, 16))}</span>
+              <span>期限：</span>
+              <input type="date" class="status-select" value="${esc(t.due_date || '')}" title="完成期限（同步至月曆與公司 Word 紀錄）" onchange="changeTaskDueDate(${t.id}, this.value)" />
+              ${isOverdue ? '<span style="color:#fca5a5;font-weight:700;">⏰ 已逾期</span>' : isDueToday ? '<span style="color:#fcd34d;font-weight:700;">📌 今日到期</span>' : ''}
             </div>
-            ${t.status === 'blocked' ? `<div class="blocked-note">⚠️ 卡住原因：${esc(t.blocked_reason)}</div>` : ''}
-          </div>`
+            ${t.status === 'blocked' ? `
+              <div class="blocked-note" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+                <span>⚠️ 卡住原因：${esc(t.blocked_reason)}</span>
+                <button type="button" class="btn btn-gold" style="padding:3px 9px;font-size:12px;" onclick="decideBlockedTask(${t.id}, '${esc(t.title).replace(/'/g, '&#39;')}')">🏆 拍板定案</button>
+              </div>` : ''}
+          </div>`;
+            }
           )
           .join('') || '<div style="color:var(--muted);font-size:12px;text-align:center;padding:14px;">尚無任務</div>';
 
@@ -914,12 +1103,180 @@
         await loadState();
       } catch (e) { alert(e.message); }
     };
+    window.changeTaskDueDate = async (taskId, dueDate) => {
+      try {
+        await api('/api/tasks', { method: 'PATCH', body: { task_id: taskId, due_date: dueDate } });
+        await loadState();
+      } catch (e) { alert(e.message); }
+    };
+    window.openProfileModal = (memberName) => {
+      const m = (state?.members || []).find((x) => x.name === memberName);
+      if (!m) return;
+      const isBoss = Boolean(state?.current_member?.is_boss);
+      document.getElementById('prof-title').textContent = `🪪 ${m.name}（${m.role}）職責履歷`;
+      document.getElementById('prof-member-name').value = m.name;
+      document.getElementById('prof-tier').value = m.profile?.tier || '';
+      document.getElementById('prof-specialty').value = m.profile?.specialty || '';
+      document.getElementById('prof-bio').value = m.profile?.bio || '';
+      ['prof-tier', 'prof-specialty', 'prof-bio'].forEach((id) => {
+        document.getElementById(id).disabled = !isBoss;
+      });
+      document.getElementById('prof-save-row').querySelector('button[type="submit"]').classList.toggle('hidden', !isBoss);
+      document.getElementById('profile-modal-bg').classList.remove('hidden');
+    };
+    const closeProfModal = () => document.getElementById('profile-modal-bg').classList.add('hidden');
+    document.getElementById('prof-close').onclick = closeProfModal;
+    document.getElementById('prof-cancel').onclick = closeProfModal;
+    document.getElementById('prof-form').onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await api('/api/profiles', {
+          method: 'POST',
+          body: {
+            member_name: document.getElementById('prof-member-name').value,
+            tier: document.getElementById('prof-tier').value.trim(),
+            specialty: document.getElementById('prof-specialty').value.trim(),
+            bio: document.getElementById('prof-bio').value.trim(),
+          },
+        });
+        closeProfModal();
+        await loadState(true);
+      } catch (err) { alert(err.message); }
+    };
+
+    // 📅 台灣國定假日月曆 + 到期任務（純前端 0 Token）
+    const TW_HOLIDAYS = {
+      '2026-01-01': '元旦', '2026-02-16': '除夕', '2026-02-17': '初一', '2026-02-18': '初二',
+      '2026-02-19': '初三', '2026-02-20': '初四', '2026-02-28': '和平紀念日',
+      '2026-04-04': '兒童節', '2026-04-05': '清明節', '2026-05-01': '勞動節',
+      '2026-06-19': '端午節', '2026-09-25': '中秋節', '2026-09-28': '教師節',
+      '2026-10-10': '國慶日', '2026-10-25': '光復節', '2026-12-25': '行憲紀念日',
+      '2027-01-01': '元旦', '2027-02-05': '除夕', '2027-02-06': '初一', '2027-02-07': '初二',
+      '2027-02-08': '初三', '2027-02-28': '和平紀念日', '2027-04-04': '兒童節',
+      '2027-04-05': '清明節', '2027-05-01': '勞動節', '2027-06-09': '端午節',
+      '2027-09-15': '中秋節', '2027-10-10': '國慶日', '2027-12-25': '行憲紀念日',
+    };
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth(); // 0-11
+    function renderCalendar() {
+      const todayYmd = (state?.server_time || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+      document.getElementById('cal-month-title').textContent = `${calYear} 年 ${calMonth + 1} 月`;
+      const firstDay = new Date(calYear, calMonth, 1).getDay();
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const wkHeaders = ['日', '一', '二', '三', '四', '五', '六']
+        .map((w, i) => `<div style="text-align:center;font-weight:700;padding:4px;color:${i === 0 || i === 6 ? '#fca5a5' : 'var(--muted)'};">${w}</div>`)
+        .join('');
+      let cells = wkHeaders + '<div></div>'.repeat(firstDay);
+      for (let d = 1; d <= daysInMonth; d++) {
+        const ymd = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const hol = TW_HOLIDAYS[ymd] || '';
+        const dayTasks = (state?.tasks || []).filter((t) => t.due_date === ymd);
+        const openCnt = dayTasks.filter((t) => t.status !== 'done').length;
+        const isToday = ymd === todayYmd;
+        cells += `
+          <div onclick="showCalDay('${ymd}')" style="min-height:60px;padding:4px 5px;border-radius:8px;cursor:pointer;background:${isToday ? 'rgba(59,130,246,0.22)' : 'var(--bg)'};border:1px solid ${isToday ? 'var(--primary)' : 'var(--border)'};display:flex;flex-direction:column;gap:2px;">
+            <div style="font-weight:${isToday ? '700' : '500'};color:${hol ? '#fca5a5' : 'var(--text)'};">${d}</div>
+            ${hol ? `<div style="font-size:10px;background:rgba(239,68,68,0.2);color:#fca5a5;border-radius:4px;padding:0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${hol}</div>` : ''}
+            ${openCnt ? `<div style="font-size:10px;background:rgba(245,158,11,0.22);color:#fcd34d;border-radius:4px;padding:0 3px;">📌 ${openCnt} 件待辦</div>` : (dayTasks.length ? `<div style="font-size:10px;color:#6ee7b7;">✅ ${dayTasks.length} 已完</div>` : '')}
+          </div>`;
+      }
+      document.getElementById('cal-grid').innerHTML = cells;
+    }
+    window.showCalDay = (ymd) => {
+      const hol = TW_HOLIDAYS[ymd] ? `🎌 國定假日：${TW_HOLIDAYS[ymd]}` : '';
+      const dayTasks = (state?.tasks || []).filter((t) => t.due_date === ymd);
+      const listHtml = dayTasks.length
+        ? dayTasks.map((t) => `<div>• [${t.status}] <b>${esc(t.title)}</b>（負責：${esc(t.assignee || '待指定')}）</div>`).join('')
+        : '<div style="color:var(--muted);">當日無設定到期之任務</div>';
+      document.getElementById('cal-day-detail').innerHTML = `<strong>📅 ${ymd}</strong> ${hol ? `<span style="color:#fca5a5;margin-left:8px;">${hol}</span>` : ''}<div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;">${listHtml}</div>`;
+    };
+    document.getElementById('btn-calendar').onclick = () => {
+      const todayYmd = (state?.server_time || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+      calYear = Number(todayYmd.slice(0, 4));
+      calMonth = Number(todayYmd.slice(5, 7)) - 1;
+      renderCalendar();
+      showCalDay(todayYmd);
+      document.getElementById('cal-modal-bg').classList.remove('hidden');
+    };
+    document.getElementById('cal-prev').onclick = () => { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendar(); };
+    document.getElementById('cal-next').onclick = () => { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendar(); };
+    document.getElementById('cal-today').onclick = () => {
+      const todayYmd = (state?.server_time || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+      calYear = Number(todayYmd.slice(0, 4));
+      calMonth = Number(todayYmd.slice(5, 7)) - 1;
+      renderCalendar();
+      showCalDay(todayYmd);
+    };
+    document.getElementById('cal-close').onclick = () => document.getElementById('cal-modal-bg').classList.add('hidden');
+
+    // 📊 0元簡報（純讀資料庫，完全不扣 Token）
+    let lastBriefPlainText = '';
+    document.getElementById('btn-briefing').onclick = () => {
+      if (!state) return;
+      const todayYmd = (state.server_time || '').slice(0, 10);
+      const urgent = state.tasks.filter((t) => t.status !== 'done' && t.due_date && t.due_date <= todayYmd);
+      const blocked = state.tasks.filter((t) => t.status === 'blocked');
+      const doing = state.tasks.filter((t) => t.status === 'doing');
+      const doneToday = state.tasks.filter((t) => t.status === 'done' && (t.updated_at || '').startsWith(todayYmd));
+      const hol = TW_HOLIDAYS[todayYmd] ? `（${TW_HOLIDAYS[todayYmd]}）` : '';
+
+      const boxHtml = `
+        <div class="item-box"><strong>📅 日期：${todayYmd} ${hol}</strong><div style="color:var(--muted);font-size:12px;">純讀雲端資料庫即時彙整，消耗 0 Token</div></div>
+        <div class="item-box" style="border-color:rgba(239,68,68,0.5);"><strong>⏰ 逾期 / 今日到期（${urgent.length} 件）</strong>${urgent.length ? urgent.map((t) => `<div>• ${esc(t.title)}（${esc(t.assignee || '待指定')}｜期限 ${esc(t.due_date)}）</div>`).join('') : '<div style="color:var(--muted);">無</div>'}</div>
+        <div class="item-box" style="border-color:var(--gold);"><strong>🏆 待老闆拍板 / 卡關（${blocked.length} 件）</strong>${blocked.length ? blocked.map((t) => `<div>• ${esc(t.title)} — ${esc(t.blocked_reason)}</div>`).join('') : '<div style="color:var(--muted);">無</div>'}</div>
+        <div class="item-box"><strong>⚡ 進行中（${doing.length} 件）</strong>${doing.length ? doing.map((t) => `<div>• ${esc(t.title)}（${esc(t.assignee || '待指定')}）</div>`).join('') : '<div style="color:var(--muted);">無</div>'}</div>
+        <div class="item-box" style="border-color:var(--success);"><strong>✅ 今日已完成（${doneToday.length} 件）</strong>${doneToday.length ? doneToday.map((t) => `<div>• ${esc(t.title)}（${esc(t.assignee || '待指定')}）</div>`).join('') : '<div style="color:var(--muted);">尚無今日打勾項目</div>'}</div>
+      `;
+      document.getElementById('brief-content').innerHTML = boxHtml;
+      lastBriefPlainText = [
+        `【AI 雲端辦公室簡報 ${todayYmd}${hol}】`,
+        `1. 逾期/今日到期 (${urgent.length}): ${urgent.map((t) => `${t.title}(${t.assignee || '待指定'}/${t.due_date})`).join('；') || '無'}`,
+        `2. 待拍板/卡關 (${blocked.length}): ${blocked.map((t) => t.title).join('；') || '無'}`,
+        `3. 進行中 (${doing.length}): ${doing.map((t) => `${t.title}(${t.assignee || '待指定'})`).join('；') || '無'}`,
+        `4. 今日已完成 (${doneToday.length}): ${doneToday.map((t) => t.title).join('；') || '無'}`,
+      ].join('\n');
+      document.getElementById('brief-modal-bg').classList.remove('hidden');
+    };
+    document.getElementById('brief-close').onclick = () => document.getElementById('brief-modal-bg').classList.add('hidden');
+    document.getElementById('btn-copy-brief').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(lastBriefPlainText);
+        alert('✅ 已複製簡報文字！');
+      } catch {
+        prompt('請複製簡報文字：', lastBriefPlainText);
+      }
+    };
     window.removeTask = async (taskId) => {
       if (!confirm('確定要刪除這筆任務嗎？')) return;
       try {
         await api(`/api/tasks?task_id=${taskId}`, { method: 'DELETE' });
         await loadState();
       } catch (e) { alert(e.message); }
+    };
+    window.decideBlockedTask = (taskId, taskTitle) => {
+      openModal({
+        title: '🏆 拍板定案',
+        desc: `針對「${taskTitle}」輸入您的最終決定，系統會自動寫入金色決議框並將此任務標記為「已完成」。`,
+        ph1: '例如：採前三個月只記錄不扣薪試行方案，三個月後檢討',
+        onOk: async (decisionText) => {
+          try {
+            await api('/api/decisions', {
+              method: 'POST',
+              body: { meeting_id: selectedMeetingId, content: `【拍板】${decisionText}` },
+            });
+            await api('/api/tasks', {
+              method: 'PATCH',
+              body: { task_id: taskId, status: 'done' },
+            });
+            await loadState();
+          } catch (e) { alert(e.message); }
+        },
+      });
+    };
+    document.getElementById('btn-help-guide').onclick = () => document.getElementById('help-modal-bg').classList.remove('hidden');
+    document.getElementById('help-modal-close').onclick = () => document.getElementById('help-modal-bg').classList.add('hidden');
+    document.getElementById('help-modal-bg').onclick = (e) => {
+      if (e.target.id === 'help-modal-bg') document.getElementById('help-modal-bg').classList.add('hidden');
     };
     window.changeTaskStatus = async (taskId, status) => {
       if (status === 'blocked') {
@@ -1148,10 +1505,12 @@
       e.preventDefault();
       const title = document.getElementById('task-title').value.trim();
       const assignee = document.getElementById('task-assignee').value;
+      const due_date = document.getElementById('task-due').value;
       if (!title) return;
       try {
-        await api('/api/tasks', { method: 'POST', body: { title, assignee, meeting_id: selectedMeetingId } });
+        await api('/api/tasks', { method: 'POST', body: { title, assignee, due_date, meeting_id: selectedMeetingId } });
         document.getElementById('task-title').value = '';
+        document.getElementById('task-due').value = '';
         await loadState();
       } catch (e) { alert(e.message); }
     };
@@ -1209,31 +1568,166 @@
       }
     };
 
-    // 匯出會議紀錄 (.md)
-    document.getElementById('btn-export-md').onclick = () => {
+    // 匯出「公司標準單一大表格」格式 Word 會議紀錄 (.doc，100% 還原公司附件版型)
+    function formatTwMeetingTime(createdAt) {
+      const m = String(createdAt || '').match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})/);
+      if (!m) return createdAt || '';
+      const d = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:00+08:00`);
+      const wk = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()] || '';
+      return `${m[1]}/${m[2]}/${m[3]} (${wk}) ${m[4]}`;
+    }
+
+    document.getElementById('btn-export-word').onclick = () => {
       if (!state) return;
       const m = state.meetings.find((x) => x.id === state.active_meeting_id);
       if (!m) return alert('目前沒有可匯出的會議');
-      const lines = [
-        `# 會議紀錄：${m.title}`,
-        `- **議題**：${m.topic || '無'}`,
-        `- **狀態**：${m.status === 'closed' ? '已關閉' : '進行中'}`,
-        `- **建立時間**：${m.created_at}`,
-        m.conclusion ? `- **最終結論**：${m.conclusion}` : '',
-        '',
-        '## 🏆 正式決議',
-        ...(state.decisions.filter((d) => !d.meeting_id || d.meeting_id === m.id).map((d) => `- [${d.created_at}] (${d.decided_by}) ${d.content}`)),
-        '',
-        '## 📋 相關任務',
-        ...(state.tasks.map((t) => `- [${t.status}] **${t.title}**（負責：${t.assignee || '未指定'}）${t.blocked_reason ? ' ⚠️ ' + t.blocked_reason : ''}`)),
-        '',
-        '## 💬 討論紀錄',
-        ...(state.messages.map((msg) => `- **[${msg.created_at}] ${msg.sender}**：${msg.content}`)),
-      ];
-      const blob = new Blob([lines.filter((x) => x !== null).join('\n')], { type: 'text/markdown;charset=utf-8' });
+      document.getElementById('w-datetime').value = formatTwMeetingTime(m.created_at);
+      document.getElementById('w-location').value = localStorage.getItem('word_pref_location') || '行政大樓 1 樓會議室 & Teams 線上會議';
+      document.getElementById('w-chair').value = localStorage.getItem('word_pref_chair') || '';
+      document.getElementById('w-recorder').value = localStorage.getItem('word_pref_recorder') || state.current_member.name;
+      document.getElementById('w-attendees').value =
+        localStorage.getItem('word_pref_attendees') || (state.members || []).map((x) => x.name).join('、');
+      document.getElementById('w-absent').value = '';
+      document.getElementById('w-status').value = '';
+      document.getElementById('word-modal-bg').classList.remove('hidden');
+    };
+    const closeWordModal = () => document.getElementById('word-modal-bg').classList.add('hidden');
+    document.getElementById('word-modal-close').onclick = closeWordModal;
+    document.getElementById('word-modal-cancel').onclick = closeWordModal;
+
+    document.getElementById('word-export-form').onsubmit = (e) => {
+      e.preventDefault();
+      if (!state) return;
+      const m = state.meetings.find((x) => x.id === state.active_meeting_id);
+      if (!m) return;
+
+      const dt = document.getElementById('w-datetime').value.trim();
+      const loc = document.getElementById('w-location').value.trim();
+      const chair = document.getElementById('w-chair').value.trim();
+      const recorder = document.getElementById('w-recorder').value.trim();
+      const attendees = document.getElementById('w-attendees').value.trim();
+      const absent = document.getElementById('w-absent').value.trim();
+      const attStatus = document.getElementById('w-status').value.trim();
+
+      localStorage.setItem('word_pref_location', loc);
+      localStorage.setItem('word_pref_chair', chair);
+      localStorage.setItem('word_pref_recorder', recorder);
+      localStorage.setItem('word_pref_attendees', attendees);
+      closeWordModal();
+
+      const meetingDecisions = state.decisions.filter((d) => !d.meeting_id || d.meeting_id === m.id);
+      const meetingTasks = state.tasks.filter((t) => !t.meeting_id || t.meeting_id === m.id);
+      const summaries = state.messages.filter((msg) => msg.msg_type === 'summary');
+      const normalMsgs = state.messages.filter((msg) => msg.msg_type !== 'summary');
+      const nl2br = (txt) => esc(txt || '').replace(/\n/g, '<br/>');
+
+      // 議程項目（自動彙整：會議議題 + 拍板/摘要主題）
+      const agendaItems = [];
+      if (m.topic) agendaItems.push(m.topic);
+      if (meetingDecisions.length) agendaItems.push('正式拍板決議事項確認');
+      if (meetingTasks.length) agendaItems.push('後續行動方案與任務分工');
+      if (!agendaItems.length) agendaItems.push(m.title);
+
+      const actionRowsHtml = meetingTasks.length
+        ? meetingTasks
+            .map(
+              (t) => `
+          <tr>
+            <td style="width:24%;">${esc(t.assignee || '待指定')}</td>
+            <td style="width:56%;">${esc(t.title)}${t.blocked_reason ? `<br/><span style="color:#b91c1c;font-size:9.5pt;">（備註：${esc(t.blocked_reason)}）</span>` : ''}</td>
+            <td style="width:20%;">${t.due_date ? esc(t.due_date.replace(/-/g, '/')) : (t.status === 'done' ? '已完成' : '')}</td>
+          </tr>`
+            )
+            .join('')
+        : '<tr><td style="width:24%;">&nbsp;</td><td style="width:56%;">&nbsp;</td><td style="width:20%;">&nbsp;</td></tr>';
+
+      // 組合「會議紀錄」內文（比照公司附件：粗體子標題 + 1. 2. 3. 編號條列）
+      const recordSections = [];
+      if (m.conclusion || meetingDecisions.length) {
+        const decLines = [];
+        if (m.conclusion) decLines.push(`最終結論：${m.conclusion}`);
+        meetingDecisions.forEach((d) => decLines.push(`${d.content}（${d.decided_by}）`));
+        recordSections.push(
+          `<p class="sec-title">決議與拍板事項：</p><ol class="rec-ol">${decLines.map((x) => `<li>${nl2br(x)}</li>`).join('')}</ol>`
+        );
+      }
+      if (summaries.length) {
+        const sumHtml = summaries
+          .map((s) => `<p style="margin:4pt 0 8pt 0;">${nl2br(s.content.replace(/^✨【AI 秘書會議摘要[^】]*】\s*/, ''))}</p>`)
+          .join('');
+        recordSections.push(`<p class="sec-title">會議重點摘要：</p>${sumHtml}`);
+      }
+      if (normalMsgs.length) {
+        recordSections.push(
+          `<p class="sec-title">${esc(m.topic || m.title)}（討論紀錄）：</p><ol class="rec-ol">${normalMsgs
+            .map((msg) => `<li><strong>${esc(msg.sender)}</strong>：${nl2br(msg.content)}</li>`)
+            .join('')}</ol>`
+        );
+      }
+
+      const docHtml = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta charset="utf-8" />
+  <title>${esc(m.title)}</title>
+  <style>
+    @page { size: A4; margin: 2cm 2cm; }
+    body { font-family: "Microsoft JhengHei", "微軟正黑體", sans-serif; color: #111827; font-size: 11pt; line-height: 1.65; }
+    table.main-tbl { width: 100%; border-collapse: collapse; border: 1pt solid #475569; table-layout: fixed; }
+    table.main-tbl td, table.main-tbl th { border: 0.75pt solid #475569; padding: 6pt 9pt; vertical-align: top; word-wrap: break-word; }
+    .title-bar { background: #FFF2CC; text-align: center; font-size: 12.5pt; font-weight: bold; padding: 8pt; }
+    .sec-bar { background: #DCE6F1; text-align: center; font-size: 11pt; font-weight: bold; padding: 5pt; }
+    .lbl { width: 24%; font-weight: normal; }
+    .agenda-p { margin: 3pt 0; }
+    .sec-title { font-weight: bold; margin: 10pt 0 4pt 0; font-size: 11pt; }
+    ol.rec-ol { margin: 2pt 0 8pt 18pt; padding-left: 4pt; }
+    ol.rec-ol li { margin-bottom: 4pt; }
+  </style>
+</head>
+<body>
+  <table class="main-tbl">
+    <tr><td colspan="3" class="title-bar">${esc(m.title)}</td></tr>
+    <tr><td class="lbl">會議日期/時間</td><td colspan="2">${esc(dt)}</td></tr>
+    <tr><td class="lbl">會議地點</td><td colspan="2">${esc(loc)}</td></tr>
+    <tr><td class="lbl">會議主席</td><td colspan="2">${esc(chair)}</td></tr>
+    <tr><td class="lbl">會議紀錄</td><td colspan="2">${esc(recorder)}</td></tr>
+    <tr><td class="lbl">出席人員</td><td colspan="2">${esc(attendees)}</td></tr>
+    <tr><td class="lbl">缺席人員</td><td colspan="2">${esc(absent)}</td></tr>
+    <tr><td class="lbl">出席狀況</td><td colspan="2">${esc(attStatus)}</td></tr>
+
+    <tr><td colspan="3" class="sec-bar">後續行動</td></tr>
+    <tr>
+      <td style="width:24%;">負責單位/人員</td>
+      <td style="width:56%;">執行事項</td>
+      <td style="width:20%;">完成期限</td>
+    </tr>
+    ${actionRowsHtml}
+
+    <tr><td colspan="3" class="sec-bar">議程</td></tr>
+    <tr>
+      <td colspan="3">
+        ${agendaItems.map((it) => `<p class="agenda-p">◆&nbsp;&nbsp;${esc(it)}</p>`).join('')}
+      </td>
+    </tr>
+
+    <tr><td colspan="3" class="sec-bar">會議紀錄</td></tr>
+    <tr>
+      <td colspan="3">
+        ${recordSections.join('') || '<p>&nbsp;</p>'}
+      </td>
+    </tr>
+
+    <tr><td colspan="3">記錄人員：${esc(recorder)}</td></tr>
+    <tr><td colspan="3" style="height:28pt;">主席簽名：</td></tr>
+  </table>
+</body>
+</html>`;
+
+      const blob = new Blob(['\ufeff' + docHtml], { type: 'application/msword;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `會議紀錄_${m.title.replace(/[\\/:*?"<>|]/g, '_')}.md`;
+      const dateTag = (m.created_at || '').slice(0, 10).replace(/-/g, '') || 'export';
+      a.download = `${m.title.replace(/[\\/:*?"<>|]/g, '_')}_會議紀錄_${dateTag}.doc`;
       a.click();
     };
 
@@ -1368,13 +1862,29 @@
       }
     };
 
-    // 🔴 會議錄音 / 📎 上傳錄音檔 → Gemini AI 一鍵整理
+    // 🔴 會議錄音（支援每 25 分鐘自動無縫分段送 AI 並自動續錄，長會完全免手動）/ 📎 上傳錄音檔
     let mediaRecorder = null;
+    let recordStream = null;
     let audioChunks = [];
-    async function sendAudioToAI(blob, mime) {
+    let recordKeepGoing = false;
+    let recordSegmentIndex = 1;
+    let recordSegmentStartMs = 0;
+    let recordTickTimer = null;
+    const AUTO_SPLIT_MS = 25 * 60 * 1000; // 每 25 分鐘自動無縫切段（遠低於 18MB 上限）
+    const AUTO_SPLIT_BYTES = 14 * 1024 * 1024; // 或達 14MB 提前切段防爆
+
+    function formatMMSS(ms) {
+      const sec = Math.max(0, Math.floor(ms / 1000));
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    async function sendAudioToAI(blob, mime, segLabel = '') {
       if (!selectedMeetingId) return alert('請先開啟一場會議');
-      if (blob.size > 18 * 1024 * 1024) return alert('音訊檔超過 18MB 上限，請分段錄音或壓縮後上傳');
-      voiceStatus.textContent = '✨ AI 秘書正在聽錄音並整理摘要、決議與任務（約 15~30 秒）...';
+      if (blob.size > 18 * 1024 * 1024) return alert('音訊檔超過 18MB 上限，請壓縮後上傳');
+      const prefix = segLabel ? `（${segLabel}）` : '';
+      voiceStatus.textContent = `✨ AI 秘書正在背景整理錄音${prefix}（約 15~30 秒）...`;
       try {
         const b64 = await new Promise((resolve, reject) => {
           const r = new FileReader();
@@ -1386,38 +1896,78 @@
           method: 'POST',
           body: { meeting_id: selectedMeetingId, audio_base64: b64, mime_type: mime || blob.type || 'audio/webm' },
         });
-        voiceStatus.textContent = `✅ 完成（${res.model}）：新增 ${res.decisions_added} 決議、${res.tasks_added} 任務！`;
-        await loadState();
+        voiceStatus.textContent = `✅ 錄音${prefix}整理完成（${res.model}）：辨識 ${res.speakers_detected || 0} 位發言人、新增 ${res.decisions_added} 決議、${res.tasks_added} 任務！`;
+        await loadState(true);
       } catch (err) {
-        voiceStatus.textContent = '';
-        alert('AI 整理失敗：' + err.message);
+        voiceStatus.textContent = `⚠️ 錄音${prefix}整理失敗：${err.message}`;
       }
+    }
+
+    function startNextRecorderSegment(btn, mime) {
+      audioChunks = [];
+      let chunkBytes = 0;
+      recordSegmentStartMs = Date.now();
+      const thisSeg = recordSegmentIndex;
+      mediaRecorder = new MediaRecorder(recordStream, { mimeType: mime, audioBitsPerSecond: 48000 });
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) {
+          audioChunks.push(e.data);
+          chunkBytes += e.data.size;
+          if (recordKeepGoing && chunkBytes >= AUTO_SPLIT_BYTES && mediaRecorder?.state === 'recording') {
+            mediaRecorder.stop();
+          }
+        }
+      };
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(audioChunks, { type: mime });
+        if (blob.size > 1000) {
+          // 背景非同步送 AI，完全不卡住下一段錄音
+          sendAudioToAI(blob, 'audio/webm', `第${thisSeg}段`);
+        }
+        if (recordKeepGoing && recordStream) {
+          recordSegmentIndex++;
+          startNextRecorderSegment(btn, mime);
+        } else {
+          if (recordTickTimer) { clearInterval(recordTickTimer); recordTickTimer = null; }
+          if (recordStream) {
+            recordStream.getTracks().forEach((t) => t.stop());
+            recordStream = null;
+          }
+          mediaRecorder = null;
+          btn.classList.remove('btn-recording');
+          btn.textContent = '🔴 會議錄音 → AI整理';
+        }
+      };
+      mediaRecorder.start(5000); // 每 5 秒收集一次 chunk 以便監控檔案大小
     }
 
     document.getElementById('btn-record').onclick = async () => {
       const btn = document.getElementById('btn-record');
-      if (mediaRecorder && mediaRecorder.state === 'recording') {
-        mediaRecorder.stop();
+      if (recordKeepGoing || (mediaRecorder && mediaRecorder.state === 'recording')) {
+        recordKeepGoing = false;
+        if (mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop();
         return;
       }
       if (!navigator.mediaDevices?.getUserMedia) return alert('無法存取麥克風（請確認使用 HTTPS 網址並允許麥克風權限）');
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        audioChunks = [];
+        recordStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
-        mediaRecorder = new MediaRecorder(stream, { mimeType: mime });
-        mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
-        mediaRecorder.onstop = () => {
-          stream.getTracks().forEach((t) => t.stop());
-          btn.classList.remove('btn-recording');
-          btn.textContent = '🔴 會議錄音 → AI整理';
-          const blob = new Blob(audioChunks, { type: mime });
-          if (blob.size > 1000) sendAudioToAI(blob, 'audio/webm');
-        };
-        mediaRecorder.start();
+        recordKeepGoing = true;
+        recordSegmentIndex = 1;
         btn.classList.add('btn-recording');
-        btn.textContent = '⏹️ 結束錄音並讓 AI 整理';
-        voiceStatus.textContent = '🔴 錄音中... 散會按一下停止，AI 會自動整理決議與任務';
+        startNextRecorderSegment(btn, mime);
+        if (recordTickTimer) clearInterval(recordTickTimer);
+        recordTickTimer = setInterval(() => {
+          if (!recordKeepGoing) return;
+          const elapsed = Date.now() - recordSegmentStartMs;
+          btn.textContent = `⏹️ 結束錄音 (第${recordSegmentIndex}段 ${formatMMSS(elapsed)})`;
+          if (elapsed >= AUTO_SPLIT_MS && mediaRecorder && mediaRecorder.state === 'recording') {
+            voiceStatus.textContent = `🔄 已滿 25 分鐘，自動送出第${recordSegmentIndex}段給 AI 並無縫續錄第${recordSegmentIndex + 1}段...`;
+            mediaRecorder.stop();
+          }
+        }, 1000);
+        btn.textContent = '⏹️ 結束錄音 (第1段 00:00)';
+        voiceStatus.textContent = '🔴 自動分段錄音中（每 25 分鐘自動切段送 AI，散會再按停止即可）';
       } catch (err) {
         alert('無法啟動錄音：' + err.message);
       }
@@ -1428,6 +1978,27 @@
       const f = e.target.files?.[0];
       e.target.value = '';
       if (f) sendAudioToAI(f, f.type || 'audio/mp4');
+    };
+
+    document.getElementById('btn-roundtable').onclick = async () => {
+      if (!selectedMeetingId) return alert('請先選擇一場會議');
+      const btn = document.getElementById('btn-roundtable');
+      btn.disabled = true;
+      const hint = document.getElementById('chat-input').value.trim();
+      voiceStatus.textContent = '🗣️ 正在召開圓桌討論（現場實務 × 系統防呆 × 秘書收斂）...';
+      try {
+        const res = await api('/api/ai-roundtable', {
+          method: 'POST',
+          body: { meeting_id: selectedMeetingId, topic_hint: hint },
+        });
+        if (hint) document.getElementById('chat-input').value = '';
+        voiceStatus.textContent = `✅ 圓桌討論完成（${res.model}）：${res.speeches_posted} 位成員已接力發言！`;
+        await loadState(true);
+      } catch (err) {
+        voiceStatus.textContent = '⚠️ 圓桌討論失敗：' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
     };
 
     document.getElementById('btn-ai-summarize').onclick = async () => {

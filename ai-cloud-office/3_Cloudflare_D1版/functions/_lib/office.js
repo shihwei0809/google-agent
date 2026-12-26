@@ -207,7 +207,45 @@ export async function listMessages(db, user, { meeting_id, since_id = 0, limit =
   return { meeting_id: id, since_id: since, latest_id: latestId, messages };
 }
 
-export async function createTask(db, user, { title, assignee = '', meeting_id = null, status = 'todo', blocked_reason = '' }) {
+export const DEFAULT_PROFILES = {
+  老闆: {
+    specialty: '最終拍板・方向決策・驗收打勾',
+    tier: '👑 決策者',
+    bio: '負責訂定會議議題、對卡關 (blocked) 項目做最終裁決，並驗收團隊與 AI 交付成果。',
+  },
+  秘書: {
+    specialty: '會議主持・語音紀錄・行政信件・公司 Word 彙整',
+    tier: '☁️ 雲端免費 4 Key',
+    bio: '24 小時雲端駐場執行（吃 4 組免費 Gemini API Key，不扣訂閱額度）。負責錄音整理、即時自動接單與圓桌收斂。',
+  },
+  Antigravity: {
+    specialty: '主力程式開發・Cloudflare 部署・系統防呆・自動化',
+    tier: '⭐ 唯一付費主力',
+    bio: '唯一具備付費訂閱額度的核心工程主力。負責重度寫程式、資料庫設計、修 Bug、跨系統自動化與雲端部署。',
+  },
+  Codex: {
+    specialty: '程式邏輯審查・演算法抓漏・第二意見',
+    tier: '🆓 免費省額度',
+    bio: '免費方案，適合精準點名使用：在關鍵程式碼上線前做邏輯審查與邊界條件抓漏，平常不消耗無謂額度。',
+  },
+  Claude: {
+    specialty: '管理制度潤飾・法規紅線風控・對外公文精修',
+    tier: '🆓 免費省額度',
+    bio: '免費方案，適合高價值文字工作：檢視管理辦法（如優缺失計點）的法規風險、潤飾給副理/高層的正式報告。',
+  },
+  Muse: {
+    specialty: '簡報大綱・視覺企劃・溝通話術發想',
+    tier: '🆓 免費省額度',
+    bio: '免費方案，適合創意發想與提案包裝：協助把硬邦邦的制度轉成好溝通的簡報結構與宣導口號。',
+  },
+  同事A: {
+    specialty: '現場實務回饋・線下作業執行窗口',
+    tier: '👷 真人同事',
+    bio: '代表第一線現場實務視角，負責回饋執行痛點、人情與例外狀況，並承接線下實務任務。',
+  },
+};
+
+export async function createTask(db, user, { title, assignee = '', meeting_id = null, status = 'todo', blocked_reason = '', due_date = '' }) {
   const cleanTitle = (title || '').trim();
   if (!cleanTitle) throw new Error('任務標題 (title) 為必填');
   const safeStatus = ['todo', 'doing', 'done', 'blocked'].includes(status) ? status : 'todo';
@@ -215,16 +253,17 @@ export async function createTask(db, user, { title, assignee = '', meeting_id = 
   if (safeStatus === 'blocked' && !cleanReason) {
     throw new Error('任務狀態為 blocked 時，必須填寫卡住原因 (blocked_reason)');
   }
+  const cleanDue = (due_date || '').trim();
 
   const ts = nowTaipei();
   await touchActivity(db, user.name);
   const row = await db
     .prepare(
-      `INSERT INTO off_tasks (meeting_id, title, assignee, status, blocked_reason, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO off_tasks (meeting_id, title, assignee, status, blocked_reason, due_date, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        RETURNING *`
     )
-    .bind(meeting_id ? Number(meeting_id) : null, cleanTitle, (assignee || '').trim(), safeStatus, cleanReason, user.name, ts, ts)
+    .bind(meeting_id ? Number(meeting_id) : null, cleanTitle, (assignee || '').trim(), safeStatus, cleanReason, cleanDue, user.name, ts, ts)
     .first();
   return row;
 }
@@ -246,7 +285,7 @@ export async function listTasks(db, { status = '', assignee = '' } = {}) {
   return res.results || [];
 }
 
-export async function updateTask(db, user, { task_id, status, blocked_reason, assignee, title }) {
+export async function updateTask(db, user, { task_id, status, blocked_reason, assignee, title, due_date }) {
   const id = Number(task_id);
   if (!id) throw new Error('task_id 為必填');
 
@@ -266,17 +305,18 @@ export async function updateTask(db, user, { task_id, status, blocked_reason, as
   }
   const nextAssignee = assignee !== undefined ? assignee.trim() : existing.assignee;
   const nextTitle = title !== undefined && title.trim() ? title.trim() : existing.title;
+  const nextDue = due_date !== undefined ? String(due_date).trim() : (existing.due_date || '');
   const ts = nowTaipei();
   await touchActivity(db, user.name);
 
   const row = await db
     .prepare(
       `UPDATE off_tasks
-       SET title = ?, assignee = ?, status = ?, blocked_reason = ?, updated_at = ?
+       SET title = ?, assignee = ?, status = ?, blocked_reason = ?, due_date = ?, updated_at = ?
        WHERE id = ?
        RETURNING *`
     )
-    .bind(nextTitle, nextAssignee, nextStatus, nextReason, ts, id)
+    .bind(nextTitle, nextAssignee, nextStatus, nextReason, nextDue, ts, id)
     .first();
   return row;
 }
@@ -420,24 +460,33 @@ export async function getFullState(db, env, user, requestedMeetingId = null) {
     cursors = curRes.results || [];
   }
 
-  const [tasks, memories, decisions, activitiesRes, avatarsRes] = await Promise.all([
+  const [tasks, memories, decisions, activitiesRes, avatarsRes, profilesRes] = await Promise.all([
     listTasks(db),
     searchMemories(db, { limit: 60 }),
     listDecisions(db, { limit: 60 }),
     db.prepare('SELECT * FROM off_member_activity').all(),
     db.prepare('SELECT member_name, updated_at FROM off_avatars').all(),
+    db.prepare('SELECT * FROM off_profiles').all().catch(() => ({ results: [] })),
   ]);
 
   const actMap = {};
   for (const a of activitiesRes.results || []) actMap[a.member_name] = a.last_active_at;
   const avMap = {};
   for (const av of avatarsRes.results || []) avMap[av.member_name] = av.updated_at;
+  const profMap = {};
+  for (const pf of profilesRes.results || []) profMap[pf.member_name] = pf;
   const curMap = {};
   for (const c of cursors) curMap[c.member_name] = c.last_read_message_id;
 
   const latestMsgId = messages.length ? messages[messages.length - 1].id : 0;
   const members = (await getAllMembers(db, env)).map((m) => {
     const readUpTo = curMap[m.name] || 0;
+    const defProf = DEFAULT_PROFILES[m.name] || {
+      specialty: '團隊協作・任務執行',
+      tier: '👤 團隊成員',
+      bio: '參與會議討論並執行指派任務。',
+    };
+    const dbProf = profMap[m.name];
     return {
       name: m.name,
       role: m.role,
@@ -448,6 +497,11 @@ export async function getFullState(db, env, user, requestedMeetingId = null) {
       avatar_url: avMap[m.name]
         ? `/api/avatar?member=${encodeURIComponent(m.name)}&v=${avMap[m.name]}`
         : null,
+      profile: {
+        specialty: dbProf?.specialty || defProf.specialty,
+        tier: dbProf?.tier || defProf.tier,
+        bio: dbProf?.bio || defProf.bio,
+      },
     };
   });
 

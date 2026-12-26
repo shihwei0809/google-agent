@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ai-cloud-office-v1.2.2';
+const CACHE_NAME = 'ai-cloud-office-v1.6.0';
 const STATIC_ASSETS = ['/', '/index.html', '/manifest.json', '/icons/icon-192.svg', '/icons/icon-512.svg'];
 
 self.addEventListener('install', (event) => {

@@ -1,5 +1,5 @@
 import { authenticate, corsHeaders, jsonResponse, unauthorizedResponse } from '../_lib/auth.js';
-import { callGeminiJson, parseApiKeys } from '../_lib/gemini.js';
+import { callGeminiJson, parseApiKeys, safeParseJson } from '../_lib/gemini.js';
 import { createDecision, createTask, postMessage, writeMemory } from '../_lib/office.js';
 
 export async function onRequestOptions() {
@@ -12,10 +12,7 @@ export async function onRequestPost({ request, env }) {
 
   const apiKeys = parseApiKeys(env);
   if (!apiKeys.length) {
-    return jsonResponse(
-      { error: '尚未於 Cloudflare 設定 GEMINI_API_KEY。' },
-      400
-    );
+    return jsonResponse({ error: '尚未於 Cloudflare 設定 GEMINI_API_KEY。' }, 400);
   }
 
   try {
@@ -30,14 +27,17 @@ export async function onRequestPost({ request, env }) {
     const transcriptText = (body.transcript || '').trim();
 
     const parts = [];
-    const prompt = `你是專業的台灣企業會議秘書。請根據提供的會議錄音或討論內容，以繁體中文（台灣慣用語）輸出嚴格 JSON 格式，包含以下欄位：
+    const prompt = `你是專業的台灣企業會議秘書。請根據提供的會議錄音（可能包含多位不同與會者談話）或討論文字，以繁體中文（台灣慣用語）輸出嚴格合法的 JSON 格式（字串內請勿出現未轉義雙引號，也不要加多餘逗號）：
 {
-  "summary": "3~6 條精簡會議重點摘要（含主要發言重點）",
-  "decisions": ["明確拍板的決議1", "決議2"],
+  "summary": ["重點摘要1", "重點摘要2", "重點摘要3"],
+  "speaker_notes": [
+    {"speaker": "發言者A（若對話中有提到姓名或職稱如副理、組長請直接標註）", "points": "此人主要觀點與主張"}
+  ],
+  "decisions": ["明確拍板的決議1"],
   "tasks": [{"title": "具體待辦任務", "assignee": "負責人（沒提到就填待指定）"}],
   "memories": ["值得跨會議保存的長期共識（沒有就回空陣列）"]
 }
-只輸出 JSON，不要多餘說明。`;
+若是多人錄音，務必依聲音特徵區分不同發言者並整理於 speaker_notes。只輸出 JSON。`;
 
     parts.push({ text: prompt });
     if (audioBase64) {
@@ -45,7 +45,7 @@ export async function onRequestPost({ request, env }) {
     } else if (transcriptText) {
       parts.push({ text: `以下是本場會議討論內容：\n${transcriptText}` });
     } else {
-      const msgRes = await env.DB.prepare('SELECT sender, content, created_at FROM off_messages WHERE meeting_id = ? ORDER BY id ASC')
+      const msgRes = await env.DB.prepare('SELECT sender, content, created_at FROM off_messages WHERE meeting_id = ? ORDER BY id ASC LIMIT 60')
         .bind(meetingId)
         .all();
       const lines = (msgRes.results || []).map((m) => `[${m.created_at}] ${m.sender}: ${m.content}`).join('\n');
@@ -53,18 +53,25 @@ export async function onRequestPost({ request, env }) {
       parts.push({ text: `以下是本場會議紀錄：\n${lines}` });
     }
 
-    const { model, keyIndex, text } = await callGeminiJson(apiKeys, parts, 0.2);
-    let parsed;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      const m = text.match(/\{[\s\S]*\}/);
-      if (!m) throw new Error(`AI 回傳非 JSON 格式：${text.slice(0, 200)}`);
-      parsed = JSON.parse(m[0]);
-    }
+    const { model, keyIndex, text } = await callGeminiJson(apiKeys, parts, 0.2, 26000);
+    const parsed = safeParseJson(text);
 
     const secretaryUser = { name: '秘書', role: '主持・執行・紀錄', isBoss: false };
-    const summaryText = Array.isArray(parsed.summary) ? parsed.summary.map((s) => `• ${s}`).join('\n') : String(parsed.summary || '').trim();
+    const summaryArr = Array.isArray(parsed.summary) ? parsed.summary : [String(parsed.summary || '').trim()].filter(Boolean);
+    const speakerArr = Array.isArray(parsed.speaker_notes) ? parsed.speaker_notes : [];
+
+    const blocks = [];
+    if (summaryArr.length) {
+      blocks.push('📌【核心摘要】\n' + summaryArr.map((s) => `• ${s}`).join('\n'));
+    }
+    if (speakerArr.length) {
+      const spLines = speakerArr
+        .filter((x) => x && (x.speaker || x.points))
+        .map((x) => `• **${x.speaker || '發言者'}**：${x.points || ''}`);
+      if (spLines.length) blocks.push('🗣️【各發言人重點整理】\n' + spLines.join('\n'));
+    }
+
+    const summaryText = blocks.join('\n\n');
     if (summaryText) {
       await postMessage(env.DB, secretaryUser, {
         meeting_id: meetingId,
@@ -106,6 +113,7 @@ export async function onRequestPost({ request, env }) {
       key_index: keyIndex,
       total_keys: apiKeys.length,
       summary: summaryText,
+      speakers_detected: speakerArr.length,
       decisions_added: createdDecisions.length,
       tasks_added: createdTasks.length,
       memories_added: createdMemories.length,
