@@ -1,4 +1,5 @@
 import { getAllMembers, nowTaipei, touchActivity } from './auth.js';
+import { ensureV17Schema, getHiddenSeatMembers, logAudit, notifyIfBlocked, syncInspectionAlerts } from './notify.js';
 
 export async function getOfficeStatus(db, env, user) {
   await touchActivity(db, user.name);
@@ -48,19 +49,22 @@ export async function listMeetings(db, includeClosed = true) {
   return res.results || [];
 }
 
-export async function createMeeting(db, user, { title, topic = '' }) {
+export async function createMeeting(db, user, { title, topic = '', is_test = 0 }) {
+  await ensureV17Schema(db);
   const cleanTitle = (title || '').trim();
   if (!cleanTitle) throw new Error('會議標題 (title) 為必填');
   const ts = nowTaipei();
+  const testFlag = is_test ? 1 : 0;
   await touchActivity(db, user.name);
   const row = await db
     .prepare(
-      `INSERT INTO off_meetings (title, topic, status, conclusion, created_by, created_at)
-       VALUES (?, ?, 'open', '', ?, ?)
+      `INSERT INTO off_meetings (title, topic, status, conclusion, created_by, created_at, is_test)
+       VALUES (?, ?, 'open', '', ?, ?, ?)
        RETURNING *`
     )
-    .bind(cleanTitle, (topic || '').trim(), user.name, ts)
+    .bind(cleanTitle, (topic || '').trim(), user.name, ts, testFlag)
     .first();
+  await logAudit(db, user.name, 'meeting_create', 'meeting', row?.id, cleanTitle);
   return row;
 }
 
@@ -104,6 +108,7 @@ export async function closeMeeting(db, user, { meeting_id, conclusion }) {
     .run();
 
   const updated = await db.prepare('SELECT * FROM off_meetings WHERE id = ?').bind(id).first();
+  await logAudit(db, user.name, 'meeting_close', 'meeting', id, cleanConclusion);
   return { meeting: updated, decision };
 }
 
@@ -124,6 +129,7 @@ export async function deleteMeeting(db, user, { meeting_id }) {
   await db.prepare('DELETE FROM off_messages WHERE meeting_id = ?').bind(id).run();
   await db.prepare('DELETE FROM off_read_cursors WHERE meeting_id = ?').bind(id).run();
   await db.prepare('DELETE FROM off_meetings WHERE id = ?').bind(id).run();
+  await logAudit(db, user.name, 'meeting_delete', 'meeting', id, meeting.title);
 
   return { deleted_meeting_id: id, title: meeting.title, note: '已刪除會議與訊息，任務與決議已保留' };
 }
@@ -245,7 +251,13 @@ export const DEFAULT_PROFILES = {
   },
 };
 
-export async function createTask(db, user, { title, assignee = '', meeting_id = null, status = 'todo', blocked_reason = '', due_date = '' }) {
+export async function createTask(
+  db,
+  user,
+  { title, assignee = '', meeting_id = null, status = 'todo', blocked_reason = '', due_date = '', is_test = 0 },
+  { env = null, waitUntil = null } = {}
+) {
+  await ensureV17Schema(db);
   const cleanTitle = (title || '').trim();
   if (!cleanTitle) throw new Error('任務標題 (title) 為必填');
   const safeStatus = ['todo', 'doing', 'done', 'blocked'].includes(status) ? status : 'todo';
@@ -254,17 +266,25 @@ export async function createTask(db, user, { title, assignee = '', meeting_id = 
     throw new Error('任務狀態為 blocked 時，必須填寫卡住原因 (blocked_reason)');
   }
   const cleanDue = (due_date || '').trim();
+  const testFlag = is_test ? 1 : 0;
 
   const ts = nowTaipei();
   await touchActivity(db, user.name);
   const row = await db
     .prepare(
-      `INSERT INTO off_tasks (meeting_id, title, assignee, status, blocked_reason, due_date, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO off_tasks (meeting_id, title, assignee, status, blocked_reason, due_date, created_by, created_at, updated_at, is_test)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        RETURNING *`
     )
-    .bind(meeting_id ? Number(meeting_id) : null, cleanTitle, (assignee || '').trim(), safeStatus, cleanReason, cleanDue, user.name, ts, ts)
+    .bind(meeting_id ? Number(meeting_id) : null, cleanTitle, (assignee || '').trim(), safeStatus, cleanReason, cleanDue, user.name, ts, ts, testFlag)
     .first();
+
+  await logAudit(db, user.name, 'task_create', 'task', row?.id, `${cleanTitle} [${safeStatus}]`);
+  if (row && safeStatus === 'blocked' && env) {
+    const p = notifyIfBlocked(db, env, row, user.name).catch(() => {});
+    if (waitUntil) waitUntil(p);
+    else await p;
+  }
   return row;
 }
 
@@ -285,7 +305,13 @@ export async function listTasks(db, { status = '', assignee = '' } = {}) {
   return res.results || [];
 }
 
-export async function updateTask(db, user, { task_id, status, blocked_reason, assignee, title, due_date }) {
+export async function updateTask(
+  db,
+  user,
+  { task_id, status, blocked_reason, assignee, title, due_date },
+  { env = null, waitUntil = null } = {}
+) {
+  await ensureV17Schema(db);
   const id = Number(task_id);
   if (!id) throw new Error('task_id 為必填');
 
@@ -318,6 +344,14 @@ export async function updateTask(db, user, { task_id, status, blocked_reason, as
     )
     .bind(nextTitle, nextAssignee, nextStatus, nextReason, nextDue, ts, id)
     .first();
+
+  await logAudit(db, user.name, 'task_update', 'task', id, `${existing.status}->${nextStatus} ${nextTitle}`);
+  const becameBlocked = nextStatus === 'blocked' && (existing.status !== 'blocked' || nextReason !== existing.blocked_reason);
+  if (row && becameBlocked && env) {
+    const p = notifyIfBlocked(db, env, row, user.name).catch(() => {});
+    if (waitUntil) waitUntil(p);
+    else await p;
+  }
   return row;
 }
 
@@ -331,10 +365,12 @@ export async function deleteTask(db, user, { task_id }) {
   if (!id) throw new Error('task_id 為必填');
   await touchActivity(db, user.name);
   await db.prepare('DELETE FROM off_tasks WHERE id = ?').bind(id).run();
+  await logAudit(db, user.name, 'task_delete', 'task', id, '');
   return { deleted_task_id: id };
 }
 
-export async function writeMemory(db, user, { content, title = '', tags = '' }) {
+export async function writeMemory(db, user, { content, title = '', tags = '', source_meeting_id = null, superseded_by_decision_id = null }) {
+  await ensureV17Schema(db);
   const cleanContent = (content || '').trim();
   if (!cleanContent) throw new Error('共享記憶內容 (content) 不可為空');
   const ts = nowTaipei();
@@ -342,12 +378,21 @@ export async function writeMemory(db, user, { content, title = '', tags = '' }) 
 
   const row = await db
     .prepare(
-      `INSERT INTO off_memories (title, content, tags, author, created_at)
-       VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO off_memories (title, content, tags, source_meeting_id, superseded_by_decision_id, author, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
        RETURNING *`
     )
-    .bind((title || '').trim(), cleanContent, (tags || '').trim(), user.name, ts)
+    .bind(
+      (title || '').trim(),
+      cleanContent,
+      (tags || '').trim(),
+      source_meeting_id ? Number(source_meeting_id) : null,
+      superseded_by_decision_id ? Number(superseded_by_decision_id) : null,
+      user.name,
+      ts
+    )
     .first();
+  await logAudit(db, user.name, 'memory_write', 'memory', row?.id, (title || cleanContent).slice(0, 80));
   return row;
 }
 
@@ -403,7 +448,29 @@ export async function createDecision(db, user, { content, meeting_id = null }) {
     )
     .bind(mid, meetingTitle, cleanContent, user.name, ts)
     .first();
+  await logAudit(db, user.name, 'decision_create', 'decision', row?.id, cleanContent.slice(0, 80));
   return row;
+}
+
+export async function purgeTestData(db, user) {
+  if (!user.isBoss) {
+    const err = new Error('權限不足：只有「老闆」可以清除測試資料');
+    err.status = 403;
+    throw err;
+  }
+  await ensureV17Schema(db);
+  const testMeetings = await db.prepare('SELECT id FROM off_meetings WHERE is_test = 1').all();
+  const ids = (testMeetings.results || []).map((r) => r.id);
+  for (const mid of ids) {
+    await db.prepare('DELETE FROM off_messages WHERE meeting_id = ?').bind(mid).run();
+    await db.prepare('DELETE FROM off_read_cursors WHERE meeting_id = ?').bind(mid).run();
+  }
+  const delM = await db.prepare('DELETE FROM off_meetings WHERE is_test = 1').run();
+  const delT = await db.prepare('DELETE FROM off_tasks WHERE is_test = 1').run();
+  const meetingsDeleted = delM?.meta?.changes ?? ids.length;
+  const tasksDeleted = delT?.meta?.changes ?? 0;
+  await logAudit(db, user.name, 'purge_test_data', 'system', null, `meetings=${meetingsDeleted}, tasks=${tasksDeleted}`);
+  return { ok: true, meetings_deleted: meetingsDeleted, tasks_deleted: tasksDeleted };
 }
 
 export async function listDecisions(db, { meeting_id = null, limit = 50 } = {}) {
@@ -421,6 +488,7 @@ export async function listDecisions(db, { meeting_id = null, limit = 50 } = {}) 
 
 export async function getFullState(db, env, user, requestedMeetingId = null) {
   await touchActivity(db, user.name);
+  await syncInspectionAlerts(db, env).catch(() => {});
   const meetings = await listMeetings(db, true);
   let activeMeeting = null;
   if (requestedMeetingId) {
@@ -460,14 +528,16 @@ export async function getFullState(db, env, user, requestedMeetingId = null) {
     cursors = curRes.results || [];
   }
 
-  const [tasks, memories, decisions, activitiesRes, avatarsRes, profilesRes] = await Promise.all([
+  const [tasks, memories, decisions, activitiesRes, avatarsRes, profilesRes, hiddenSeats] = await Promise.all([
     listTasks(db),
     searchMemories(db, { limit: 60 }),
     listDecisions(db, { limit: 60 }),
     db.prepare('SELECT * FROM off_member_activity').all(),
     db.prepare('SELECT member_name, updated_at FROM off_avatars').all(),
     db.prepare('SELECT * FROM off_profiles').all().catch(() => ({ results: [] })),
+    getHiddenSeatMembers(db).catch(() => []),
   ]);
+  const hiddenSeatSet = new Set(hiddenSeats);
 
   const actMap = {};
   for (const a of activitiesRes.results || []) actMap[a.member_name] = a.last_active_at;
@@ -491,6 +561,7 @@ export async function getFullState(db, env, user, requestedMeetingId = null) {
       name: m.name,
       role: m.role,
       is_boss: m.isBoss,
+      hidden_seat: hiddenSeatSet.has(m.name),
       last_active_at: actMap[m.name] || null,
       read_up_to: readUpTo,
       has_unread: latestMsgId > 0 && readUpTo < latestMsgId,

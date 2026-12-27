@@ -220,6 +220,72 @@
       text-align: center;
       padding: 14px 18px;
     }
+
+    /* 2D 動畫辦公室視圖切換 */
+    .stage-mode-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    #view-roundtable {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .mode-pills {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 4px;
+    }
+    .mode-pill {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .mode-pill.active {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(59, 130, 246, 0.35);
+    }
+    .pixel-office-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      background: #0b1220;
+    }
+    #pixel-office-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      cursor: pointer;
+    }
+    .pixel-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 6px 10px;
+      background: rgba(15, 23, 42, 0.9);
+      border-top: 1px solid var(--border);
+    }
     .seat {
       display: flex;
       flex-direction: column;
@@ -512,17 +578,40 @@
           <div id="meeting-dropdown" class="meeting-dropdown hidden"></div>
         </div>
 
-        <!-- 圓桌區 -->
+        <!-- 圓桌 / 3 種動畫辦公室視圖區 -->
         <div class="card room-stage">
-          <div id="boss-seat" class="boss-row"></div>
-          <div class="mid-row">
-            <div id="left-seats" class="side-col"></div>
-            <div class="table-oval">
-              <div style="font-size:11px;color:#bfdbfe;">會議桌</div>
-              <div id="table-title" style="font-weight:700;font-size:15px;margin-top:4px;">—</div>
-              <div id="table-topic" style="font-size:12px;color:#cbd5e1;margin-top:3px;"></div>
+          <div class="stage-mode-bar">
+            <div class="mode-pills" style="flex-wrap:wrap;">
+              <button id="btn-mode-roundtable" type="button" class="mode-pill active">📋 經典圓桌</button>
+              <button id="btn-mode-pixel_a" type="button" class="mode-pill">🕹️ 16-bit 平面</button>
+              <button id="btn-mode-pixel_b" type="button" class="mode-pill">🏢 2.5D 等角</button>
+              <button id="btn-mode-pixel_c" type="button" class="mode-pill">🏙️ 3D 大樓</button>
             </div>
-            <div id="right-seats" class="side-col"></div>
+            <span id="stage-mode-hint" style="font-size:11px;color:var(--muted);">點擊成員頭像可編輯 AI 職責履歷</span>
+          </div>
+
+          <div id="view-roundtable">
+            <div id="boss-seat" class="boss-row"></div>
+            <div class="mid-row">
+              <div id="left-seats" class="side-col"></div>
+              <div class="table-oval">
+                <div style="font-size:11px;color:#bfdbfe;">會議桌</div>
+                <div id="table-title" style="font-weight:700;font-size:15px;margin-top:4px;">—</div>
+                <div id="table-topic" style="font-size:12px;color:#cbd5e1;margin-top:3px;"></div>
+              </div>
+              <div id="right-seats" class="side-col"></div>
+            </div>
+          </div>
+
+          <div id="view-pixel-office" class="pixel-office-wrap hidden">
+            <canvas id="pixel-office-canvas" width="960" height="540"></canvas>
+            <div class="pixel-legend">
+              <span>👑 老闆室：待拍板紅燈</span>
+              <span>💬 會議區：最近發言</span>
+              <span>⚡ 工位區：任務進行中</span>
+              <span>☕ 茶水間：待命休息</span>
+              <span style="margin-left:auto;color:#93c5fd;">點小人可看履歷</span>
+            </div>
           </div>
         </div>
 
@@ -553,7 +642,10 @@
             <textarea id="chat-input" class="input" placeholder="打字或按上方 🎙️ 直接用說的..."></textarea>
             <div style="display:flex;flex-direction:column;gap:6px;">
               <button type="submit" class="btn btn-primary">送出發言</button>
-              <button id="btn-add-decision" type="button" class="btn btn-gold">🏆 記為決議</button>
+              <div style="display:flex;gap:6px;">
+                <button id="btn-add-decision" type="button" class="btn btn-gold" style="flex:1;">🏆 記為決議</button>
+                <button id="btn-clear-chat" type="button" class="btn" title="清空輸入框文字" onclick="const i=document.getElementById('chat-input');i.value='';i.focus();">🧹</button>
+              </div>
             </div>
           </form>
         </div>
@@ -764,29 +856,104 @@
     </div>
   </div>
 
-  <!-- 老闆專屬：成員帳號管理彈窗 -->
+  <!-- 老闆專屬：分頁式系統與成員管理彈窗 -->
   <div id="members-modal-bg" class="modal-bg hidden">
-    <div class="modal" style="max-width:520px;max-height:86vh;overflow-y:auto;">
+    <div class="modal" style="max-width:600px;max-height:88vh;display:flex;flex-direction:column;gap:10px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3>👥 成員與同事帳號管理（老闆專屬）</h3>
+        <h3>⚙️ 成員與系統設定（老闆專屬）</h3>
         <button id="members-modal-close" class="btn" style="padding:4px 10px;">✕</button>
       </div>
-      <p>新增真人同事或幫既有成員（含老闆／同事A）設定帳號密碼，設好後對方直接用姓名＋密碼即可登入網頁。</p>
-      <form id="member-add-form" style="display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:10px;background:var(--bg);border:1px solid var(--border);">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <input id="mem-name" class="input" placeholder="帳號/姓名（例如：王小明）" required />
-          <input id="mem-role" class="input" placeholder="角色/職稱（預設：與會者）" />
+
+      <!-- 分頁切換列 -->
+      <div class="mode-pills" style="width:100%;display:grid;grid-template-columns:repeat(4,1fr);">
+        <button type="button" class="mode-pill active" data-boss-tab="members">👥 成員座位</button>
+        <button type="button" class="mode-pill" data-boss-tab="alerts">🚨 跨系統紅燈</button>
+        <button type="button" class="mode-pill" data-boss-tab="notify">🔔 Teams 通知</button>
+        <button type="button" class="mode-pill" data-boss-tab="audit">📜 稽核清理</button>
+      </div>
+
+      <div style="overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-right:2px;">
+        <!-- 分頁 1：成員與圓桌座位 -->
+        <div id="boss-pane-members" style="display:flex;flex-direction:column;gap:8px;">
+          <p style="margin:0;">新增真人同事、設帳密，或隱藏不常上線 AI 的圓桌座位（不影響派工與 MCP）。</p>
+          <form id="member-add-form" style="display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:10px;background:var(--bg);border:1px solid var(--border);">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <input id="mem-name" class="input" placeholder="帳號/姓名（例如：王小明）" required />
+              <input id="mem-role" class="input" placeholder="角色/職稱（預設：與會者）" />
+            </div>
+            <div style="display:flex;gap:8px;">
+              <input id="mem-pass" type="text" class="input" placeholder="登入密碼（至少 4 碼，如 1234）" required />
+              <button type="submit" class="btn btn-primary" style="white-space:nowrap;">儲存 / 重設密碼</button>
+            </div>
+          </form>
+          <div id="members-admin-list" style="display:flex;flex-direction:column;gap:6px;"></div>
         </div>
-        <div style="display:flex;gap:8px;">
-          <input id="mem-pass" type="text" class="input" placeholder="登入密碼（至少 4 碼，如 1234）" required />
-          <button type="submit" class="btn btn-primary" style="white-space:nowrap;">儲存 / 重設密碼</button>
+
+        <!-- 分頁 2：跨系統異常自動紅燈 -->
+        <div id="boss-pane-alerts" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="item-box" style="border-color:rgba(239,68,68,0.55);gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong>🚨 優缺失巡檢記錄系統（同庫 D1 連動）</strong>
+              <span style="font-size:11px;color:#86efac;">✅ 已啟用連動</span>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#cbd5e1;cursor:pointer;">
+              <input id="chk-insp-alert" type="checkbox" checked />
+              <span>出現「<b>重大紅線</b>」或「<b>逾期未結案</b>」時，自動建 <code>blocked</code> 待拍板卡（現場結案自動轉 <code>done</code>）</span>
+            </label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button id="btn-sync-insp" type="button" class="btn btn-primary" style="padding:5px 12px;font-size:12px;">🔄 立即掃描巡檢異常</button>
+              <span id="insp-sync-msg" style="font-size:12px;color:var(--muted);"></span>
+            </div>
+          </div>
+          <div class="item-box" style="opacity:0.75;gap:4px;">
+            <strong style="font-size:12px;">📌 待接入系統（規劃中）</strong>
+            <div style="font-size:11px;color:var(--muted);line-height:1.6;">
+              • IPA 動態排程（下腳料槽 ≥85%／08:10 日報同步失敗）<br/>
+              • 資材 OCAP 異常分析（待正式上線後啟用 L2/L3 紅燈）<br/>
+              • 溫度通報系統（高溫警戒紅燈）
+            </div>
+          </div>
         </div>
-      </form>
-      <div id="members-admin-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+
+        <!-- 分頁 3：Teams 拍板通知 -->
+        <div id="boss-pane-notify" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="item-box" style="border-color:var(--gold);gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong>🔔 Teams 拍板通知開關</strong>
+              <span id="teams-webhook-badge" style="font-size:11px;color:var(--muted);">檢查中...</span>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+              <input id="chk-teams-enabled" type="checkbox" />
+              <span>啟用 Teams Webhook 推播（預設關閉，無真人時零噪音）</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#cbd5e1;padding-left:20px;cursor:pointer;">
+              <input id="chk-teams-on-blocked" type="checkbox" checked />
+              <span>🔴 僅在任務進入「卡關／待拍板 (blocked)」時通知老闆</span>
+            </label>
+            <input id="inp-teams-webhook" type="password" class="input" placeholder="貼上 Teams Workflows Webhook 網址（已設定可留空不改）" style="font-size:12px;" />
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button id="btn-save-notify" type="button" class="btn btn-primary" style="padding:5px 12px;font-size:12px;">💾 儲存開關</button>
+              <button id="btn-test-teams" type="button" class="btn btn-gold" style="padding:5px 12px;font-size:12px;">📨 發送測試卡片</button>
+              <span id="teams-notify-msg" style="font-size:12px;color:var(--muted);"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分頁 4：操作稽核與測試資料清理 -->
+        <div id="boss-pane-audit" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="item-box" style="gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong>📜 最近操作稽核紀錄 (Audit Log)</strong>
+              <button id="btn-purge-test" type="button" class="btn btn-danger" style="padding:4px 10px;font-size:11px;" disabled>🧹 清除測試資料 (0)</button>
+            </div>
+            <div id="audit-log-list" style="max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;"></div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
-  <div class="footer-sign">v1.6.0 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端正式版</div>
+  <div class="footer-sign">v2.0.1 ｜ 製作人 shihwei0809 ｜ Cloudflare D1 雲端正式版</div>
 
   <script>
     const TOKEN_KEY = 'ai_office_token';
@@ -941,19 +1108,21 @@
 
       document.getElementById('btn-close-meeting').disabled = !activeM || activeM.status === 'closed';
       document.getElementById('btn-delete-meeting').disabled = !activeM;
-      document.getElementById('chat-input').disabled = !activeM || activeM.status === 'closed';
+      // 僅在會議「已關閉」時鎖定輸入框；尚未開會時允許自由打字/刪字，送出時自動開新會議
+      document.getElementById('chat-input').disabled = Boolean(activeM && activeM.status === 'closed');
 
       // 圓桌座位
       document.getElementById('table-title').textContent = activeM ? activeM.title : '尚無進行中會議';
       document.getElementById('table-topic').textContent = activeM ? (activeM.status === 'closed' ? '🔒 已關閉結案' : activeM.topic || '進行中') : '';
 
       const boss = state.members.find((m) => m.is_boss) || state.members[0];
-      const others = state.members.filter((m) => m !== boss);
+      const others = state.members.filter((m) => m !== boss && !m.hidden_seat);
       const leftList = others.filter((_, i) => i % 2 === 0);
       const rightList = others.filter((_, i) => i % 2 === 1);
       document.getElementById('boss-seat').innerHTML = boss ? seatHTML(boss) : '';
       document.getElementById('left-seats').innerHTML = leftList.map(seatHTML).join('');
       document.getElementById('right-seats').innerHTML = rightList.map(seatHTML).join('');
+      syncPixelOfficeActors();
 
       // 訊息流
       const feed = document.getElementById('message-feed');
@@ -1014,6 +1183,7 @@
                 <select class="status-select" title="切換任務進度狀態" onchange="changeTaskStatus(${t.id}, this.value)">
                   ${['todo', 'doing', 'done', 'blocked'].map((s) => `<option value="${s}" ${t.status === s ? 'selected' : ''}>${statusLabels[s]}</option>`).join('')}
                 </select>
+                ${me.is_boss && t.status !== 'done' ? `<button type="button" class="btn btn-primary" style="padding:2px 8px;font-size:12px;" title="一鍵觸發 GitHub Actions 純雲端派工（不經公司電腦、筆電蓋上照跑）" onclick="dispatchCloudTask(${t.id}, '${esc(t.title).replace(/'/g, '&#39;')}')">🚀 雲端派工</button>` : ''}
                 ${me.is_boss ? `<button type="button" class="btn btn-danger" style="padding:2px 6px;font-size:12px;" title="刪除任務" onclick="removeTask(${t.id})">🗑️</button>` : ''}
               </div>
             </div>
@@ -1253,6 +1423,32 @@
         await loadState();
       } catch (e) { alert(e.message); }
     };
+    window.dispatchCloudTask = (taskId, taskTitle) => {
+      openModal({
+        title: '🚀 啟動雲端一鍵派工 (GitHub Actions)',
+        desc: `將任務 #${taskId}「${taskTitle}」送往 GitHub Actions 雲端執行（不經公司電腦、筆電可隨時蓋上）。`,
+        ph1: '補充執行指示（可填「直接依任務執行」或具體修改重點）',
+        ph2: '目標專案（選填，例如：ipa-pwa-app、recycle-portal、ai-cloud-office）',
+        show2: true,
+        onOk: async (extraNote, targetProject) => {
+          try {
+            const res = await api('/api/dispatch-cloud', {
+              method: 'POST',
+              body: {
+                task_id: taskId,
+                meeting_id: selectedMeetingId,
+                extra_note: extraNote,
+                target_project: targetProject,
+              },
+            });
+            await loadState();
+            alert(`✅ 已送出雲端派工！\n任務狀態已切換為「進行中」，筆電可隨時蓋上。\n執行完畢會自動回報至會議室。\n\n進度頁：${res.actions_url}`);
+          } catch (e) {
+            alert('❌ 雲端派工啟動失敗：\n' + e.message);
+          }
+        },
+      });
+    };
     window.decideBlockedTask = (taskId, taskTitle) => {
       openModal({
         title: '🏆 拍板定案',
@@ -1351,10 +1547,11 @@
             <div>
               <strong>${esc(m.name)}</strong> <span class="seat-role">${esc(m.role)}</span>
               <div style="font-size:11px;color:var(--muted);margin-top:2px;">
-                ${m.hasPassword ? '👤 已設帳密登入' : '未設帳密'} ${m.hasToken ? '｜ 🔑 有專屬 Token' : ''}
+                ${m.hasPassword ? '👤 已設帳密登入' : '未設帳密'} ${m.hasToken ? '｜ 🔑 有專屬 Token' : ''} ${m.hidden_seat ? '｜ <span style="color:#fbbf24;">🙈 圓桌已隱藏（仍可派工）</span>' : ''}
               </div>
             </div>
-            <div style="display:flex;gap:6px;flex-shrink:0;">
+            <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;">
+              ${m.name !== '老闆' ? `<button type="button" class="btn" style="padding:4px 8px;font-size:12px;" onclick="toggleSeatVisibility('${esc(m.name)}',${m.hidden_seat ? 'false' : 'true'})">${m.hidden_seat ? '👁️ 顯示座位' : '🙈 隱藏座位'}</button>` : ''}
               <button type="button" class="btn" style="padding:4px 8px;font-size:12px;" onclick="fillMemberForm('${esc(m.name)}','${esc(m.role)}')">✏️ ${m.hasPassword ? '改密碼' : '設密碼'}</button>
               ${m.hasPassword && m.name !== '老闆' ? `<button type="button" class="btn btn-danger" style="padding:4px 8px;font-size:12px;" onclick="deleteMemberAccount('${esc(m.name)}')">停用</button>` : ''}
             </div>
@@ -1372,6 +1569,14 @@
       pw.value = '';
       pw.focus();
     };
+    window.toggleSeatVisibility = async (name, hide) => {
+      try {
+        await api('/api/members', { method: 'PATCH', body: { name, hidden_seat: hide } });
+        await loadMembersAdmin();
+        await loadBossSettings();
+        await loadState(true);
+      } catch (e) { alert(e.message); }
+    };
     window.deleteMemberAccount = async (name) => {
       if (!confirm(`確定要停用「${name}」的帳號密碼登入嗎？`)) return;
       try {
@@ -1380,9 +1585,135 @@
         await loadState(true);
       } catch (e) { alert(e.message); }
     };
+    async function loadBossSettings() {
+      const badge = document.getElementById('teams-webhook-badge');
+      const auditBox = document.getElementById('audit-log-list');
+      const purgeBtn = document.getElementById('btn-purge-test');
+      const msgEl = document.getElementById('teams-notify-msg');
+      msgEl.textContent = '';
+      try {
+        const data = await api('/api/settings');
+        const n = data.notify || {};
+        document.getElementById('chk-teams-enabled').checked = Boolean(n.enabled);
+        document.getElementById('chk-teams-on-blocked').checked = n.events?.on_blocked !== false;
+        document.getElementById('chk-insp-alert').checked = data.insp_alert_enabled !== false;
+        badge.textContent = n.has_webhook_url
+          ? (n.webhook_source === 'secret' ? '✅ 已綁定 Secret' : '✅ 已綁定 Webhook（D1）')
+          : '⚠️ 尚未設定 Webhook 網址';
+        badge.style.color = n.has_webhook_url ? '#86efac' : '#fbbf24';
+
+        const totalTest = (data.test_counts?.meetings || 0) + (data.test_counts?.tasks || 0);
+        purgeBtn.textContent = `🧹 清除測試資料 (${totalTest})`;
+        purgeBtn.disabled = totalTest === 0;
+
+        const logs = data.audit_logs || [];
+        auditBox.innerHTML = logs.length
+          ? logs
+              .map(
+                (l) =>
+                  `<div style="padding:3px 6px;border-radius:6px;background:var(--bg);border:1px solid var(--border);"><span style="color:var(--muted);">${esc(l.created_at)}</span> · <b>${esc(l.actor)}</b> [${esc(l.action)}] ${esc(l.detail)}</div>`
+              )
+              .join('')
+          : '<div style="color:var(--muted);">尚無稽核紀錄</div>';
+      } catch (err) {
+        badge.textContent = '讀取失敗：' + err.message;
+      }
+    }
+
+    document.getElementById('btn-save-notify').onclick = async () => {
+      const msgEl = document.getElementById('teams-notify-msg');
+      msgEl.textContent = '儲存中...';
+      try {
+        const enabled = document.getElementById('chk-teams-enabled').checked;
+        const on_blocked = document.getElementById('chk-teams-on-blocked').checked;
+        const insp_alert_enabled = document.getElementById('chk-insp-alert').checked;
+        const webhook_url = document.getElementById('inp-teams-webhook').value.trim();
+        await api('/api/settings', {
+          method: 'PATCH',
+          body: { enabled, events: { on_blocked, on_task_created: false, on_decision: false }, webhook_url, insp_alert_enabled },
+        });
+        document.getElementById('inp-teams-webhook').value = '';
+        msgEl.textContent = enabled ? '✅ 已啟用（僅待拍板通知）' : '✅ 已儲存設定';
+        msgEl.style.color = '#86efac';
+        loadBossSettings();
+      } catch (err) {
+        msgEl.textContent = '❌ ' + err.message;
+        msgEl.style.color = '#fca5a5';
+      }
+    };
+
+    document.getElementById('btn-test-teams').onclick = async () => {
+      const msgEl = document.getElementById('teams-notify-msg');
+      msgEl.textContent = '發送測試中...';
+      msgEl.style.color = 'var(--muted)';
+      try {
+        const res = await api('/api/settings', { method: 'POST', body: { action: 'test_teams' } });
+        msgEl.textContent = `✅ 測試卡片已送出 (HTTP ${res.status})`;
+        msgEl.style.color = '#86efac';
+      } catch (err) {
+        msgEl.textContent = '❌ ' + err.message;
+        msgEl.style.color = '#fca5a5';
+      }
+    };
+
+    document.getElementById('chk-insp-alert').onchange = async (e) => {
+      const msgEl = document.getElementById('insp-sync-msg');
+      try {
+        await api('/api/settings', { method: 'PATCH', body: { insp_alert_enabled: e.target.checked } });
+        msgEl.textContent = e.target.checked ? '✅ 已開啟優缺失自動監控' : '⏸️ 已暫停優缺失自動監控';
+        msgEl.style.color = '#86efac';
+      } catch (err) {
+        msgEl.textContent = '❌ ' + err.message;
+        msgEl.style.color = '#fca5a5';
+      }
+    };
+
+    document.getElementById('btn-sync-insp').onclick = async () => {
+      const msgEl = document.getElementById('insp-sync-msg');
+      msgEl.textContent = '掃描中...';
+      msgEl.style.color = 'var(--muted)';
+      try {
+        const res = await api('/api/settings', { method: 'POST', body: { action: 'sync_insp' } });
+        msgEl.textContent = `✅ 掃描 ${res.scanned} 筆異常｜新建 ${res.created} 筆紅燈｜自動結案 ${res.auto_closed} 筆`;
+        msgEl.style.color = '#86efac';
+        await loadBossSettings();
+        await loadState(true);
+      } catch (err) {
+        msgEl.textContent = '❌ ' + err.message;
+        msgEl.style.color = '#fca5a5';
+      }
+    };
+
+    document.getElementById('btn-purge-test').onclick = async () => {
+      if (!confirm('確定要清除所有標記為 is_test = 1 的測試會議與測試任務嗎？')) return;
+      try {
+        const res = await api('/api/settings', { method: 'POST', body: { action: 'purge_test' } });
+        alert(`✅ 已清除 ${res.meetings_deleted} 場測試會議、${res.tasks_deleted} 筆測試任務`);
+        await loadBossSettings();
+        await loadState(true);
+      } catch (err) { alert(err.message); }
+    };
+
+    function switchBossTab(tabName) {
+      const tabs = ['members', 'alerts', 'notify', 'audit'];
+      const target = tabs.includes(tabName) ? tabName : 'members';
+      document.querySelectorAll('[data-boss-tab]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.bossTab === target);
+      });
+      for (const t of tabs) {
+        const pane = document.getElementById(`boss-pane-${t}`);
+        if (pane) pane.classList.toggle('hidden', t !== target);
+      }
+    }
+    document.querySelectorAll('[data-boss-tab]').forEach((btn) => {
+      btn.onclick = () => switchBossTab(btn.dataset.bossTab);
+    });
+
     document.getElementById('btn-members-admin').onclick = () => {
       document.getElementById('members-modal-bg').classList.remove('hidden');
+      switchBossTab('members');
       loadMembersAdmin();
+      loadBossSettings();
     };
     document.getElementById('members-modal-close').onclick = () => {
       document.getElementById('members-modal-bg').classList.add('hidden');
@@ -1466,8 +1797,17 @@
       e.preventDefault();
       const inp = document.getElementById('chat-input');
       const content = inp.value.trim();
-      if (!content || !selectedMeetingId) return;
+      if (!content) return;
       try {
+        // 若目前尚無任何會議，自動建立一場今日會議並直接送出發言
+        if (!selectedMeetingId) {
+          const todayTag = (state?.server_time || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+          const created = await api('/api/meetings', {
+            method: 'POST',
+            body: { title: `${todayTag} 會議討論`, topic: content.slice(0, 30) },
+          });
+          selectedMeetingId = created.meeting.id;
+        }
         await api('/api/messages', { method: 'POST', body: { meeting_id: selectedMeetingId, content } });
         inp.value = '';
         await loadState();
@@ -2033,6 +2373,388 @@
         prompt('請複製您的專屬快速登入連結（切勿轉傳他人）：', url);
       }
     };
+
+    // ==================== 3 風格高精細動畫辦公室引擎 (高畫質底圖 + 逐格像素小人精靈) ====================
+    const VIEW_MODE_KEY = 'ai_office_view_mode_v2';
+    const VALID_MODES = ['roundtable', 'pixel_a', 'pixel_b', 'pixel_c'];
+    let officeViewMode = VALID_MODES.includes(localStorage.getItem(VIEW_MODE_KEY))
+      ? localStorage.getItem(VIEW_MODE_KEY)
+      : 'roundtable';
+    const pixelActors = new Map();
+    let pixelRafId = null;
+    let pixelFrame = 0;
+
+    // 預載 3 張無人高畫質場景底圖
+    const SCENE_IMAGES = {};
+    const SCENE_META = {
+      pixel_a: {
+        src: '/assets/office-bg-a.jpg',
+        charH: 74,
+        boss: { x: 0.225, y: 0.275 },
+        blocked: [{ x: 0.46, y: 0.29 }, { x: 0.46, y: 0.39 }, { x: 0.35, y: 0.36 }],
+        meeting: [{ x: 0.695, y: 0.28 }, { x: 0.80, y: 0.28 }, { x: 0.695, y: 0.435 }, { x: 0.80, y: 0.435 }],
+        desks: [{ x: 0.17, y: 0.69 }, { x: 0.285, y: 0.69 }, { x: 0.17, y: 0.875 }, { x: 0.285, y: 0.875 }],
+        lounge: [{ x: 0.65, y: 0.78 }, { x: 0.76, y: 0.86 }, { x: 0.85, y: 0.86 }, { x: 0.74, y: 0.73 }, { x: 0.86, y: 0.73 }, { x: 0.65, y: 0.86 }],
+        alertPos: { x: 0.37, y: 0.11 },
+      },
+      pixel_b: {
+        src: '/assets/office-bg-b.jpg',
+        charH: 60,
+        boss: { x: 0.455, y: 0.31 },
+        blocked: [{ x: 0.475, y: 0.405 }, { x: 0.415, y: 0.375 }, { x: 0.515, y: 0.36 }],
+        meeting: [{ x: 0.585, y: 0.415 }, { x: 0.645, y: 0.435 }, { x: 0.57, y: 0.49 }, { x: 0.635, y: 0.51 }],
+        desks: [{ x: 0.425, y: 0.67 }, { x: 0.485, y: 0.635 }, { x: 0.36, y: 0.61 }, { x: 0.41, y: 0.57 }],
+        lounge: [{ x: 0.565, y: 0.69 }, { x: 0.675, y: 0.645 }, { x: 0.645, y: 0.605 }, { x: 0.52, y: 0.765 }, { x: 0.575, y: 0.775 }, { x: 0.495, y: 0.725 }],
+        alertPos: { x: 0.50, y: 0.22 },
+      },
+      pixel_c: {
+        src: '/assets/office-bg-c.jpg',
+        charH: 54,
+        boss: { x: 0.425, y: 0.355 },
+        blocked: [{ x: 0.53, y: 0.375 }, { x: 0.60, y: 0.375 }, { x: 0.665, y: 0.375 }],
+        meeting: [{ x: 0.59, y: 0.575 }, { x: 0.665, y: 0.575 }, { x: 0.625, y: 0.605 }, { x: 0.555, y: 0.595 }],
+        desks: [{ x: 0.385, y: 0.60 }, { x: 0.465, y: 0.60 }, { x: 0.33, y: 0.57 }, { x: 0.415, y: 0.56 }],
+        lounge: [{ x: 0.575, y: 0.765 }, { x: 0.64, y: 0.765 }, { x: 0.70, y: 0.785 }, { x: 0.585, y: 0.825 }, { x: 0.655, y: 0.825 }, { x: 0.715, y: 0.825 }],
+        alertPos: { x: 0.71, y: 0.24 },
+      },
+    };
+    for (const [key, meta] of Object.entries(SCENE_META)) {
+      const img = new Image();
+      img.src = meta.src;
+      SCENE_IMAGES[key] = img;
+    }
+
+    // 預載 8 張 16-bit Q 版透明立繪精靈圖
+    const CHAR_IMG_FILES = {
+      老闆: '/assets/char-boss.png',
+      秘書: '/assets/char-secretary.png',
+      Antigravity: '/assets/char-antigravity.png',
+      Muse: '/assets/char-muse.png',
+      同事A: '/assets/char-colleague.png',
+      Codex: '/assets/char-codex.png',
+      Claude: '/assets/char-claude.png',
+      __default: '/assets/char-default.png',
+    };
+    const CHAR_IMAGES = {};
+    for (const [k, src] of Object.entries(CHAR_IMG_FILES)) {
+      const im = new Image();
+      im.src = src;
+      CHAR_IMAGES[k] = im;
+    }
+
+    const ACTOR_PALETTES = {
+      老闆: { accent: '#fde047' },
+      秘書: { accent: '#6ee7b7' },
+      Antigravity: { accent: '#93c5fd' },
+      Muse: { accent: '#d8b4fe' },
+      同事A: { accent: '#fdba74' },
+      Codex: { accent: '#67e8f9' },
+      Claude: { accent: '#fda4af' },
+    };
+
+    function applyOfficeViewMode(mode) {
+      officeViewMode = VALID_MODES.includes(mode) ? mode : 'roundtable';
+      localStorage.setItem(VIEW_MODE_KEY, officeViewMode);
+      const isPixel = officeViewMode !== 'roundtable';
+      document.getElementById('view-roundtable').classList.toggle('hidden', isPixel);
+      document.getElementById('view-pixel-office').classList.toggle('hidden', !isPixel);
+      for (const m of VALID_MODES) {
+        const btn = document.getElementById(`btn-mode-${m}`);
+        if (btn) btn.classList.toggle('active', officeViewMode === m);
+      }
+      document.getElementById('stage-mode-hint').textContent = isPixel
+        ? '即時連動任務與發言狀態（點小人看履歷）'
+        : '點擊成員頭像可編輯 AI 職責履歷';
+      if (isPixel) {
+        syncPixelOfficeActors(true);
+        startPixelLoop();
+      } else {
+        stopPixelLoop();
+      }
+    }
+
+    for (const m of VALID_MODES) {
+      const btn = document.getElementById(`btn-mode-${m}`);
+      if (btn) btn.onclick = () => applyOfficeViewMode(m);
+    }
+
+    function syncPixelOfficeActors(snapImmediately = false) {
+      if (!state || !state.members || officeViewMode === 'roundtable') return;
+      const meta = SCENE_META[officeViewMode] || SCENE_META.pixel_a;
+      const W = 960;
+      const H = 540;
+      const visibleMembers = state.members.filter((m) => m.is_boss || !m.hidden_seat);
+      const visibleNames = new Set(visibleMembers.map((m) => m.name));
+      for (const k of pixelActors.keys()) {
+        if (!visibleNames.has(k)) pixelActors.delete(k);
+      }
+
+      const recentMsgs = (state.messages || []).slice(-2);
+      const recentSpeakerMap = new Map();
+      for (const msg of recentMsgs) {
+        recentSpeakerMap.set(msg.sender, (msg.content || '').replace(/\s+/g, ' ').slice(0, 16));
+      }
+
+      let deskIdx = 0;
+      let loungeIdx = 0;
+      let meetIdx = 0;
+      let blockIdx = 0;
+
+      for (const m of visibleMembers) {
+        const myTasks = (state.tasks || []).filter((t) => t.assignee === m.name);
+        const blockedTask = myTasks.find((t) => t.status === 'blocked');
+        const doingTask = myTasks.find((t) => t.status === 'doing');
+        const todoTask = myTasks.find((t) => t.status === 'todo');
+        const recentSpeech = recentSpeakerMap.get(m.name);
+
+        let mood = 'idle';
+        let label = '☕ 待命';
+        let pt = meta.lounge[0];
+
+        if (m.is_boss) {
+          mood = 'boss';
+          const totalBlocked = (state.tasks || []).filter((t) => t.status === 'blocked').length;
+          label = totalBlocked > 0 ? `👑 ${totalBlocked} 筆待拍板` : '👑 巡視中';
+          pt = meta.boss;
+        } else if (blockedTask) {
+          mood = 'blocked';
+          label = '❗ 等老闆拍板';
+          pt = meta.blocked[blockIdx++ % meta.blocked.length];
+        } else if (recentSpeech) {
+          mood = 'meeting';
+          label = `💬 ${recentSpeech}`;
+          pt = meta.meeting[meetIdx++ % meta.meeting.length];
+        } else if (doingTask) {
+          mood = 'working';
+          label = `⚡ ${(doingTask.title || '').slice(0, 12)}`;
+          pt = meta.desks[deskIdx++ % meta.desks.length];
+        } else if (todoTask) {
+          mood = 'working';
+          label = `📝 ${(todoTask.title || '').slice(0, 12)}`;
+          pt = meta.desks[deskIdx++ % meta.desks.length];
+        } else {
+          mood = 'idle';
+          label = '☕ 茶水間待命';
+          pt = meta.lounge[loungeIdx++ % meta.lounge.length];
+        }
+
+        const tx = pt.x * W;
+        const ty = pt.y * H;
+        const existing = pixelActors.get(m.name);
+        if (existing) {
+          existing.tx = tx;
+          existing.ty = ty;
+          if (snapImmediately) { existing.x = tx; existing.y = ty; }
+          existing.mood = mood;
+          existing.label = label;
+          existing.isBoss = m.is_boss;
+        } else {
+          pixelActors.set(m.name, {
+            name: m.name,
+            x: tx,
+            y: ty,
+            tx,
+            ty,
+            mood,
+            label,
+            isBoss: m.is_boss,
+            phase: Math.random() * Math.PI * 2,
+          });
+        }
+      }
+    }
+
+    function drawRoundRect(ctx, x, y, w, h, r, fill, stroke) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.4; ctx.stroke(); }
+    }
+
+    function renderPixelOffice() {
+      const canvas = document.getElementById('pixel-office-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+      const meta = SCENE_META[officeViewMode] || SCENE_META.pixel_a;
+      const bgImg = SCENE_IMAGES[officeViewMode];
+      pixelFrame++;
+
+      // 1. 繪製高畫質無人場景底圖
+      ctx.fillStyle = '#0b1220';
+      ctx.fillRect(0, 0, W, H);
+      if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(bgImg, 0, 0, W, H);
+      } else {
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 14px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('場景載入中...', W / 2, H / 2);
+        ctx.textAlign = 'left';
+      }
+
+      // 2. 老闆室待拍板紅燈警示
+      const blockedCnt = (state?.tasks || []).filter((t) => t.status === 'blocked').length;
+      if (blockedCnt > 0 && meta.alertPos) {
+        const ax = meta.alertPos.x * W;
+        const ay = meta.alertPos.y * H;
+        const pulse = 0.6 + 0.4 * Math.sin(pixelFrame * 0.14);
+        drawRoundRect(ctx, ax - 44, ay - 12, 88, 24, 12, `rgba(220,38,38,${pulse})`, '#fecaca');
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`🔴 ${blockedCnt} 待拍板`, ax, ay + 4);
+        ctx.textAlign = 'left';
+      }
+
+      // 3. 繪製所有 16-bit Q 版角色立繪（依 Y 排序做景深）
+      const actors = Array.from(pixelActors.values()).sort((a, b) => a.y - b.y);
+      const targetH = meta.charH || 68;
+
+      for (const a of actors) {
+        const dx = a.tx - a.x;
+        const dy = a.ty - a.y;
+        const dist = Math.hypot(dx, dy);
+        const walking = dist > 2;
+        if (walking) {
+          a.x += dx * 0.08;
+          a.y += dy * 0.08;
+        } else {
+          a.x = a.tx;
+          a.y = a.ty;
+        }
+
+        const bob = walking
+          ? Math.abs(Math.sin(pixelFrame * 0.26 + a.phase)) * 5
+          : a.mood === 'blocked'
+          ? Math.abs(Math.sin(pixelFrame * 0.22 + a.phase)) * 7
+          : a.mood === 'working'
+          ? Math.abs(Math.sin(pixelFrame * 0.18 + a.phase)) * 2.2
+          : Math.sin(pixelFrame * 0.07 + a.phase) * 1.4;
+        const tilt = walking
+          ? Math.sin(pixelFrame * 0.26 + a.phase) * 0.09
+          : a.mood === 'working'
+          ? Math.sin(pixelFrame * 0.22 + a.phase) * 0.03
+          : 0;
+        const breatheScaleY = walking ? 1 : 1 + Math.sin(pixelFrame * 0.08 + a.phase) * 0.025;
+        const breatheScaleX = walking ? 1 : 1 - Math.sin(pixelFrame * 0.08 + a.phase) * 0.015;
+
+        const px = a.x;
+        const py = a.y - bob;
+        const pal = ACTOR_PALETTES[a.name] || { accent: '#cbd5e1' };
+        const charImg = CHAR_IMAGES[a.name] || CHAR_IMAGES.__default;
+        const sh = targetH;
+        const sw = charImg && charImg.naturalHeight > 0 ? Math.round((charImg.naturalWidth / charImg.naturalHeight) * sh) : Math.round(sh * 0.52);
+
+        // 地面柔和陰影
+        ctx.fillStyle = 'rgba(0,0,0,0.46)';
+        ctx.beginPath();
+        ctx.ellipse(a.x, a.y + 3, sw * 0.42, sh * 0.09, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 繪製去背高畫質 16-bit Q 版角色（含行走搖擺與呼吸動態）
+        if (charImg && charImg.complete && charImg.naturalWidth > 0) {
+          ctx.save();
+          ctx.translate(px, py + 4);
+          ctx.rotate(tilt);
+          ctx.scale(breatheScaleX, breatheScaleY);
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(charImg, -sw / 2, -sh, sw, sh);
+          ctx.restore();
+        }
+
+        // 工作中微光粒子 / 待命咖啡熱氣
+        if (a.mood === 'working' && !walking) {
+          const sparkY = py - sh + 4 - ((pixelFrame * 0.55) % 12);
+          ctx.fillStyle = 'rgba(56,189,248,0.9)';
+          ctx.beginPath(); ctx.arc(px + sw * 0.35, sparkY, 2.5, 0, Math.PI * 2); ctx.fill();
+        } else if (a.mood === 'idle' && !walking) {
+          const steamY = py - sh * 0.45 - ((pixelFrame * 0.32 + a.phase * 5) % 14);
+          ctx.fillStyle = 'rgba(248,250,252,0.55)';
+          ctx.beginPath(); ctx.arc(px + sw * 0.38, steamY, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // 精簡半透明名牌
+        ctx.font = 'bold 11px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        const nameW = ctx.measureText(a.name).width + 12;
+        drawRoundRect(ctx, a.x - nameW / 2, a.y + 6, nameW, 18, 5, 'rgba(15,23,42,0.88)', pal.accent);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(a.name, a.x, a.y + 19);
+
+        // 頭頂狀態／發言氣泡
+        ctx.font = 'bold 10.5px "Segoe UI", sans-serif';
+        const bubbleText = a.label.length > 16 ? a.label.slice(0, 15) + '…' : a.label;
+        const bw = ctx.measureText(bubbleText).width + 14;
+        const bubbleBg =
+          a.mood === 'blocked'
+            ? 'rgba(220,38,38,0.94)'
+            : a.mood === 'meeting'
+            ? 'rgba(37,99,235,0.92)'
+            : a.mood === 'working'
+            ? 'rgba(5,150,105,0.92)'
+            : 'rgba(15,23,42,0.84)';
+        const bubbleBorder = a.mood === 'blocked' ? '#fecaca' : 'rgba(226,232,240,0.45)';
+        drawRoundRect(ctx, px - bw / 2, py - sh - 22, bw, 19, 7, bubbleBg, bubbleBorder);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(bubbleText, px, py - sh - 9);
+        ctx.textAlign = 'left';
+      }
+
+      // 4. 左上角精簡會議標題 + 右上角台灣時鐘 HUD
+      const activeM = (state?.meetings || []).find((x) => x.id === state?.active_meeting_id);
+      if (activeM) {
+        const titleTxt = `${activeM.status === 'closed' ? '🔒' : '🟢'} ${activeM.title.slice(0, 22)}`;
+        ctx.font = 'bold 12px "Segoe UI", sans-serif';
+        const tw = ctx.measureText(titleTxt).width + 18;
+        drawRoundRect(ctx, 12, 12, tw, 26, 8, 'rgba(15,23,42,0.78)', 'rgba(147,197,253,0.45)');
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(titleTxt, 21, 29);
+      }
+      const clockText = (state?.server_time || '').slice(11, 16) || '';
+      if (clockText) {
+        drawRoundRect(ctx, W - 92, 12, 80, 26, 8, 'rgba(15,23,42,0.78)', 'rgba(148,163,184,0.4)');
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 12px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`🕒 ${clockText}`, W - 52, 29);
+        ctx.textAlign = 'left';
+      }
+    }
+
+    function startPixelLoop() {
+      if (pixelRafId) return;
+      const tick = () => {
+        if (officeViewMode === 'roundtable') { pixelRafId = null; return; }
+        if (document.visibilityState === 'visible') renderPixelOffice();
+        pixelRafId = requestAnimationFrame(tick);
+      };
+      pixelRafId = requestAnimationFrame(tick);
+    }
+
+    function stopPixelLoop() {
+      if (pixelRafId) { cancelAnimationFrame(pixelRafId); pixelRafId = null; }
+    }
+
+    document.getElementById('pixel-office-canvas').addEventListener('click', (e) => {
+      const canvas = e.currentTarget;
+      const rect = canvas.getBoundingClientRect();
+      const cx = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      const cy = ((e.clientY - rect.top) / rect.height) * canvas.height;
+      let hit = null;
+      let best = 38;
+      for (const a of pixelActors.values()) {
+        const d = Math.hypot(cx - a.x, cy - (a.y - 22));
+        if (d < best) { best = d; hit = a; }
+      }
+      if (hit && typeof window.openProfileModal === 'function') {
+        window.openProfileModal(hit.name);
+      }
+    });
+
+    applyOfficeViewMode(officeViewMode);
 
     // 啟動檢查：支援 #token=... 自動登入並立即清除網址列
     (function bootstrapAuth() {

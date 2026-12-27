@@ -30,6 +30,7 @@ const TOOLS = [
       properties: {
         title: { type: 'string', description: '會議標題' },
         topic: { type: 'string', description: '會議議題說明（選填）' },
+        is_test: { type: 'boolean', description: '是否為測試會議（選填，預設 false）' },
       },
       required: ['title'],
     },
@@ -103,6 +104,7 @@ const TOOLS = [
         meeting_id: { type: 'integer', description: '關聯會議 ID（選填）' },
         status: { type: 'string', enum: ['todo', 'doing', 'done', 'blocked'] },
         blocked_reason: { type: 'string', description: '若狀態為 blocked 必填卡住原因' },
+        is_test: { type: 'boolean', description: '是否為測試任務（選填，預設 false）' },
       },
       required: ['title'],
     },
@@ -142,6 +144,7 @@ const TOOLS = [
         content: { type: 'string', description: '共享記憶內容' },
         title: { type: 'string', description: '簡短標題（選填）' },
         tags: { type: 'string', description: '標籤，以逗號分隔（選填）' },
+        source_meeting_id: { type: 'integer', description: '來源會議 ID（選填）' },
       },
       required: ['content'],
     },
@@ -182,7 +185,7 @@ const TOOLS = [
   },
 ];
 
-async function executeTool(name, args, db, env, user) {
+async function executeTool(name, args, db, env, user, waitUntil = null) {
   switch (name) {
     case 'office_status':
       return await getOfficeStatus(db, env, user);
@@ -199,11 +202,11 @@ async function executeTool(name, args, db, env, user) {
     case 'message_list':
       return await listMessages(db, user, args || {});
     case 'task_create':
-      return await createTask(db, user, args || {});
+      return await createTask(db, user, args || {}, { env, waitUntil });
     case 'task_list':
       return { tasks: await listTasks(db, args || {}) };
     case 'task_update':
-      return await updateTask(db, user, args || {});
+      return await updateTask(db, user, args || {}, { env, waitUntil });
     case 'memory_write':
       return await writeMemory(db, user, args || {});
     case 'memory_search':
@@ -243,7 +246,9 @@ export async function onRequestGet({ request, env }) {
   });
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  const waitUntil = context.waitUntil ? context.waitUntil.bind(context) : null;
   const user = await authenticate(request, env);
   if (!user) return unauthorizedResponse();
 
@@ -281,7 +286,7 @@ export async function onRequestPost({ request, env }) {
       const toolName = params.name;
       const toolArgs = params.arguments || {};
       try {
-        const data = await executeTool(toolName, toolArgs, env.DB, env, user);
+        const data = await executeTool(toolName, toolArgs, env.DB, env, user, waitUntil);
         return rpcOk(id, {
           content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
           structuredContent: data,

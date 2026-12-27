@@ -1,0 +1,72 @@
+name: AI Cloud Office - Cloud Dispatch Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_id:
+        description: '雲端辦公室任務 ID'
+        required: true
+        type: string
+      task_title:
+        description: '任務標題'
+        required: true
+        type: string
+      assignee:
+        description: '負責角色'
+        required: false
+        default: 'Antigravity'
+        type: string
+      meeting_id:
+        description: '所屬會議 ID（用於自動回報結果）'
+        required: false
+        default: ''
+        type: string
+      target_project:
+        description: '目標專案（選填，如 ipa-pwa-app / recycle-portal / ai-cloud-office）'
+        required: false
+        default: ''
+        type: string
+      extra_note:
+        description: '老闆補充執行指示'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  cloud-dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Setup Node.js (for Wrangler deploy)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run Cloud Office Worker
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OFFICE_API_URL: ${{ secrets.OFFICE_API_URL || 'https://ai-cloud-office-f3z.pages.dev' }}
+          OFFICE_BOT_TOKEN: ${{ secrets.OFFICE_BOT_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TASK_ID: ${{ inputs.task_id }}
+          TASK_TITLE: ${{ inputs.task_title }}
+          ASSIGNEE: ${{ inputs.assignee }}
+          MEETING_ID: ${{ inputs.meeting_id }}
+          TARGET_PROJECT: ${{ inputs.target_project }}
+          EXTRA_NOTE: ${{ inputs.extra_note }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python scripts/office_cloud_worker.py

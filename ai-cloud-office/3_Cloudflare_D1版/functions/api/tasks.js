@@ -16,24 +16,32 @@ export async function onRequestGet({ request, env }) {
   return jsonResponse({ tasks });
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost(context) {
+  const { request, env } = context;
   const user = await authenticate(request, env);
   if (!user) return unauthorizedResponse();
   try {
     const body = await request.json();
-    const task = await createTask(env.DB, user, body);
+    const task = await createTask(env.DB, user, body, {
+      env,
+      waitUntil: context.waitUntil ? context.waitUntil.bind(context) : null,
+    });
     return jsonResponse({ task }, 201);
   } catch (err) {
     return jsonResponse({ error: String(err.message || err) }, 400);
   }
 }
 
-export async function onRequestPatch({ request, env }) {
+export async function onRequestPatch(context) {
+  const { request, env } = context;
   const user = await authenticate(request, env);
   if (!user) return unauthorizedResponse();
   try {
     const body = await request.json();
-    const task = await updateTask(env.DB, user, body);
+    const task = await updateTask(env.DB, user, body, {
+      env,
+      waitUntil: context.waitUntil ? context.waitUntil.bind(context) : null,
+    });
     return jsonResponse({ task });
   } catch (err) {
     return jsonResponse({ error: String(err.message || err) }, 400);

@@ -1,5 +1,21 @@
 # 跨電腦交接日誌 (HANDOVER)
 
+## 今日進度與交接事項 (2026-12-27 IPA PWA 自動更新與版面修復 v4.3.7 + AI 雲端辦公室雙模式一鍵派工 v2.0.2)
+* **專案位置**：
+  - `IPA 專用動態生產排程與進耗存整合系統\2_PWA_App版\`（線上正式版：`https://ipa-pwa-app.pages.dev`、`v4.3.7`，D1：`qc-db`）
+  - `ai-cloud-office\`（線上正式版：`https://ai-cloud-office-f3z.pages.dev`、`v2.0.2`，D1：`hs-material-report-db`）
+  - `.github\workflows\office_cloud_dispatch.yml` 與 `scripts\office_cloud_worker.py`
+* **已完成**：
+  1. **IPA PWA 雙軌自動更新機制（`v4.3.6`）**：比照 `recycle-portal` 實作「點選／切回網頁自動更新（`visibilitychange` + `focus` + `online`，含 10 秒防連發節流）」與「背景每 8 小時自動更新（`AUTO_SYNC_INTERVAL_MS = 28800000`）」，並內建編輯中／開 Modal／待存檔防覆蓋保護與 `skipAutoSaveRef` 防重複 POST；升級 `applySystemUpdate()` 徹底清快取重載。
+  2. **修復 IPA 頂部深色導覽列右側溢出（`v4.3.7`）**：將版本徽章精簡為 `v4.3.7`（完整說明移至 `title` tooltip），並移除 `lg:flex-nowrap` / `sm:flex-nowrap`，讓「強制儲存」與「系統就緒」在各螢幕寬度皆完整收容於深色圓角框內。
+  3. **AI 雲端辦公室方案 1：網頁「🚀 雲端派工」按鈕 + GitHub Actions 純雲端施工（`v2.0.2`）**：新增 `/api/dispatch-cloud`（限老闆身分觸發）、任務卡 `🚀 雲端派工` 按鈕與 `office_cloud_dispatch.yml` / `office_cloud_worker.py`（動態偵測最新可用 Gemini 模型，安全修補後自動 `git push`、`wrangler deploy` 並回報會議室）；不經公司電腦、筆電蓋上照跑。
+  4. **AI 雲端辦公室方案 2：本機「一鍵收單執行」工具**：新增 `ai-cloud-office\點我一鍵接收雲端辦公室待辦.bat` 與 `本機一鍵收單派工.ps1`（0 背景常駐、不碰公司防火牆），雙擊即可撈取雲端 `todo`/`blocked` 任務、標記 `doing` 防撞單並自動複製施工指令給本機 AGY。
+* **避坑指南與待啟用 Secrets**：
+  - 啟用方案 1 純雲端派工前，需補齊 2 處 Secret：① Cloudflare Pages (`ai-cloud-office`) 設定 `GITHUB_PAT`（具 `Actions: Read and write` 權限）；② GitHub Repo (`shihwei0809/google-agent`) 設定 `GEMINI_API_KEY`、`OFFICE_BOT_TOKEN`（以及選填 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`）。
+  - 在 `ipa-pwa-app` 背景靜默拉回雲端資料並 `applyDataToState` 時，必須先設 `skipAutoSaveRef.current = true`，避免觸發 2 秒 debounce 自動存檔又回寫一次 `POST /api/data`。
+
+---
+
 ## 今日進度與交接事項 (2026-12-26 AI 雲端辦公室 v1.2.2 → v1.6.0：圓桌腦力激盪、25分鐘自動分段多人錄音、公司標準格式 Word、台灣月曆與 AI 職責履歷)
 * **專案位置**：`ai-cloud-office\`（雲端正式站：`https://ai-cloud-office-f3z.pages.dev`、`v1.6.0`）
 * **雲端資料庫**：`hs-material-report-db`（`59cf5d46-4aa5-401a-bc57-29996b4b25c9`、Binding：`DB`、專屬表：`off_meetings`, `off_messages`, `off_tasks` [含 `due_date`], `off_decisions`, `off_memories`, `off_read_cursors`, `off_member_activity`, `off_avatars`, `off_users`, `off_profiles`）

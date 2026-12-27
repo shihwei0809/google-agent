@@ -9,6 +9,7 @@ import {
   randomHexToken,
   unauthorizedResponse,
 } from '../_lib/auth.js';
+import { getHiddenSeatMembers, toggleHiddenSeatMember } from '../_lib/notify.js';
 
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: corsHeaders() });
@@ -18,8 +19,27 @@ export async function onRequestGet({ request, env }) {
   const user = await authenticate(request, env);
   if (!user) return unauthorizedResponse();
   if (!user.isBoss) return jsonResponse({ error: '權限不足：只有老闆可以管理成員' }, 403);
-  const members = await getAllMembers(env.DB, env);
-  return jsonResponse({ members });
+  const [members, hiddenSeats] = await Promise.all([
+    getAllMembers(env.DB, env),
+    getHiddenSeatMembers(env.DB).catch(() => []),
+  ]);
+  const hiddenSet = new Set(hiddenSeats);
+  return jsonResponse({
+    members: members.map((m) => ({ ...m, hidden_seat: hiddenSet.has(m.name) })),
+  });
+}
+
+export async function onRequestPatch({ request, env }) {
+  const user = await authenticate(request, env);
+  if (!user) return unauthorizedResponse();
+  if (!user.isBoss) return jsonResponse({ error: '權限不足：只有老闆可以切換圓桌座位顯示' }, 403);
+  try {
+    const body = await request.json();
+    const hidden_seats = await toggleHiddenSeatMember(env.DB, user, body.name, Boolean(body.hidden_seat));
+    return jsonResponse({ ok: true, hidden_seats });
+  } catch (err) {
+    return jsonResponse({ error: String(err.message || err) }, 400);
+  }
 }
 
 export async function onRequestPost({ request, env }) {

@@ -163,7 +163,7 @@
 
 <body class="bg-slate-100 min-h-screen text-slate-800 font-sans pt-8">
 
-  <div id="update-banner" onclick="window.location.reload(true)">
+  <div id="update-banner" onclick="applySystemUpdate()">
 
     🎉 系統已發布新版本！點擊此處立即更新 🔄
 
@@ -191,6 +191,68 @@
 
     // PWA Service Worker Registration & Network-First Auto Update
 
+    window.__swReg = null;
+
+    window.__checkSwUpdate = function() {
+
+      if (!navigator.onLine) return;
+
+      if (window.__swReg && typeof window.__swReg.update === 'function') {
+
+        window.__swReg.update().catch(() => {});
+
+      }
+
+    };
+
+    async function applySystemUpdate() {
+
+      const banner = document.getElementById('update-banner');
+
+      if (banner) {
+
+        banner.style.display = 'block';
+
+        banner.innerText = '⏳ 正在套用雲端最新版本並清除快取，請稍候...';
+
+        banner.style.background = '#2563eb';
+
+      }
+
+      try {
+
+        if ('serviceWorker' in navigator) {
+
+          const regs = await navigator.serviceWorker.getRegistrations();
+
+          for (const r of regs) {
+
+            await r.unregister();
+
+          }
+
+        }
+
+        if ('caches' in window) {
+
+          const keys = await caches.keys();
+
+          await Promise.all(keys.map(k => caches.delete(k)));
+
+        }
+
+      } catch (e) {
+
+        console.warn('清除快取過程:', e);
+
+      }
+
+      const cleanUrl = window.location.origin + window.location.pathname + '?_v=' + Date.now();
+
+      window.location.replace(cleanUrl);
+
+    }
+
     if ('serviceWorker' in navigator) {
 
       window.addEventListener('load', () => {
@@ -199,7 +261,15 @@
 
           console.log('SW registered:', reg);
 
+          window.__swReg = reg;
+
           reg.update(); // 開啟主動向雲端檢查更新
+
+          if (reg.waiting && navigator.serviceWorker.controller) {
+
+            showUpdateBanner();
+
+          }
 
           reg.onupdatefound = () => {
 
@@ -339,7 +409,9 @@
 
     // 系統最新版別標籤
 
-    const SYSTEM_VERSION = "v4.3.4 (PWA 安裝橫幅新增稍後關閉鈕)";
+    const SYSTEM_VERSION = "v4.3.7";
+
+    const SYSTEM_VERSION_NOTE = "點選網頁自動更新 + 背景8小時自動更新";
 
 
 
@@ -1018,9 +1090,259 @@
 
 
 
+      // 自動更新設定（點選/切回網頁自動更新 + 背景每 8 小時自動更新）
+
+      const AUTO_SYNC_INTERVAL_MS = 8 * 60 * 60 * 1000; // 8 小時
+
+      const FOCUS_SYNC_THROTTLE_MS = 10 * 1000; // 10 秒防連發節流
+
+      const skipAutoSaveRef = useRef(false);
+
+      const isSilentSyncingRef = useRef(false);
+
+      const lastSilentSyncAtRef = useRef(0);
+
+      const saveTimerRef = useRef(null);
+
+      const uiGuardRef = useRef({ saveStatus: 'idle', isRestoring: false, hasOpenModal: false });
+
+
+
       useEffect(() => {
 
-        fetchAllData();
+        uiGuardRef.current = {
+
+          saveStatus,
+
+          isRestoring,
+
+          hasOpenModal: !!(showAddLineModal || showAddTankModal || showDailyExcelModal || showProcurementModal)
+
+        };
+
+      }, [saveStatus, isRestoring, showAddLineModal, showAddTankModal, showDailyExcelModal, showProcurementModal]);
+
+
+
+      // 靜默背景同步（不閃畫面、不干擾編輯中或尚未存檔之操作）
+
+      const silentRefreshFromCloud = async (reason = 'focus') => {
+
+        if (!navigator.onLine) return;
+
+        if (reason !== 'interval' && document.hidden) return;
+
+        if (isSilentSyncingRef.current) return;
+
+
+
+        const guard = uiGuardRef.current;
+
+        if (guard.saveStatus === 'saving' || guard.isRestoring || guard.hasOpenModal || saveTimerRef.current !== null) return;
+
+
+
+        // 若使用者正在輸入欄位中，跳過本次自動更新避免覆蓋打字
+
+        const activeEl = document.activeElement;
+
+        if (activeEl && (['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName) || activeEl.isContentEditable)) return;
+
+
+
+        const now = Date.now();
+
+        if ((reason === 'focus' || reason === 'visibility') && (now - lastSilentSyncAtRef.current < FOCUS_SYNC_THROTTLE_MS)) {
+
+          return;
+
+        }
+
+
+
+        isSilentSyncingRef.current = true;
+
+        try {
+
+          // 同步檢查 Service Worker 是否有新版程式
+
+          if (typeof window.__checkSwUpdate === 'function') {
+
+            window.__checkSwUpdate();
+
+          }
+
+
+
+          const res = await fetch('/api/data', { cache: 'no-store' });
+
+          const contentType = res.headers.get('content-type') || '';
+
+          if (res.ok && contentType.includes('application/json')) {
+
+            const data = await res.json();
+
+            if (!data._error && Object.keys(data).length > 0) {
+
+              const incomingStr = JSON.stringify(data);
+
+              const localStr = localStorage.getItem('ipa_schedule_local_data') || '';
+
+              if (incomingStr !== localStr) {
+
+                skipAutoSaveRef.current = true;
+
+                applyDataToState(data);
+
+                try {
+
+                  localStorage.setItem('ipa_schedule_local_data', incomingStr);
+
+                } catch (e) {}
+
+              }
+
+              if (data.tankDailyAutoSyncMeta && typeof data.tankDailyAutoSyncMeta === 'object') {
+
+                setTankDailyAutoSyncMeta(data.tankDailyAutoSyncMeta);
+
+              }
+
+              if (data.tankDailyData && typeof data.tankDailyData === 'object') {
+
+                setTankDailyData(prev => {
+
+                  const next = { ...(prev || {}) };
+
+                  Object.keys(data.tankDailyData).forEach(dk => {
+
+                    next[dk] = { ...(next[dk] || {}), ...(data.tankDailyData[dk] || {}) };
+
+                  });
+
+                  try {
+
+                    localStorage.setItem('ipa_custom_tank_daily', JSON.stringify(next));
+
+                  } catch (e) {}
+
+                  return next;
+
+                });
+
+              }
+
+            }
+
+          }
+
+
+
+          const archRes = await fetch('/api/archive', { cache: 'no-store' });
+
+          const archContentType = archRes.headers.get('content-type') || '';
+
+          if (archRes.ok && archContentType.includes('application/json')) {
+
+            const list = await archRes.json();
+
+            setArchiveList(list || []);
+
+          }
+
+
+
+          lastSilentSyncAtRef.current = Date.now();
+
+        } catch (err) {
+
+          console.warn('【自動背景同步略過】', err);
+
+        } finally {
+
+          isSilentSyncingRef.current = false;
+
+        }
+
+      };
+
+
+
+      useEffect(() => {
+
+        fetchAllData().then(() => {
+
+          lastSilentSyncAtRef.current = Date.now();
+
+        });
+
+      }, []);
+
+
+
+      // 兩種自動更新機制：1. 點選/切回網頁時自動更新  2. 背景每 8 小時自動更新
+
+      useEffect(() => {
+
+        const handleVisibilityChange = () => {
+
+          if (!document.hidden && navigator.onLine) {
+
+            silentRefreshFromCloud('visibility');
+
+          }
+
+        };
+
+        const handleWindowFocus = () => {
+
+          if (!document.hidden && navigator.onLine) {
+
+            silentRefreshFromCloud('focus');
+
+          }
+
+        };
+
+        const handleOnline = () => {
+
+          silentRefreshFromCloud('online');
+
+        };
+
+
+
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+
+        window.addEventListener('focus', handleWindowFocus);
+
+        window.addEventListener('online', handleOnline);
+
+
+
+        const bgTimer = setInterval(() => {
+
+          if (navigator.onLine) {
+
+            silentRefreshFromCloud('interval');
+
+          }
+
+        }, AUTO_SYNC_INTERVAL_MS);
+
+
+
+        return () => {
+
+          document.removeEventListener('visibilitychange', handleVisibilityChange);
+
+          window.removeEventListener('focus', handleWindowFocus);
+
+          window.removeEventListener('online', handleOnline);
+
+          clearInterval(bgTimer);
+
+        };
 
       }, []);
 
@@ -1098,9 +1420,35 @@
 
         if (!isDataLoaded || isRestoring) return;
 
-        const timer = setTimeout(handleSave, 2000);
+        if (skipAutoSaveRef.current) {
 
-        return () => clearTimeout(timer);
+          skipAutoSaveRef.current = false;
+
+          return;
+
+        }
+
+        const timer = setTimeout(() => {
+
+          saveTimerRef.current = null;
+
+          handleSave();
+
+        }, 2000);
+
+        saveTimerRef.current = timer;
+
+        return () => {
+
+          clearTimeout(timer);
+
+          if (saveTimerRef.current === timer) {
+
+            saveTimerRef.current = null;
+
+          }
+
+        };
 
       }, [safetyStock, ipaSG, calcMode, tanksList, lines, tankInits, tankLimits, manualGridData, salesPlanData]);
 
@@ -4308,17 +4656,17 @@
 
             {/* 🌟 頂部深藍色控制面板 (Header，包含完整系統名稱與版別) */}
 
-            <div className="bg-slate-800 text-white p-3.5 rounded-xl shadow-lg flex flex-wrap lg:flex-nowrap justify-between items-center gap-3">
+            <div className="bg-slate-800 text-white p-3.5 rounded-xl shadow-lg flex flex-wrap justify-between items-center gap-x-3 gap-y-2.5 overflow-hidden">
 
-              <h1 className="text-base md:text-lg font-bold flex flex-wrap items-center gap-2 shrink-0">
+              <h1 className="text-base md:text-lg font-bold flex flex-wrap items-center gap-2 min-w-0">
 
                 <span className="text-xl">🛢️</span> 
 
-                <span>IPA 生產排程與進耗存整合系統</span> <span className="text-xs bg-blue-600 px-2 py-0.5 rounded-full font-bold text-blue-100">{SYSTEM_VERSION}</span>
+                <span className="whitespace-nowrap">IPA 生產排程與進耗存整合系統</span> <span className="text-xs bg-blue-600 px-2 py-0.5 rounded-full font-bold text-blue-100 whitespace-nowrap cursor-help" title={`${SYSTEM_VERSION}｜${SYSTEM_VERSION_NOTE}`}>{SYSTEM_VERSION}</span>
 
                 <a
                   href="https://ipa-quote-vessel-tracker.pages.dev"
-                  className="ml-1 inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 shadow-md border border-cyan-400/40 transition-all"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 shadow-md border border-cyan-400/40 transition-all whitespace-nowrap"
                   title="一鍵切換至 IPA 報價與出貨單船期自動追蹤系統"
                 >
                   🚢 切換至：IPA 報價與船期追蹤 ➔
@@ -4330,11 +4678,11 @@
 
               {/* 中間/右側操作按鈕群 */}
 
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
 
-                {/* 歷史存檔區：不自動折行，固定精巧外框 */}
+                {/* 歷史存檔區：精巧外框，必要時自動折行不破版 */}
 
-                <div className="flex items-center gap-1.5 bg-slate-700/90 px-2.5 py-1.5 rounded-lg border border-slate-600 shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5 bg-slate-700/90 px-2.5 py-1.5 rounded-lg border border-slate-600 max-w-full">
 
                   <span className="text-xs font-bold text-slate-300 whitespace-nowrap">歷史存檔：</span>
 

@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS off_meetings (
   conclusion TEXT NOT NULL DEFAULT '',
   created_by TEXT NOT NULL,
   created_at TEXT NOT NULL,
-  closed_at TEXT
+  closed_at TEXT,
+  is_test INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS off_messages (
@@ -33,8 +34,12 @@ CREATE TABLE IF NOT EXISTS off_tasks (
   due_date TEXT NOT NULL DEFAULT '',
   created_by TEXT NOT NULL,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  is_test INTEGER NOT NULL DEFAULT 0,
+  source_key TEXT NOT NULL DEFAULT ''
 );
+
+CREATE INDEX IF NOT EXISTS idx_off_tasks_source_key ON off_tasks(source_key);
 
 CREATE TABLE IF NOT EXISTS off_profiles (
   member_name TEXT PRIMARY KEY,
@@ -58,6 +63,8 @@ CREATE TABLE IF NOT EXISTS off_memories (
   title TEXT NOT NULL DEFAULT '',
   content TEXT NOT NULL,
   tags TEXT NOT NULL DEFAULT '',
+  source_meeting_id INTEGER,
+  superseded_by_decision_id INTEGER,
   author TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
@@ -94,10 +101,21 @@ CREATE TABLE IF NOT EXISTS off_users (
   updated_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS off_profiles (
-  member_name TEXT PRIMARY KEY,
-  specialty TEXT NOT NULL DEFAULT '',
-  tier TEXT NOT NULL DEFAULT '',
-  bio TEXT NOT NULL DEFAULT '',
+CREATE TABLE IF NOT EXISTS off_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_by TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS off_audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target_type TEXT NOT NULL,
+  target_id INTEGER,
+  detail TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_off_audit_created ON off_audit_log(id DESC);
