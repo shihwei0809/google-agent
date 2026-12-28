@@ -613,6 +613,45 @@ function updateRoleUI() {
   }
 }
 
+// -------------------- HEADER COLLAPSE --------------------
+let headerCollapsed = false;
+const TAB_SHORT_LABELS = {
+  lobby: '🏠 檢點大廳',
+  check: '📋 現場檢點',
+  review: '🔒 主管補簽',
+  template: '🔒 模板編輯',
+  export: '📄 匯出'
+};
+
+function updateCollapsedTabLabel(tab) {
+  const el = document.getElementById('header-collapsed-tab');
+  if (!el) return;
+  el.textContent = TAB_SHORT_LABELS[tab] || '';
+}
+
+function setHeaderCollapsed(collapsed) {
+  headerCollapsed = !!collapsed;
+  const header = document.getElementById('app-header');
+  const body = document.getElementById('header-collapsible-body');
+  const subtitle = document.getElementById('header-subtitle');
+  const tabPill = document.getElementById('header-collapsed-tab');
+  const icon = document.getElementById('header-toggle-icon');
+  const label = document.getElementById('header-toggle-label');
+  if (body) body.classList.toggle('hidden', headerCollapsed);
+  if (subtitle) subtitle.classList.toggle('hidden', headerCollapsed);
+  if (tabPill) tabPill.classList.toggle('hidden', !headerCollapsed);
+  if (icon) icon.textContent = headerCollapsed ? '▼' : '▲';
+  if (label) label.textContent = headerCollapsed ? '展開選單' : '收合';
+  if (header) {
+    header.classList.toggle('py-2', headerCollapsed);
+    header.classList.toggle('py-3', !headerCollapsed);
+  }
+}
+
+function toggleHeaderCollapse() {
+  setHeaderCollapsed(!headerCollapsed);
+}
+
 // -------------------- NAVIGATION --------------------
 function switchTab(tab) {
   if (!hasAccess(tab)) {
@@ -620,6 +659,7 @@ function switchTab(tab) {
     return;
   }
   activeTab = tab;
+  updateCollapsedTabLabel(tab);
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
   const target = document.getElementById('tab-' + tab);
   if (target) target.classList.remove('hidden');
@@ -629,6 +669,9 @@ function switchTab(tab) {
       ? 'tab-btn px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 bg-[var(--primary)] text-[var(--primary-foreground)]'
       : 'tab-btn px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 bg-[var(--background)] text-[var(--muted-foreground)] border border-[var(--border)]';
   });
+  if (window.innerWidth < 768 && (tab === 'check' || tab === 'review')) {
+    setHeaderCollapsed(true);
+  }
   if (tab === 'lobby') renderLobby();
   if (tab === 'check') renderCheckTab();
   if (tab === 'review') { renderReviewTab(); loadTeamsConfigUI(); }

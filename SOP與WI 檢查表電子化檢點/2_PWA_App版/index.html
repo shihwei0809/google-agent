@@ -83,15 +83,25 @@
     <div class="flex items-center gap-2"><span id="toast-icon">✅</span><span id="toast-msg" class="font-medium"></span></div>
   </div>
 
-  <header class="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--card)]/95 backdrop-blur px-4 py-3">
-    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs font-mono">WI</div>
-        <div>
-          <h1 class="text-sm font-bold leading-tight">SOP / WI 電子化檢點與模板控管系統</h1>
-          <p class="text-xs text-[var(--muted-foreground)]">C50110-INV-02-01（6.1～6.5 全 5 表）｜手寫簽名・主管常用簽名檔・一鍵改版鎖版</p>
+  <header id="app-header" class="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--card)]/95 backdrop-blur px-4 py-3 transition-all">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 shrink-0 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs font-mono">WI</div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-sm font-bold leading-tight truncate">SOP / WI 電子化檢點與模板控管系統</h1>
+            <span id="header-collapsed-tab" class="hidden px-2 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] text-[11px] font-semibold shrink-0"></span>
+          </div>
+          <p id="header-subtitle" class="text-xs text-[var(--muted-foreground)]">C50110-INV-02-01（6.1～6.5 全 5 表）｜手寫簽名・主管常用簽名檔・一鍵改版鎖版</p>
         </div>
       </div>
+      <button id="btn-toggle-header" type="button" onclick="toggleHeaderCollapse()" title="收合或展開上方選單列" class="shrink-0 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs font-semibold hover:opacity-80 flex items-center gap-1">
+        <span id="header-toggle-icon">▲</span>
+        <span id="header-toggle-label">收合</span>
+      </button>
+    </div>
+
+    <div id="header-collapsible-body" class="max-w-5xl mx-auto mt-2.5 space-y-2.5">
       <div class="flex flex-wrap items-center gap-2 text-xs">
         <select id="theme-switcher" onchange="applyTheme(this.value)" title="切換介面風格" class="px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs font-semibold cursor-pointer">
           <option value="light">☀️ 明亮白底</option>
@@ -109,15 +119,15 @@
           離線暫存: <span id="queue-count">0</span>
         </span>
       </div>
-    </div>
 
-    <nav class="max-w-5xl mx-auto mt-3 flex flex-wrap gap-1.5">
-      <button data-tab="lobby" onclick="switchTab('lobby')" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold">🏠 檢點大廳 (5張表)</button>
-      <button data-tab="check" onclick="switchTab('check')" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold">📋 現場檢點與簽名</button>
-      <button data-tab="review" onclick="switchTab('review')" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold">🔒 主管補簽與簽名庫 <span id="pending-badge" class="px-1.5 py-0.5 rounded-full text-[11px] bg-amber-500/20 text-amber-400">0</span></button>
-      <button data-tab="template" onclick="switchTab('template')" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold">🔒 模板編輯與改版</button>
-      <button data-tab="export" onclick="switchTab('export')" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold">📄 1:1 匯出 PDF / .xlsx</button>
-    </nav>
+      <nav class="flex flex-wrap gap-1.5">
+        <button data-tab="lobby" onclick="switchTab('lobby')" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold">🏠 檢點大廳 (5張表)</button>
+        <button data-tab="check" onclick="switchTab('check')" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold">📋 現場檢點與簽名</button>
+        <button data-tab="review" onclick="switchTab('review')" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold">🔒 主管補簽與簽名庫 <span id="pending-badge" class="px-1.5 py-0.5 rounded-full text-[11px] bg-amber-500/20 text-amber-400">0</span></button>
+        <button data-tab="template" onclick="switchTab('template')" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold">🔒 模板編輯與改版</button>
+        <button data-tab="export" onclick="switchTab('export')" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold">📄 1:1 匯出 PDF / .xlsx</button>
+      </nav>
+    </div>
   </header>
 
   <main class="max-w-5xl mx-auto p-4 space-y-4">
@@ -393,7 +403,7 @@
 
   <footer class="max-w-5xl mx-auto px-4 pb-6 pt-2 flex flex-wrap items-center justify-between text-xs text-[var(--muted-foreground)]">
     <span>鴻勝化學 C50110-INV-02-01 電子化檢點系統 ｜ PWA 離線 App 版</span>
-    <span class="font-mono">v1.2.13 ｜ 製作人 shihwei0809</span>
+    <span class="font-mono">v1.2.14 ｜ 製作人 shihwei0809</span>
   </footer>
 
   <script>window.APP_CONFIG = { mode: 'pwa', envLabel: 'PWA 離線 App 版', apiBase: '', demoMode: false };</script>

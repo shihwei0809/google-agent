@@ -544,10 +544,11 @@
         <div id="sum-topic" class="val">—</div>
       </div>
       <div class="card">
-        <div class="label">待拍板 / 未完成任務</div>
+        <div class="label">待拍板 / 未完成 / 已決議</div>
         <div class="val">
           <span id="sum-blocked" style="color:#fbbf24;">0</span> 待拍板 ·
-          <span id="sum-open-tasks" style="color:#60a5fa;">0</span> 未完成
+          <span id="sum-open-tasks" style="color:#60a5fa;">0</span> 未完成 ·
+          <span style="color:#fcd34d;cursor:pointer;" title="點擊切換至決議錄" onclick="document.querySelector('.tab-btn[data-tab=&quot;decisions&quot;]')?.click()">🏆 <span id="sum-decisions">0</span> 決議</span>
         </div>
       </div>
       <div class="card">
@@ -1082,6 +1083,14 @@
       document.getElementById('sum-topic').textContent = activeM ? `${activeM.title}${activeM.topic ? ' — ' + activeM.topic : ''}` : '尚無會議，請按「＋ 開新會議」';
       document.getElementById('sum-blocked').textContent = state.tasks.filter((t) => t.status === 'blocked').length;
       document.getElementById('sum-open-tasks').textContent = state.tasks.filter((t) => t.status !== 'done').length;
+      const sumDecEl = document.getElementById('sum-decisions');
+      if (sumDecEl) sumDecEl.textContent = state.decisions.length;
+      const tabTasksBtn = document.querySelector('.tab-btn[data-tab="tasks"]');
+      const tabMemoriesBtn = document.querySelector('.tab-btn[data-tab="memories"]');
+      const tabDecisionsBtn = document.querySelector('.tab-btn[data-tab="decisions"]');
+      if (tabTasksBtn) tabTasksBtn.textContent = `📋 任務板 (${state.tasks.length})`;
+      if (tabMemoriesBtn) tabMemoriesBtn.textContent = `🧠 共享記憶 (${state.memories.length})`;
+      if (tabDecisionsBtn) tabDecisionsBtn.textContent = `🏆 決議錄 (${state.decisions.length})`;
       document.getElementById('sum-members').textContent = `${state.members.length} 位`;
 
       const unread = state.members.filter((m) => m.has_unread).map((m) => m.name);
@@ -1113,7 +1122,11 @@
 
       // 圓桌座位
       document.getElementById('table-title').textContent = activeM ? activeM.title : '尚無進行中會議';
-      document.getElementById('table-topic').textContent = activeM ? (activeM.status === 'closed' ? '🔒 已關閉結案' : activeM.topic || '進行中') : '';
+      const mDecCount = activeM ? state.decisions.filter((d) => d.meeting_id === activeM.id).length : 0;
+      const baseTopic = activeM ? (activeM.status === 'closed' ? '🔒 已關閉結案' : activeM.topic || '進行中') : '';
+      document.getElementById('table-topic').textContent = activeM
+        ? `${baseTopic}${mDecCount > 0 ? ` · 🏆 ${mDecCount} 筆決議` : ''}`
+        : '';
 
       const boss = state.members.find((m) => m.is_boss) || state.members[0];
       const others = state.members.filter((m) => m !== boss && !m.hidden_seat);
