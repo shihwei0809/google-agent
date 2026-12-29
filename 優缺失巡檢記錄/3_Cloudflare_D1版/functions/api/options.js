@@ -1,6 +1,8 @@
 // Cloudflare Pages Function: /api/options
 // 雲端同步自訂區域、人員、分類、常用片語、人員角色（組長/組員）與計點規則（單列原子 UPSERT）
 
+import { DEFAULT_STAFF_EMP_IDS } from './my-records.js';
+
 const DEFAULT_OPTIONS = {
   locations: ['地磅區', '廠區大門', '倉儲區', '作業現場', '停車場', '辦公區'],
   staff: ['早班地磅組', '晚班地磅組', '現場班長', '倉管組', '維修組', '外包司機'],
@@ -87,6 +89,8 @@ export async function onRequestGet({ request, env }) {
     let staffRoles = {};
     let leaderAliases = {};
     let leaderPasswords = {};
+    let staffEmpIds = { ...DEFAULT_STAFF_EMP_IDS };
+    let staffPasswords = {};
     let zeroDefOverrides = {};
     let scoringConfig = {
       ...DEFAULT_SCORING_CONFIG,
@@ -126,6 +130,24 @@ export async function onRequestGet({ request, env }) {
           const obj = JSON.parse(row.items_json);
           if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
             leaderPasswords = obj;
+          }
+        } catch {}
+      } else if (admin && row.group_key === 'staff_emp_ids') {
+        try {
+          const obj = JSON.parse(row.items_json);
+          if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+            for (const [k, v] of Object.entries(obj)) {
+              const nm = String(k).trim();
+              const cd = String(v || '').trim().toUpperCase();
+              if (nm && cd) staffEmpIds[nm] = cd;
+            }
+          }
+        } catch {}
+      } else if (admin && row.group_key === 'staff_passwords') {
+        try {
+          const obj = JSON.parse(row.items_json);
+          if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+            staffPasswords = obj;
           }
         } catch {}
       } else if (admin && row.group_key === 'zero_def_overrides') {
@@ -177,6 +199,8 @@ export async function onRequestGet({ request, env }) {
       resp.scoring_config = scoringConfig;
       resp.leader_passwords = leaderPasswords;
       resp.leader_aliases = leaderAliases;
+      resp.staff_emp_ids = staffEmpIds;
+      resp.staff_passwords = staffPasswords;
       resp.zero_def_overrides = zeroDefOverrides;
     }
     return jsonResp(resp);
@@ -309,6 +333,35 @@ export async function onRequestPut({ request, env }) {
     } else if (groupKey === 'leader_passwords') {
       if (!items || typeof items !== 'object' || Array.isArray(items)) {
         return jsonResp({ ok: false, error: 'leader_passwords 格式錯誤' }, 400);
+      }
+      const cleanPwds = {};
+      for (const [name, pwd] of Object.entries(items)) {
+        const cleanName = String(name).trim();
+        const cleanPwd = String(pwd ?? '').trim();
+        if (!cleanName || !cleanPwd) continue;
+        cleanPwds[cleanName] = cleanPwd;
+      }
+      payloadToSave = cleanPwds;
+    } else if (groupKey === 'staff_emp_ids') {
+      if (!items || typeof items !== 'object' || Array.isArray(items)) {
+        return jsonResp({ ok: false, error: 'staff_emp_ids 格式錯誤' }, 400);
+      }
+      const cleanIds = {};
+      const usedCodes = new Set();
+      for (const [name, code] of Object.entries(items)) {
+        const cleanName = String(name).trim();
+        const cleanCode = String(code ?? '').trim().toUpperCase();
+        if (!cleanName || !cleanCode) continue;
+        if (usedCodes.has(cleanCode)) {
+          return jsonResp({ ok: false, error: `工號「${cleanCode}」重複，請每位同仁使用不同工號` }, 400);
+        }
+        usedCodes.add(cleanCode);
+        cleanIds[cleanName] = cleanCode;
+      }
+      payloadToSave = cleanIds;
+    } else if (groupKey === 'staff_passwords') {
+      if (!items || typeof items !== 'object' || Array.isArray(items)) {
+        return jsonResp({ ok: false, error: 'staff_passwords 格式錯誤' }, 400);
       }
       const cleanPwds = {};
       for (const [name, pwd] of Object.entries(items)) {

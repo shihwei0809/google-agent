@@ -110,6 +110,10 @@
       </div>
 
       <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+        <button id="btnMyRecords" type="button" onclick="openMyRecordsModal()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 hover:bg-cyan-500/30 cursor-pointer transition">
+          <span>🔍</span>
+          <span>個人查詢</span>
+        </button>
         <button id="btnLeaderLogin" type="button" onclick="openLeaderModal()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40 hover:bg-amber-500/30 cursor-pointer transition">
           <span>👷</span>
           <span id="leaderBtnText">組長登入</span>
@@ -478,6 +482,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" onclick="setPointsPeriod('month')" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] surface-sub text-xs font-semibold hover:border-blue-500 cursor-pointer">本月</button>
+              <button type="button" onclick="setPointsPeriod('year')" class="px-2.5 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 text-cyan-400 text-xs font-semibold hover:bg-cyan-500/20 cursor-pointer">📅 本年度</button>
               <button type="button" onclick="setPointsPeriod('official')" class="px-2.5 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 text-xs font-semibold hover:bg-emerald-500/20 cursor-pointer">正式啟用起 (2027/01~)</button>
               <button type="button" onclick="setPointsPeriod('dec_test')" class="px-2.5 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-400 text-xs font-semibold hover:bg-amber-500/20 cursor-pointer">🧪 12月測試</button>
               <button type="button" onclick="setPointsPeriod('all')" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] surface-sub text-xs font-semibold hover:border-blue-500 cursor-pointer">全部</button>
@@ -542,7 +547,7 @@
               <p class="text-xs txt-muted mt-0.5">點擊人員切換「👷 組長」或「👤 組員」；組長密碼不限長度（空白預設為 1234）</p>
             </div>
             <button type="button" onclick="saveStaffRolesToCloud()" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer">
-              💾 儲存角色與密碼
+              💾 儲存角色、工號與密碼
             </button>
           </div>
           <div id="staffRolesEditor" class="flex flex-wrap gap-2"></div>
@@ -550,6 +555,11 @@
             <div class="text-xs font-bold txt-muted">🔑 組長登入代號與密碼設定（代號選填，例：L01／組長A；密碼不限長度，未填預設 1234）</div>
             <div id="leaderPasswordsEditor" class="grid grid-cols-1 gap-2"></div>
           </div>
+          <details class="rounded-xl surface-sub border p-3">
+            <summary class="text-xs font-bold text-cyan-400 cursor-pointer select-none">🆔 員工工號與「個人年度查詢」密碼管理（點擊展開，預設密碼＝本人大寫工號）</summary>
+            <div class="text-[11px] txt-muted mt-1.5 mb-2">系統已內建 30 位同仁工號；若需修改工號、新增同仁工號或幫忘記密碼的同仁重設（清空密碼即恢復預設工號），調整後請按上方「💾 儲存角色、工號與密碼」。</div>
+            <div id="staffEmpIdsEditor" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1"></div>
+          </details>
         </div>
 
         <!-- 3B. 區域保管人設定 -->
@@ -741,6 +751,102 @@
     </div>
   </div>
 
+  <!-- 個人年度優缺失與計點查詢 Modal -->
+  <div id="myRecordsModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 sm:p-4">
+    <div class="surface border rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-4 sm:p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-sm sm:text-base font-bold">🔍 個人年度優缺失與計點查詢</h3>
+        <button type="button" onclick="closeMyRecordsModal()" class="txt-muted hover:text-[var(--text)] text-base px-1 cursor-pointer">✕</button>
+      </div>
+
+      <!-- 登入區塊 -->
+      <div id="myRecLoginPanel" class="space-y-3">
+        <p class="text-xs txt-muted">僅限當事人查詢本人年度紀錄與計點（無法檢視他人缺失）。首次登入預設密碼為<strong>本人大寫工號</strong>（例：<code>C0731</code>），登入後可自行修改密碼。</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="myEmpIdInput" class="block text-xs txt-muted mb-1">工號 <span class="text-red-500">*</span></label>
+            <input id="myEmpIdInput" type="text" placeholder="例：C0731" autocomplete="username"
+              onkeydown="if(event.key==='Enter')document.getElementById('myPwdInput').focus()"
+              class="w-full px-3 py-2 rounded-xl surface-sub border text-sm font-mono uppercase focus:outline-none focus:border-cyan-500" />
+          </div>
+          <div>
+            <label for="myPwdInput" class="block text-xs txt-muted mb-1">個人查詢密碼 <span class="text-red-500">*</span></label>
+            <input id="myPwdInput" type="password" placeholder="預設為本人大寫工號" autocomplete="current-password"
+              onkeydown="if(event.key==='Enter')submitMyRecordsLogin()"
+              class="w-full px-3 py-2 rounded-xl surface-sub border text-sm font-mono focus:outline-none focus:border-cyan-500" />
+          </div>
+        </div>
+        <div id="myRecLoginErr" class="hidden text-xs text-red-400 font-semibold"></div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeMyRecordsModal()" class="px-4 py-2 rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer">取消</button>
+          <button type="button" id="btnMyRecSubmit" onclick="submitMyRecordsLogin()" class="px-5 py-2 rounded-xl bg-cyan-600 text-white text-xs font-bold hover:bg-cyan-500 cursor-pointer">🔍 立即查詢</button>
+        </div>
+      </div>
+
+      <!-- 查詢結果區塊 -->
+      <div id="myRecResultPanel" class="hidden space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl surface-sub border px-3 py-2.5">
+          <div id="myRecProfileInfo" class="text-xs space-y-0.5"></div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="myRecYearSelect" onchange="fetchMyRecords(Number(this.value))" class="px-2.5 py-1 rounded-lg surface border text-xs font-mono font-bold cursor-pointer"></select>
+            <button type="button" onclick="toggleMyPwdChangeBox()" class="px-2.5 py-1 rounded-lg border border-cyan-500/40 bg-cyan-500/10 text-cyan-400 text-xs font-semibold hover:bg-cyan-500/20 cursor-pointer">🔑 修改密碼</button>
+            <button type="button" onclick="logoutMyRecords()" class="px-2.5 py-1 rounded-lg border border-[var(--border)] surface text-xs txt-muted hover:text-red-400 cursor-pointer">登出</button>
+          </div>
+        </div>
+
+        <div id="myRecDefaultPwdTip" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/40 px-3 py-2 text-xs text-amber-300 flex items-center justify-between gap-2">
+          <span>🔒 目前使用預設工號密碼，建議點擊「修改密碼」設定專屬密碼以保護個人隱私。</span>
+          <button type="button" onclick="toggleMyPwdChangeBox(true)" class="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-bold shrink-0 cursor-pointer">立即修改</button>
+        </div>
+
+        <!-- 修改個人密碼折疊框 -->
+        <div id="myPwdChangeBox" class="hidden rounded-xl surface-sub border p-3 space-y-2">
+          <div class="text-xs font-bold text-cyan-400">🔑 修改個人查詢密碼（至少 3 字元）</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="myNewPwdInput" type="password" placeholder="輸入新密碼" class="px-3 py-1.5 rounded-lg surface border text-xs font-mono" />
+            <input id="myNewPwdConfirm" type="password" placeholder="再次確認新密碼" class="px-3 py-1.5 rounded-lg surface border text-xs font-mono" />
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="toggleMyPwdChangeBox(false)" class="px-3 py-1 rounded-lg border border-[var(--border)] text-xs cursor-pointer">取消</button>
+            <button type="button" onclick="submitMyPasswordChange()" class="px-3.5 py-1 rounded-lg bg-cyan-600 text-white text-xs font-bold hover:bg-cyan-500 cursor-pointer">💾 儲存新密碼</button>
+          </div>
+        </div>
+
+        <!-- 個人年度計點摘要卡 -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="rounded-xl surface-sub border p-2.5">
+            <div class="text-[11px] txt-muted">起始基準點</div>
+            <div id="myStatBase" class="text-lg font-bold font-mono mt-0.5">90</div>
+          </div>
+          <div class="rounded-xl surface-sub border p-2.5">
+            <div class="text-[11px] txt-muted">⚠️ 年度缺失 / 扣點</div>
+            <div id="myStatDef" class="text-lg font-bold font-mono text-red-400 mt-0.5">0 筆 (0)</div>
+          </div>
+          <div class="rounded-xl surface-sub border p-2.5">
+            <div class="text-[11px] txt-muted">✅ 表現優良 / 加點</div>
+            <div id="myStatStr" class="text-lg font-bold font-mono text-emerald-400 mt-0.5">0 筆 (+0)</div>
+          </div>
+          <div class="rounded-xl surface-sub border p-2.5 border-cyan-500/40">
+            <div class="text-[11px] txt-muted">📊 年度目前點數</div>
+            <div id="myStatCurrent" class="text-lg font-extrabold font-mono text-cyan-400 mt-0.5">90</div>
+          </div>
+        </div>
+
+        <!-- 性質切換 -->
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-my-filter="all" onclick="setMyRecFilter('all')" class="my-rec-filter-btn px-2.5 py-1 rounded-lg bg-cyan-600 text-white text-xs font-semibold cursor-pointer">全部紀錄</button>
+            <button type="button" data-my-filter="deficiency" onclick="setMyRecFilter('deficiency')" class="my-rec-filter-btn px-2.5 py-1 rounded-lg border border-[var(--border)] surface-sub text-xs font-semibold cursor-pointer">⚠️ 僅缺失</button>
+            <button type="button" data-my-filter="strength" onclick="setMyRecFilter('strength')" class="my-rec-filter-btn px-2.5 py-1 rounded-lg border border-[var(--border)] surface-sub text-xs font-semibold cursor-pointer">✅ 僅表現優良</button>
+          </div>
+          <span id="myRecCountLabel" class="text-xs txt-muted font-mono">共 0 筆</span>
+        </div>
+
+        <div id="myRecList" class="space-y-2.5"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- 課長快速加分 Modal -->
   <div id="quickBonusModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
     <div class="surface border rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-xl">
@@ -806,12 +912,12 @@
   <footer class="mt-8 border-t border-[var(--border)] py-3 px-4 text-xs txt-muted">
     <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <span id="envBadge">☁️ Cloudflare D1 雲端正式版</span>
-      <span class="font-mono">v1.6.4 ｜ 製作人 shihwei0809</span>
+      <span class="font-mono">v1.7.0 ｜ 製作人 shihwei0809</span>
     </div>
   </footer>
 
   <script>
-    const APP_VERSION = 'v1.6.4';
+    const APP_VERSION = 'v1.7.0';
     const OFFICIAL_START_DATE = '2027-01-01';
     const RECORDER = 'shihwei';
     const STORAGE_OPT_KEY = 'insp_custom_options_v1';
@@ -935,7 +1041,10 @@
     let leaderAccounts = [];
     let leaderAliases = {};
     let leaderPasswords = {};
+    let staffEmpIds = {};
+    let staffPasswords = {};
     let zeroDefOverrides = {};
+    let myRecSession = { empId: '', password: '', year: 0, filter: 'all', data: null };
     let quickBonusTarget = '';
     let quickBonusCode = 'P-1';
     let quickBonusKey = '一般優點表揚';
@@ -1425,6 +1534,12 @@
           }
           if (data.leader_passwords && typeof data.leader_passwords === 'object') {
             leaderPasswords = data.leader_passwords;
+          }
+          if (data.staff_emp_ids && typeof data.staff_emp_ids === 'object') {
+            staffEmpIds = data.staff_emp_ids;
+          }
+          if (data.staff_passwords && typeof data.staff_passwords === 'object') {
+            staffPasswords = data.staff_passwords;
           }
           if (data.zero_def_overrides && typeof data.zero_def_overrides === 'object') {
             zeroDefOverrides = data.zero_def_overrides;
@@ -2865,6 +2980,11 @@
       if (mode === 'all') {
         pFrom.value = '';
         pTo.value = '';
+      } else if (mode === 'year') {
+        const tw = getTaiwanDateObj();
+        const yr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(tw).slice(0, 4);
+        pFrom.value = `${yr}-01-01`;
+        pTo.value = `${yr}-12-31`;
       } else if (mode === 'official') {
         pFrom.value = OFFICIAL_START_DATE;
         pTo.value = '';
@@ -3304,6 +3424,27 @@
           }).join('');
         }
       }
+
+      const empBox = document.getElementById('staffEmpIdsEditor');
+      if (empBox) {
+        empBox.innerHTML = people.map(name => {
+          const safeName = escapeHtml(name).replace(/'/g, "\\'");
+          const curId = staffEmpIds[name] || '';
+          const hasCustomPwd = Boolean((staffPasswords[name] || '').trim());
+          return `
+            <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg surface border text-xs">
+              <span class="font-bold shrink-0 w-14 truncate" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
+              <input type="text" value="${escapeHtml(curId)}" placeholder="工號 例:C0731"
+                oninput="staffEmpIds['${safeName}']=this.value.trim().toUpperCase()"
+                class="w-24 px-2 py-1 rounded surface-sub border text-xs font-mono uppercase focus:outline-none focus:border-cyan-500" />
+              <input type="text" value="${escapeHtml(staffPasswords[name] || '')}" placeholder="預設=工號"
+                oninput="staffPasswords['${safeName}']=this.value.trim()"
+                class="flex-1 min-w-[80px] px-2 py-1 rounded surface-sub border text-xs font-mono focus:outline-none focus:border-cyan-500" />
+              ${hasCustomPwd ? `<button type="button" onclick="delete staffPasswords['${safeName}'];renderStaffRolesEditor()" title="重設為預設工號密碼" class="px-1.5 py-1 rounded bg-amber-500/15 text-amber-400 hover:bg-amber-500/30 text-[11px] shrink-0 cursor-pointer">重設</button>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
     }
 
     function toggleStaffRole(person) {
@@ -3319,9 +3460,238 @@
       const ok1 = await pushOptionGroupToCloud('staff_roles', staffRoles);
       const ok2 = await pushOptionGroupToCloud('leader_aliases', leaderAliases);
       const ok3 = await pushOptionGroupToCloud('leader_passwords', leaderPasswords);
+      const ok4 = await pushOptionGroupToCloud('staff_emp_ids', staffEmpIds);
+      const ok5 = await pushOptionGroupToCloud('staff_passwords', staffPasswords);
       leadersList = Object.entries(staffRoles).filter(([, r]) => r === 'leader').map(([n]) => n);
       leaderAccounts = leadersList.map(n => ({ id: (leaderAliases[n] || '').trim() || n, label: (leaderAliases[n] || '').trim() || n }));
-      showToast(ok1 && ok2 && ok3 ? '✅ 人員角色、組長代號與密碼已儲存至雲端' : '儲存時發生錯誤（請檢查代號是否重複）', !(ok1 && ok2 && ok3));
+      const allOk = ok1 && ok2 && ok3 && ok4 && ok5;
+      showToast(allOk ? '✅ 人員角色、工號、組長代號與密碼已儲存至雲端' : '儲存時發生錯誤（請檢查代號或工號是否重複）', !allOk);
+    }
+
+    // ==================== 個人年度優缺失與計點查詢 ====================
+    function openMyRecordsModal() {
+      const modal = document.getElementById('myRecordsModal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      const errEl = document.getElementById('myRecLoginErr');
+      if (errEl) errEl.classList.add('hidden');
+      if (myRecSession.empId && myRecSession.password && myRecSession.data) {
+        document.getElementById('myRecLoginPanel').classList.add('hidden');
+        document.getElementById('myRecResultPanel').classList.remove('hidden');
+        renderMyRecordsResult();
+      } else {
+        document.getElementById('myRecLoginPanel').classList.remove('hidden');
+        document.getElementById('myRecResultPanel').classList.add('hidden');
+        const savedId = sessionStorage.getItem('insp_my_emp_id') || '';
+        const idInput = document.getElementById('myEmpIdInput');
+        const pwdInput = document.getElementById('myPwdInput');
+        if (idInput && !idInput.value && savedId) idInput.value = savedId;
+        if (pwdInput) pwdInput.value = '';
+        setTimeout(() => (idInput && !idInput.value ? idInput : pwdInput)?.focus(), 50);
+      }
+    }
+
+    function closeMyRecordsModal() {
+      document.getElementById('myRecordsModal')?.classList.add('hidden');
+      document.getElementById('myPwdChangeBox')?.classList.add('hidden');
+    }
+
+    function logoutMyRecords() {
+      myRecSession = { empId: '', password: '', year: 0, filter: 'all', data: null };
+      document.getElementById('myRecResultPanel')?.classList.add('hidden');
+      document.getElementById('myPwdChangeBox')?.classList.add('hidden');
+      document.getElementById('myRecLoginPanel')?.classList.remove('hidden');
+      const pwdInput = document.getElementById('myPwdInput');
+      if (pwdInput) pwdInput.value = '';
+    }
+
+    async function submitMyRecordsLogin() {
+      const empId = (document.getElementById('myEmpIdInput')?.value || '').trim().toUpperCase();
+      const password = (document.getElementById('myPwdInput')?.value || '').trim();
+      const errEl = document.getElementById('myRecLoginErr');
+      if (!empId || !password) {
+        errEl.textContent = '請輸入工號與個人查詢密碼';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      myRecSession.empId = empId;
+      myRecSession.password = password;
+      try { sessionStorage.setItem('insp_my_emp_id', empId); } catch {}
+      await fetchMyRecords(0);
+    }
+
+    async function fetchMyRecords(targetYear) {
+      const btn = document.getElementById('btnMyRecSubmit');
+      const errEl = document.getElementById('myRecLoginErr');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/my-records', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            emp_id: myRecSession.empId,
+            password: myRecSession.password,
+            year: targetYear || undefined,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          myRecSession.data = null;
+          errEl.textContent = data.error || '查詢失敗，請確認工號與密碼';
+          errEl.classList.remove('hidden');
+          document.getElementById('myRecLoginPanel').classList.remove('hidden');
+          document.getElementById('myRecResultPanel').classList.add('hidden');
+          return;
+        }
+        myRecSession.year = data.year;
+        myRecSession.data = data;
+        document.getElementById('myRecLoginPanel').classList.add('hidden');
+        document.getElementById('myRecResultPanel').classList.remove('hidden');
+        renderMyRecordsResult();
+      } catch (err) {
+        errEl.textContent = '無法連線至雲端伺服器：' + (err.message || err);
+        errEl.classList.remove('hidden');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function setMyRecFilter(filter) {
+      myRecSession.filter = filter;
+      document.querySelectorAll('.my-rec-filter-btn').forEach(b => {
+        const active = b.dataset.myFilter === filter;
+        b.className = active
+          ? 'my-rec-filter-btn px-2.5 py-1 rounded-lg bg-cyan-600 text-white text-xs font-semibold cursor-pointer'
+          : 'my-rec-filter-btn px-2.5 py-1 rounded-lg border border-[var(--border)] surface-sub text-xs font-semibold cursor-pointer';
+      });
+      renderMyRecordsResult();
+    }
+
+    function renderMyRecordsResult() {
+      const d = myRecSession.data;
+      if (!d) return;
+      const st = d.staff || {};
+      const sm = d.summary || {};
+      const roleTag = st.role === 'leader'
+        ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400">👷 組長</span>'
+        : '<span class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400">👤 組員</span>';
+      document.getElementById('myRecProfileInfo').innerHTML = `
+        <div class="font-bold flex flex-wrap items-center gap-1.5">
+          <span>${escapeHtml(st.name || '')}</span>
+          <span class="font-mono text-cyan-400">(${escapeHtml(st.emp_id || '')})</span>
+          ${roleTag}
+        </div>
+        <div class="text-[11px] txt-muted">保管區域：${escapeHtml((st.locations || []).join('、') || '無指定')}</div>
+      `;
+
+      const yrSel = document.getElementById('myRecYearSelect');
+      if (yrSel) {
+        yrSel.innerHTML = (d.available_years || [d.year]).map(y =>
+          `<option value="${y}" ${y === d.year ? 'selected' : ''}>${y} 年度</option>`
+        ).join('');
+      }
+
+      document.getElementById('myRecDefaultPwdTip')?.classList.toggle('hidden', !d.is_default_password);
+      document.getElementById('myStatBase').textContent = sm.base_points ?? 90;
+      document.getElementById('myStatDef').textContent = `${sm.def_count || 0} 筆 (${sm.deduct || 0})`;
+      document.getElementById('myStatStr').textContent = `${sm.str_count || 0} 筆 (+${sm.bonus || 0})`;
+      const curEl = document.getElementById('myStatCurrent');
+      curEl.textContent = sm.current_points ?? 90;
+      curEl.className = `text-lg font-extrabold font-mono mt-0.5 ${(sm.current_points ?? 90) < 80 ? 'text-red-400' : (sm.current_points ?? 90) >= 90 ? 'text-emerald-400' : 'text-cyan-400'}`;
+
+      const list = (d.records || []).filter(r => myRecSession.filter === 'all' || r.type === myRecSession.filter);
+      document.getElementById('myRecCountLabel').textContent = `${d.year} 年度 · 共 ${list.length} 筆`;
+      const box = document.getElementById('myRecList');
+      if (!list.length) {
+        box.innerHTML = `<div class="rounded-xl surface-sub border p-6 text-center text-xs txt-muted">🎉 ${d.year} 年度目前無符合條件的紀錄</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map(r => {
+        const isDef = r.type === 'deficiency';
+        const ptsTxt = r.my_points > 0 ? `+${r.my_points}` : `${r.my_points}`;
+        const ptsCls = isDef ? 'bg-red-500/15 text-red-400 border-red-500/30' : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
+        const statusBadge = isDef
+          ? (r.status === 'closed'
+              ? `<span class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400 text-[11px]">✔️ 已結案${r.closed_by ? ` (${escapeHtml(r.closed_by)})` : ''}</span>`
+              : `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 text-[11px]">⏳ 待改善${r.due_date ? ` · 期限 ${escapeHtml(r.due_date)}` : ''}</span>`)
+          : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[11px]">⭐ 優良表揚</span>`;
+        const photosHtml = Array.isArray(r.photos) && r.photos.length
+          ? `<div class="flex flex-wrap gap-1.5 pt-1">${r.photos.map(src => `<img src="${src}" onclick="openLightbox('${src}')" class="w-16 h-16 object-cover rounded-lg border border-[var(--border)] cursor-zoom-in" />`).join('')}</div>`
+          : '';
+        const closeHtml = isDef && r.status === 'closed' && (r.close_note || r.close_photo)
+          ? `<div class="mt-1.5 pt-1.5 border-t border-[var(--border)] text-[11px] txt-muted">
+               <div>✔️ 改善說明：${escapeHtml(r.close_note || '已改善結案')}${r.closed_at_tw ? ` <span class="font-mono opacity-75">(${escapeHtml(r.closed_at_tw)})</span>` : ''}</div>
+               ${r.close_photo ? `<img src="${r.close_photo}" onclick="openLightbox('${r.close_photo}')" class="w-16 h-16 object-cover rounded-lg border border-[var(--border)] mt-1 cursor-zoom-in" />` : ''}
+             </div>`
+          : '';
+        return `
+          <div class="rounded-xl surface-sub border p-3 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <span class="font-mono font-bold">${escapeHtml(r.record_date_tw || '')}</span>
+                <span class="font-mono text-[11px] txt-muted">${escapeHtml(r.record_no || '')}</span>
+                ${r.item_code ? `<span class="px-1.5 py-0.5 rounded surface border font-mono text-[11px]">${escapeHtml(r.item_code)}</span>` : ''}
+                ${statusBadge}
+              </div>
+              <span class="px-2 py-0.5 rounded-full border font-mono font-bold text-xs ${ptsCls}">${ptsTxt} 點</span>
+            </div>
+            <div class="text-[11px] txt-muted">
+              📍 ${escapeHtml(r.location || '')} · 📂 ${escapeHtml(r.category || '')}${isDef && r.severity ? ` · 等級：${escapeHtml(r.severity)}` : ''}${r.is_shared ? ' · 👥 多人共同紀錄' : ''}
+            </div>
+            <div class="text-xs leading-relaxed">${escapeHtml(r.description || '')}</div>
+            ${!isDef && r.praise_action ? `<div class="text-[11px] text-emerald-400">🏅 ${escapeHtml(r.praise_action)}</div>` : ''}
+            ${photosHtml}
+            ${closeHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleMyPwdChangeBox(forceOpen) {
+      const box = document.getElementById('myPwdChangeBox');
+      if (!box) return;
+      if (typeof forceOpen === 'boolean') box.classList.toggle('hidden', !forceOpen);
+      else box.classList.toggle('hidden');
+      if (!box.classList.contains('hidden')) {
+        document.getElementById('myNewPwdInput').value = '';
+        document.getElementById('myNewPwdConfirm').value = '';
+        document.getElementById('myNewPwdInput').focus();
+      }
+    }
+
+    async function submitMyPasswordChange() {
+      const np = (document.getElementById('myNewPwdInput')?.value || '').trim();
+      const cp = (document.getElementById('myNewPwdConfirm')?.value || '').trim();
+      if (np.length < 3) {
+        showToast('新密碼至少需 3 個字元', true);
+        return;
+      }
+      if (np !== cp) {
+        showToast('兩次輸入的新密碼不一致', true);
+        return;
+      }
+      try {
+        const res = await fetch('/api/my-records', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            emp_id: myRecSession.empId,
+            old_password: myRecSession.password,
+            new_password: np,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || '修改失敗');
+        myRecSession.password = np;
+        if (myRecSession.data) myRecSession.data.is_default_password = false;
+        toggleMyPwdChangeBox(false);
+        renderMyRecordsResult();
+        showToast('✅ 個人查詢密碼已更新，下次請使用新密碼登入');
+      } catch (err) {
+        showToast('修改失敗：' + err.message, true);
+      }
     }
 
     function renderCustodiansEditor() {

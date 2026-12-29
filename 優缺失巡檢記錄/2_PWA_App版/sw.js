@@ -1,4 +1,4 @@
-const CACHE_NAME = 'inspection-log-pwa-v1.6.4';
+const CACHE_NAME = 'inspection-log-pwa-v1.7.0';
 const STATIC_ASSETS = [
   './',
   './index.html',
