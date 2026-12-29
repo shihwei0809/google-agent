@@ -350,8 +350,8 @@
           <div id="strengthSection" class="hidden p-4 border-b border-[var(--border)] space-y-3">
             <div class="text-xs font-semibold txt-muted">4. 配套加點類別與表揚方式</div>
             <div class="space-y-1.5">
-              <div class="text-xs txt-muted">選擇標準加點類別（自動帶入組員／組長預設加分，可於下方各別調整）：</div>
-              <div id="bonusTypeChips" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+              <div class="text-xs txt-muted">選擇標準加點類別（對照計點辦法 v1.1 P-1～P-10，自動帶入預設加分，可於下方各別調整）：</div>
+              <div id="bonusTypeChips" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
             </div>
             <div>
               <label for="praiseAction" class="block text-xs txt-muted mb-1">表揚方式（選填）</label>
@@ -615,21 +615,9 @@
               <label for="cfgSevCritical" class="block txt-muted mb-1">⛔ 重大紅線扣點</label>
               <input id="cfgSevCritical" type="number" step="0.5" min="0" class="w-full px-2.5 py-1.5 rounded-lg surface-sub border text-sm font-mono" />
             </div>
-            <div>
-              <label for="cfgBonusGeneral" class="block txt-muted mb-1">⭐ 一般優點表揚</label>
-              <input id="cfgBonusGeneral" type="number" step="0.5" min="0" class="w-full px-2.5 py-1.5 rounded-lg surface-sub border text-sm font-mono" />
-            </div>
-            <div>
-              <label for="cfgBonusFix" class="block txt-muted mb-1">🛠️ 積極異常排除</label>
-              <input id="cfgBonusFix" type="number" step="0.5" min="0" class="w-full px-2.5 py-1.5 rounded-lg surface-sub border text-sm font-mono" />
-            </div>
-            <div>
-              <label for="cfgBonusIdea" class="block txt-muted mb-1">💡 改善提案</label>
-              <input id="cfgBonusIdea" type="number" step="0.5" min="0" class="w-full px-2.5 py-1.5 rounded-lg surface-sub border text-sm font-mono" />
-            </div>
-            <div>
-              <label for="cfgBonusZero" class="block txt-muted mb-1">🏅 全月零缺失</label>
-              <input id="cfgBonusZero" type="number" step="0.5" min="0" class="w-full px-2.5 py-1.5 rounded-lg surface-sub border text-sm font-mono" />
+            <div class="col-span-2 sm:col-span-3 lg:col-span-5 pt-2 border-t border-[var(--border)]">
+              <div class="text-xs font-semibold text-emerald-400 mb-2">⭐ 配套加點標準設定（v1.1 P-1～P-10，單位：點）</div>
+              <div id="cfgBonusInputs" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5"></div>
             </div>
           </div>
         </div>
@@ -755,15 +743,15 @@
 
   <!-- 課長快速加分 Modal -->
   <div id="quickBonusModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-    <div class="surface border rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
+    <div class="surface border rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-xl">
       <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold">⭐ 課長快速加分</h3>
+        <h3 class="text-sm font-bold">⭐ 課長快速加分（v1.1 配套加點標準）</h3>
         <button type="button" onclick="closeQuickBonusModal()" class="txt-muted hover:text-[var(--text)] cursor-pointer">✕</button>
       </div>
       <div id="qbTargetInfo" class="text-xs font-bold flex items-center gap-2"></div>
       <div class="space-y-1.5">
         <div class="text-xs txt-muted">選擇加點類別（點擊自動帶入點數與說明）：</div>
-        <div id="qbPresetChips" class="grid grid-cols-2 gap-1.5"></div>
+        <div id="qbPresetChips" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-1"></div>
       </div>
       <div class="flex items-center justify-between gap-2 rounded-xl surface-sub border px-3 py-2">
         <span class="text-xs font-semibold">加分點數</span>
@@ -818,12 +806,12 @@
   <footer class="mt-8 border-t border-[var(--border)] py-3 px-4 text-xs txt-muted">
     <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <span id="envBadge">☁️ Cloudflare D1 雲端正式版</span>
-      <span class="font-mono">v1.6.3 ｜ 製作人 shihwei0809</span>
+      <span class="font-mono">v1.6.4 ｜ 製作人 shihwei0809</span>
     </div>
   </footer>
 
   <script>
-    const APP_VERSION = 'v1.6.3';
+    const APP_VERSION = 'v1.6.4';
     const OFFICIAL_START_DATE = '2027-01-01';
     const RECORDER = 'shihwei';
     const STORAGE_OPT_KEY = 'insp_custom_options_v1';
@@ -846,9 +834,15 @@
       deficiency_points: { '輕微': 1, '一般': 2, '中度': 3, '嚴重': 5, '重大紅線': 10 },
       bonus_points: {
         '一般優點表揚': 1,
-        '積極異常排除': 2,
-        '改善提案': 3,
+        '落實自主檢查與異常通報': 2,
+        '主動支援突發／跨區協助': 2,
+        '提報不安全行為（工安預防）': 2,
+        '工作方法改進／節能減廢': 2,
+        '主動學習與專業證照提升': 2,
         '全月零缺失獎勵': 2,
+        '改善提案（具方案計畫）': 3,
+        '重大異常應變／攔截事故／緊急救護': 5,
+        '重大改善落地成效／連續一季零缺失': 5,
       },
       strength_points: 1,
       auto_zero_deficiency_bonus: true,
@@ -897,10 +891,16 @@
     };
 
     const STANDARD_BONUS_ITEMS = [
-      { code: 'A-1', key: '一般優點表揚', icon: '⭐', desc: '區域 5S 維持優異、主動協助引導司機、表單詳實零缺漏' },
-      { code: 'A-2', key: '積極異常排除', icon: '🛠️', desc: '主動發現潛在設備洩漏／工安隱患並即時排除' },
-      { code: 'A-3', key: '改善提案', icon: '💡', desc: '提出有效改善提案（需有方案計劃）' },
-      { code: 'A-4', key: '全月零缺失獎勵', icon: '🏅', desc: '當月個人（或該班組）巡檢完全零缺失紀錄者' },
+      { code: 'P-1', key: '一般優點表揚', icon: '⭐', defaultPts: 1, desc: '區域 5S 維持優異、主動協助引導司機、表單詳實零缺漏' },
+      { code: 'P-2', key: '落實自主檢查與異常通報', icon: '🔍', defaultPts: 2, desc: '執行自主檢查或作業中發現設備／品質／健康危害異常，即時呈報並協助釐清改善（+1~+2點）' },
+      { code: 'P-3', key: '主動支援突發／跨區協助', icon: '🤝', defaultPts: 2, desc: '主動支援突發異常應變，或積極協助本職以外工作推展、跨區支援表現優異（+1~+2點）' },
+      { code: 'P-4', key: '提報不安全行為（工安預防）', icon: '🦺', defaultPts: 2, desc: '主動發現並即時勸阻／提報人員不安全作業行為（含承攬商或司機），確實預防危害' },
+      { code: 'P-5', key: '工作方法改進／節能減廢', icon: '♻️', defaultPts: 2, desc: '改進作業方法、提升工作效率、或推動廢棄物分類減量有具體事蹟' },
+      { code: 'P-6', key: '主動學習與專業證照提升', icon: '🎓', defaultPts: 2, desc: '主動參與職務相關／跨領域訓練（如考取堆高機、工安證照或受訓優異）並應用於現場' },
+      { code: 'P-7', key: '全月零缺失獎勵', icon: '🏅', defaultPts: 2, desc: '當月個人（或該班組）巡檢完全零缺失紀錄者' },
+      { code: 'P-8', key: '改善提案（具方案計畫）', icon: '💡', defaultPts: 3, desc: '提出具體有效之改善提案（需有方案計畫）並獲採納者' },
+      { code: 'P-9', key: '重大異常應變／攔截事故／緊急救護', icon: '🚨', defaultPts: 5, desc: '發現洩漏或突發災害即時妥善處置避免災損擴大；遇同仁緊急危害即時救護；或即時攔截重大工安／混料／錯閥風險' },
+      { code: 'P-10', key: '重大改善落地成效／連續一季零缺失', icon: '🏆', defaultPts: 5, desc: '①改善方案落實後顯著降本提效或廢棄物再利用；②個人連續 3 個月巡檢完全零缺失（每季結算）' },
     ];
 
     const DEFAULT_OPTIONS = {
@@ -917,9 +917,14 @@
       phrases_strength: [
         '區域 5S 維持優異、工具歸位確實',
         '主動協助司機引導動線順暢',
-        '主動發現潛在設備洩漏/工安隱患並即時排除',
-        '提出有效改善提案並附方案計劃',
-        '表單填寫詳實無缺漏',
+        '落實自主檢查發現設備/工安異常並即時通報改善',
+        '主動支援突發異常應變與跨區協助',
+        '即時勸阻並提報不安全作業行為預防危害',
+        '改進作業方法或推動節能減廢有具體成效',
+        '主動參與訓練考取專業證照並應用於現場',
+        '提出具體有效改善提案並附方案計畫',
+        '重大異常即時應變處置/攔截事故避免災損',
+        '表單填寫詳實零缺漏',
       ],
     };
 
@@ -932,7 +937,7 @@
     let leaderPasswords = {};
     let zeroDefOverrides = {};
     let quickBonusTarget = '';
-    let quickBonusCode = 'A-1';
+    let quickBonusCode = 'P-1';
     let quickBonusKey = '一般優點表揚';
     let leaderName = localStorage.getItem(STORAGE_LEADER_NAME_KEY) || '';
     let leaderPassword = localStorage.getItem(STORAGE_LEADER_PWD_KEY) || '';
@@ -1696,18 +1701,20 @@
       const box = document.getElementById('bonusTypeChips');
       if (!box) return;
       box.innerHTML = STANDARD_BONUS_ITEMS.map(item => {
-        const pts = scoringConfig.bonus_points?.[item.key] ?? 1;
+        const pts = scoringConfig.bonus_points?.[item.key] ?? item.defaultPts ?? 1;
         const active = state.bonusKey === item.key;
+        const ptsCls = pts >= 5 ? 'text-amber-400 font-extrabold' : 'text-emerald-400';
         return `<button type="button" onclick="selectBonusType('${item.key}')" title="${escapeHtml(item.desc)}"
           class="py-2 px-2.5 rounded-xl border text-xs font-semibold text-left transition cursor-pointer ${
             active
               ? 'bg-emerald-600/20 border-emerald-500 text-[var(--text)]'
               : 'surface-sub txt-muted hover:text-[var(--text)] hover:border-emerald-500'
           }">
-          <div class="flex items-center justify-between gap-1">
-            <span>${item.icon} ${escapeHtml(item.key)}</span>
-            <span class="font-mono text-emerald-400">+${pts}</span>
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="truncate"><span class="font-mono text-[10px] opacity-75 mr-1">${item.code}</span>${item.icon} ${escapeHtml(item.key)}</span>
+            <span class="font-mono shrink-0 ${ptsCls}">+${pts}</span>
           </div>
+          <div class="text-[10px] txt-muted font-normal truncate mt-0.5">${escapeHtml(item.desc)}</div>
         </button>`;
       }).join('');
     }
@@ -2395,7 +2402,7 @@
     function resetForm() {
       document.getElementById('description').value = '';
       document.getElementById('targetPerson').value = '';
-      state.itemCode = state.type === 'strength' ? (STANDARD_BONUS_ITEMS.find(x => x.key === state.bonusKey)?.code || 'A-1') : '';
+      state.itemCode = state.type === 'strength' ? (STANDARD_BONUS_ITEMS.find(x => x.key === state.bonusKey)?.code || 'P-1') : '';
       state.personPoints = {};
       state.photos = [];
       renderPhotos();
@@ -3052,7 +3059,7 @@
         ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400">👷 組長</span>'
         : '<span class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400">👤 組員</span>';
       document.getElementById('qbTargetInfo').innerHTML = `<span>加分對象：${escapeHtml(name)}</span>${roleTag}`;
-      selectQuickBonusPreset('A-1', '一般優點表揚');
+      selectQuickBonusPreset('P-1', '一般優點表揚');
       document.getElementById('quickBonusModal').classList.remove('hidden');
     }
 
@@ -3065,12 +3072,12 @@
       quickBonusCode = code;
       quickBonusKey = key;
       const found = STANDARD_BONUS_ITEMS.find(x => x.code === code);
-      const pts = found ? (scoringConfig.bonus_points?.[found.key] ?? 1) : 1;
+      const pts = found ? (scoringConfig.bonus_points?.[found.key] ?? found.defaultPts ?? 1) : 1;
       document.getElementById('qbPointsInput').value = pts;
-      document.getElementById('qbDescInput').value = found ? `${found.key}：${found.desc}` : '';
+      document.getElementById('qbDescInput').value = found ? `${found.code} ${found.key}：${found.desc}` : '';
       const chips = document.getElementById('qbPresetChips');
       chips.innerHTML = [
-        ...STANDARD_BONUS_ITEMS.map(it => ({ code: it.code, key: it.key, label: `${it.icon} ${it.key} (+${scoringConfig.bonus_points?.[it.key] ?? 1})` })),
+        ...STANDARD_BONUS_ITEMS.map(it => ({ code: it.code, key: it.key, label: `${it.code} ${it.icon} ${it.key} (+${scoringConfig.bonus_points?.[it.key] ?? it.defaultPts ?? 1})` })),
         { code: '其他', key: '課長自訂加分', label: '✏️ 自訂加分' },
       ].map(c => {
         const active = quickBonusCode === c.code;
@@ -3113,7 +3120,7 @@
         target_person: quickBonusTarget,
         category: '5S整理整頓',
         severity: '',
-        item_code: quickBonusCode || 'A-1',
+        item_code: quickBonusCode || 'P-1',
         points: pts,
         person_points: { [quickBonusTarget]: pts },
         praise_action: `${quickBonusKey}｜課長快速加分`,
@@ -3373,13 +3380,25 @@
       document.getElementById('cfgSevMedium').value = scoringConfig.deficiency_points['中度'] ?? 3;
       document.getElementById('cfgSevSevere').value = scoringConfig.deficiency_points['嚴重'] ?? 5;
       document.getElementById('cfgSevCritical').value = scoringConfig.deficiency_points['重大紅線'] ?? 10;
-      document.getElementById('cfgBonusGeneral').value = scoringConfig.bonus_points?.['一般優點表揚'] ?? 1;
-      document.getElementById('cfgBonusFix').value = scoringConfig.bonus_points?.['積極異常排除'] ?? 2;
-      document.getElementById('cfgBonusIdea').value = scoringConfig.bonus_points?.['改善提案'] ?? 3;
-      document.getElementById('cfgBonusZero').value = scoringConfig.bonus_points?.['全月零缺失獎勵'] ?? 2;
+      const bonusBox = document.getElementById('cfgBonusInputs');
+      if (bonusBox) {
+        bonusBox.innerHTML = STANDARD_BONUS_ITEMS.map(item => {
+          const val = scoringConfig.bonus_points?.[item.key] ?? item.defaultPts ?? 1;
+          return `<div>
+            <label for="cfgBonus_${item.code}" class="block txt-muted mb-1 truncate" title="${escapeHtml(item.code + ' ' + item.key + '：' + item.desc)}">${item.code} ${item.icon} ${escapeHtml(item.key)}</label>
+            <input id="cfgBonus_${item.code}" data-bonus-key="${escapeHtml(item.key)}" type="number" step="0.5" min="0" value="${val}" class="w-full px-2.5 py-1.5 rounded-lg surface-sub border text-sm font-mono" />
+          </div>`;
+        }).join('');
+      }
     }
 
     async function saveScoringConfigToCloud() {
+      const nextBonusPoints = {};
+      STANDARD_BONUS_ITEMS.forEach(item => {
+        const el = document.getElementById(`cfgBonus_${item.code}`);
+        const raw = el ? Number(el.value) : (scoringConfig.bonus_points?.[item.key] ?? item.defaultPts ?? 1);
+        nextBonusPoints[item.key] = Number.isFinite(raw) ? Math.max(0, raw) : (item.defaultPts ?? 1);
+      });
       scoringConfig = {
         base_points: Number(document.getElementById('cfgBasePoints').value) || 90,
         max_points: Number(document.getElementById('cfgMaxPoints').value) || 0,
@@ -3391,13 +3410,8 @@
           '嚴重': Math.max(0, Number(document.getElementById('cfgSevSevere').value) || 0),
           '重大紅線': Math.max(0, Number(document.getElementById('cfgSevCritical').value) || 0),
         },
-        bonus_points: {
-          '一般優點表揚': Math.max(0, Number(document.getElementById('cfgBonusGeneral').value) || 0),
-          '積極異常排除': Math.max(0, Number(document.getElementById('cfgBonusFix').value) || 0),
-          '改善提案': Math.max(0, Number(document.getElementById('cfgBonusIdea').value) || 0),
-          '全月零缺失獎勵': Math.max(0, Number(document.getElementById('cfgBonusZero').value) || 0),
-        },
-        strength_points: Math.max(0, Number(document.getElementById('cfgBonusGeneral').value) || 1),
+        bonus_points: nextBonusPoints,
+        strength_points: nextBonusPoints['一般優點表揚'] ?? 1,
         auto_zero_deficiency_bonus: Boolean(document.getElementById('chkAutoZeroDef')?.checked),
       };
       try { localStorage.setItem(STORAGE_SCORING_KEY, JSON.stringify(scoringConfig)); } catch {}

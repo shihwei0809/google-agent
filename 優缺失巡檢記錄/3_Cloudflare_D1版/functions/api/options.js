@@ -15,9 +15,14 @@ const DEFAULT_OPTIONS = {
   phrases_strength: [
     '區域 5S 維持優異、工具歸位確實',
     '主動協助司機引導動線順暢',
-    '主動發現潛在設備洩漏/工安隱患並即時排除',
-    '提出有效改善提案並附方案計劃',
-    '表單填寫詳實無缺漏',
+    '落實自主檢查發現設備/工安異常並即時通報改善',
+    '主動支援突發異常應變與跨區協助',
+    '即時勸阻並提報不安全作業行為預防危害',
+    '改進作業方法或推動節能減廢有具體成效',
+    '主動參與訓練考取專業證照並應用於現場',
+    '提出具體有效改善提案並附方案計畫',
+    '重大異常即時應變處置/攔截事故避免災損',
+    '表單填寫詳實零缺漏',
   ],
 };
 
@@ -28,9 +33,15 @@ const DEFAULT_SCORING_CONFIG = {
   deficiency_points: { '輕微': 1, '一般': 2, '中度': 3, '嚴重': 5, '重大紅線': 10 },
   bonus_points: {
     '一般優點表揚': 1,
-    '積極異常排除': 2,
-    '改善提案': 3,
+    '落實自主檢查與異常通報': 2,
+    '主動支援突發／跨區協助': 2,
+    '提報不安全行為（工安預防）': 2,
+    '工作方法改進／節能減廢': 2,
+    '主動學習與專業證照提升': 2,
     '全月零缺失獎勵': 2,
+    '改善提案（具方案計畫）': 3,
+    '重大異常應變／攔截事故／緊急救護': 5,
+    '重大改善落地成效／連續一季零缺失': 5,
   },
   strength_points: 1,
   auto_zero_deficiency_bonus: true,
@@ -316,6 +327,10 @@ export async function onRequestPut({ request, env }) {
         : DEFAULT_SCORING_CONFIG.multi_person_mode;
       const defPts = items.deficiency_points || {};
       const bonPts = items.bonus_points || {};
+      const cleanBonusPoints = {};
+      for (const [k, defVal] of Object.entries(DEFAULT_SCORING_CONFIG.bonus_points)) {
+        cleanBonusPoints[k] = Number.isFinite(Number(bonPts[k])) ? Math.max(0, Number(bonPts[k])) : defVal;
+      }
       payloadToSave = {
         base_points: Number.isFinite(Number(items.base_points)) ? Number(items.base_points) : DEFAULT_SCORING_CONFIG.base_points,
         max_points: Number.isFinite(Number(items.max_points)) ? Number(items.max_points) : DEFAULT_SCORING_CONFIG.max_points,
@@ -327,12 +342,7 @@ export async function onRequestPut({ request, env }) {
           '嚴重': Number.isFinite(Number(defPts['嚴重'])) ? Math.max(0, Number(defPts['嚴重'])) : 5,
           '重大紅線': Number.isFinite(Number(defPts['重大紅線'])) ? Math.max(0, Number(defPts['重大紅線'])) : 10,
         },
-        bonus_points: {
-          '一般優點表揚': Number.isFinite(Number(bonPts['一般優點表揚'])) ? Math.max(0, Number(bonPts['一般優點表揚'])) : 1,
-          '積極異常排除': Number.isFinite(Number(bonPts['積極異常排除'])) ? Math.max(0, Number(bonPts['積極異常排除'])) : 2,
-          '改善提案': Number.isFinite(Number(bonPts['改善提案'])) ? Math.max(0, Number(bonPts['改善提案'])) : 3,
-          '全月零缺失獎勵': Number.isFinite(Number(bonPts['全月零缺失獎勵'])) ? Math.max(0, Number(bonPts['全月零缺失獎勵'])) : 2,
-        },
+        bonus_points: cleanBonusPoints,
         strength_points: Number.isFinite(Number(items.strength_points)) ? Math.max(0, Number(items.strength_points)) : 1,
         auto_zero_deficiency_bonus: items.auto_zero_deficiency_bonus !== false,
       };
