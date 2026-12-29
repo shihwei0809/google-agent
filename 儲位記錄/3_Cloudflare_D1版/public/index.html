@@ -481,7 +481,7 @@
       <div class="brand">
         <img src="/icons/icon-192.png" alt="Logo" />
         <span>倉儲儲位 PWA</span>
-        <span id="appVersionBadge" style="font-size:11px;font-weight:700;background:rgba(255,255,255,0.18);color:#e2e8f0;padding:2px 7px;border-radius:999px;letter-spacing:0.3px;">v1.0.34</span>
+        <span id="appVersionBadge" style="font-size:11px;font-weight:700;background:rgba(255,255,255,0.18);color:#e2e8f0;padding:2px 7px;border-radius:999px;letter-spacing:0.3px;">v1.0.35</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
         <button id="btnRackGas" type="button" style="font-size:12px;background:rgba(255,255,255,0.16);color:#fff;border:1px solid rgba(255,255,255,0.28);padding:4px 9px;border-radius:999px;cursor:pointer;font-weight:600;" title="Google 試算表雙向備份設定">☁️ Google備份</button>
@@ -500,7 +500,7 @@
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
         <img src="/icons/icon-192.png" alt="Logo" style="width:48px;height:48px;border-radius:12px;" />
         <div>
-          <h3 style="margin:0;font-size:19px;">倉儲儲位系統登入 <span style="font-size:11px;font-weight:700;color:var(--teal-dark);background:#ccfbf1;padding:2px 7px;border-radius:999px;vertical-align:middle;">v1.0.34</span></h3>
+          <h3 style="margin:0;font-size:19px;">倉儲儲位系統登入 <span style="font-size:11px;font-weight:700;color:var(--teal-dark);background:#ccfbf1;padding:2px 7px;border-radius:999px;vertical-align:middle;">v1.0.35</span></h3>
           <div style="font-size:12px;color:var(--muted);">請登入人員帳號以進行儲位作業</div>
         </div>
       </div>
@@ -829,7 +829,7 @@
         </div>
       </div>
 
-      <div class="card" style="border-top:4px solid var(--red);">
+      <div id="agingStatsCard" class="card" style="border-top:4px solid var(--red);">
         <div class="card-title" style="flex-wrap:wrap;gap:8px;">
           <span>⏱️ 儲位批號放置時間與久置警示 <span id="agingRuleLabel" style="font-size:12px;font-weight:600;color:var(--muted);">(🟡 ≥45天 / 🔴 ≥60天)</span></span>
           <button type="button" id="btnExportAgingCsv" class="pill" style="background:var(--navy);color:#fff;border-color:var(--navy);padding:5px 12px;">📥 匯出久置CSV</button>
@@ -1028,6 +1028,10 @@
             <label>久置紅燈警示天數（黃燈自動為 紅燈 - 15 天）</label>
             <input id="cfgAlertDaysInput" type="number" min="16" max="3650" value="60" />
             <div id="cfgAlertPreview" style="font-size:11px;color:var(--muted);margin-top:3px;">目前規則：🟡 黃燈 ≥ 45 天 ｜ 🔴 紅燈 ≥ 60 天</div>
+            <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;font-weight:700;cursor:pointer;color:var(--navy);">
+              <input id="cfgShowAgingToggle" type="checkbox" checked style="width:auto;margin:0;" />
+              <span>顯示放置天數與久置預警（稽核時可取消勾選隱藏）</span>
+            </label>
           </div>
         </div>
         <div style="display:grid;grid-template-columns:1.2fr 1fr 0.8fr auto;gap:6px;margin-bottom:8px;">
@@ -1386,6 +1390,7 @@
         rzSel.value = d.zones[0];
       }
 
+      applyAgingVisibilityUI();
       updateFilteredLots();
       renderLocGrid();
       renderGlobalSearch();
@@ -1394,7 +1399,34 @@
       renderAgingStats();
     }
 
+    function isAgingVisible() {
+      return state.whData?.show_aging !== false;
+    }
+
+    function applyAgingVisibilityUI() {
+      const visible = isAgingVisible();
+      const agingPill = document.querySelector('.pill[data-filter="aging"]');
+      if (agingPill) {
+        agingPill.style.display = visible ? '' : 'none';
+      }
+      if (!visible && state.filterMode === 'aging') {
+        state.filterMode = 'all';
+        document.querySelectorAll('.pill[data-filter]').forEach(p => {
+          p.classList.toggle('active', p.dataset.filter === 'all');
+        });
+      }
+      const agingCard = document.getElementById('agingStatsCard');
+      if (agingCard) {
+        agingCard.style.display = visible ? '' : 'none';
+      }
+      const agingBar = document.getElementById('dashAgingSummary');
+      if (agingBar && !visible) {
+        agingBar.style.display = 'none';
+      }
+    }
+
     function formatAgeBadge(days, level, showOk = false) {
+      if (!isAgingVisible()) return '';
       if (level === 'danger') return `<span class="age-badge age-badge-danger">🔴 ${days}天</span>`;
       if (level === 'warning') return `<span class="age-badge age-badge-warning">🟡 ${days}天</span>`;
       if (showOk && level === 'ok') return `<span class="age-badge age-badge-ok">${days}天</span>`;
@@ -1412,7 +1444,9 @@
       if (!dash) return;
       const aging = state.whData.aging_summary;
       const agingBar = document.getElementById('dashAgingSummary');
-      if (aging && agingBar) {
+      if (agingBar && !isAgingVisible()) {
+        agingBar.style.display = 'none';
+      } else if (aging && agingBar) {
         agingBar.style.display = 'flex';
         const hasAlert = (aging.danger_count || 0) > 0 || (aging.warning_count || 0) > 0;
         agingBar.style.background = aging.danger_count > 0 ? '#fef2f2' : (aging.warning_count > 0 ? '#fffbeb' : '#f0fdf4');
@@ -1510,10 +1544,14 @@
               continue;
             }
             const isHold = (loc.note || '').toUpperCase().includes('HOLD') || (loc.item_name || '').includes('HOLD');
-            const ageCls = loc.age_level === 'danger' ? 'age-danger' : (loc.age_level === 'warning' ? 'age-warning' : '');
+            const showAge = isAgingVisible();
+            const ageCls = showAge ? (loc.age_level === 'danger' ? 'age-danger' : (loc.age_level === 'warning' ? 'age-warning' : '')) : '';
             const cls = `${loc.occupied ? 'has-item' : ''} ${isHold ? 'is-hold' : ''} ${ageCls}`;
             const ageBadge = loc.occupied ? formatAgeBadge(loc.max_age_days, loc.age_level, false) : '';
-            html += `<td class="${cls}" onclick="jumpToLoc('${loc.location}')" title="${loc.occupied ? `${loc.location} | ${loc.item_name} | 放置 ${loc.max_age_days} 天 (${loc.oldest_date})` : loc.location}">
+            const cellTitle = loc.occupied
+              ? (showAge ? `${loc.location} | ${loc.item_name} | 放置 ${loc.max_age_days} 天 (${loc.oldest_date})` : `${loc.location} | ${loc.item_name}`)
+              : loc.location;
+            html += `<td class="${cls}" onclick="jumpToLoc('${loc.location}')" title="${cellTitle}">
               <div class="rack-cell-loc"><span>${loc.location}</span>${ageBadge}</div>
               <div class="rack-cell-name">${loc.item_name || '&nbsp;'}</div>
               <div class="rack-cell-lot">${loc.lot_no || '&nbsp;'}</div>
@@ -1531,10 +1569,14 @@
         zoneLocs.forEach((loc, idx) => {
           if (idx > 0 && idx % 6 === 0) html += '</tr><tr>';
           const isHold = (loc.note || '').toUpperCase().includes('HOLD') || (loc.item_name || '').includes('HOLD');
-          const ageCls = loc.age_level === 'danger' ? 'age-danger' : (loc.age_level === 'warning' ? 'age-warning' : '');
+          const showAge = isAgingVisible();
+          const ageCls = showAge ? (loc.age_level === 'danger' ? 'age-danger' : (loc.age_level === 'warning' ? 'age-warning' : '')) : '';
           const cls = `${loc.occupied ? 'has-item' : ''} ${isHold ? 'is-hold' : ''} ${ageCls}`;
           const ageBadge = loc.occupied ? formatAgeBadge(loc.max_age_days, loc.age_level, false) : '';
-          html += `<td class="${cls}" onclick="jumpToLoc('${loc.location}')" title="${loc.occupied ? `${loc.location} | ${loc.item_name} | 放置 ${loc.max_age_days} 天 (${loc.oldest_date})` : loc.location}">
+          const cellTitle = loc.occupied
+            ? (showAge ? `${loc.location} | ${loc.item_name} | 放置 ${loc.max_age_days} 天 (${loc.oldest_date})` : `${loc.location} | ${loc.item_name}`)
+            : loc.location;
+          html += `<td class="${cls}" onclick="jumpToLoc('${loc.location}')" title="${cellTitle}">
             <div class="rack-cell-loc"><span>${loc.location}</span>${ageBadge}</div>
             <div class="rack-cell-name">${loc.item_name || '&nbsp;'}</div>
             <div class="rack-cell-lot">${loc.lot_no || '&nbsp;'}</div>
@@ -2304,9 +2346,10 @@
       }).slice(0, 120);
 
       const grid = document.getElementById('locGrid');
+      const showAge = isAgingVisible();
       grid.innerHTML = filtered.map(loc => {
         const isSel = state.selectedLoc && state.selectedLoc.location === loc.location;
-        const ageCls = (!isSel && loc.age_level === 'danger') ? 'age-danger' : ((!isSel && loc.age_level === 'warning') ? 'age-warning' : '');
+        const ageCls = (showAge && !isSel && loc.age_level === 'danger') ? 'age-danger' : ((showAge && !isSel && loc.age_level === 'warning') ? 'age-warning' : '');
         const cls = `loc-chip ${loc.occupied ? 'occupied' : ''} ${ageCls} ${isSel ? 'selected' : ''}`;
         if (!loc.occupied) {
           return `<div class="${cls}" data-loc="${loc.location}">
@@ -2316,7 +2359,10 @@
         }
         const lotDisplay = (loc.lot_no || '(無批號)').replace(/\n/g, ' / ');
         const ageBadge = formatAgeBadge(loc.max_age_days, loc.age_level, false);
-        return `<div class="${cls}" data-loc="${loc.location}" title="${loc.item_name} | ${lotDisplay} | ${loc.qty} | 放置 ${loc.max_age_days || 0} 天">
+        const chipTitle = showAge
+          ? `${loc.item_name} | ${lotDisplay} | ${loc.qty} | 放置 ${loc.max_age_days || 0} 天`
+          : `${loc.item_name} | ${lotDisplay} | ${loc.qty}`;
+        return `<div class="${cls}" data-loc="${loc.location}" title="${chipTitle}">
           <div class="code-row">
             <span class="code">${loc.location}</span>
             <span style="display:flex;align-items:center;gap:3px;">${ageBadge}<span class="qty-pill">${loc.qty}</span></span>
@@ -2352,7 +2398,7 @@
       badge.textContent = `${loc.zone} · ${loc.location}`;
       btn.disabled = false;
       box.style.display = 'block';
-      const lotAgesHtml = (loc.occupied && Array.isArray(loc.lot_ages) && loc.lot_ages.length)
+      const lotAgesHtml = (isAgingVisible() && loc.occupied && Array.isArray(loc.lot_ages) && loc.lot_ages.length)
         ? `<div class="row-kv" style="flex-direction:column;gap:3px;margin-top:4px;padding-top:4px;border-top:1px dashed #cbd5e1;">
             <span>放置天數明細：</span>
             ${loc.lot_ages.map(la => `
@@ -2696,6 +2742,8 @@
     }
 
     function renderAgingStats() {
+      applyAgingVisibilityUI();
+      if (!isAgingVisible()) return;
       const d = state.whData;
       if (!d) return;
       const alertDays = Number(d.alert_days || 60);
@@ -3406,6 +3454,8 @@
         currentCfgItems = cfg.items || [];
         document.getElementById('cfgPackagesInput').value = (cfg.packages || []).join(', ');
         document.getElementById('cfgAlertDaysInput').value = cfg.alert_days || 60;
+        const toggleEl = document.getElementById('cfgShowAgingToggle');
+        if (toggleEl) toggleEl.checked = cfg.show_aging !== false;
         updateCfgAlertPreview();
         renderCfgTable();
       } catch (e) {
@@ -3419,6 +3469,8 @@
           }));
           document.getElementById('cfgPackagesInput').value = (state.whData.packages || []).join(', ');
           document.getElementById('cfgAlertDaysInput').value = state.whData.alert_days || 60;
+          const toggleEl = document.getElementById('cfgShowAgingToggle');
+          if (toggleEl) toggleEl.checked = state.whData.show_aging !== false;
           updateCfgAlertPreview();
           renderCfgTable();
           showToast('⚠️ 偵測到後端為舊版，請重啟 啟動PWA儲位系統.bat 以儲存設定', 4000);
@@ -3464,12 +3516,13 @@
       const pkgs = document.getElementById('cfgPackagesInput').value
         .split(/[,，、]+/).map(s => s.trim()).filter(Boolean);
       const alertDays = Math.max(16, Math.min(3650, parseInt(document.getElementById('cfgAlertDaysInput').value, 10) || 60));
+      const showAging = document.getElementById('cfgShowAgingToggle') ? document.getElementById('cfgShowAgingToggle').checked : true;
       document.getElementById('cfgAlertDaysInput').value = alertDays;
       updateCfgAlertPreview();
       const res = await fetch(`/api/warehouse/${state.whId}/settings`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: currentCfgItems, packages: pkgs, alert_days: alertDays })
+        body: JSON.stringify({ items: currentCfgItems, packages: pkgs, alert_days: alertDays, show_aging: showAging })
       });
       const out = await res.json();
       if (res.ok) {

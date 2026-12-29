@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS warehouse_settings (
   items_json TEXT NOT NULL DEFAULT '[]',
   packages_json TEXT NOT NULL DEFAULT '[]',
   alert_days INTEGER NOT NULL DEFAULT 60,
+  show_aging INTEGER NOT NULL DEFAULT 1,
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

@@ -252,6 +252,13 @@
         </div>
         <div class="space-y-2 text-xs">
           <div class="flex items-center justify-between">
+            <span class="font-semibold text-[var(--muted-foreground)]">⚙️ 各泵浦／馬達「作業壓力 (Kg/cm²)」個別上下限（選取該泵浦時現場自動套用，列印時隱藏）</span>
+            <button type="button" onclick="addMasterPumpLimitRow()" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-semibold hover:opacity-80">+ 新增泵浦上下限</button>
+          </div>
+          <div id="opt-pump-limits-list" class="space-y-1.5 max-h-[220px] overflow-y-auto pr-1"></div>
+        </div>
+        <div class="space-y-2 text-xs">
+          <div class="flex items-center justify-between">
             <span class="font-semibold text-[var(--muted-foreground)]">🧪 常用料品名稱與對應比重（SG）</span>
             <button type="button" onclick="addMasterMaterialRow()" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-semibold hover:opacity-80">+ 新增料品</button>
           </div>

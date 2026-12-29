@@ -20,6 +20,12 @@ const LS_KEYS = {
 const DEFAULT_MASTER_OPTIONS = {
   tanks: ['T-101', 'T-102', 'T-103', 'T-201', 'T-202'],
   pumps: ['P-101A', 'P-101B', 'P-102A', 'P-102B'],
+  pumpLimits: [
+    { code: 'P-101A', name: '1號入料泵浦 A', min: 1.0, max: 4.0 },
+    { code: 'P-101B', name: '1號入料泵浦 B', min: 1.0, max: 4.0 },
+    { code: 'P-102A', name: '2號高壓泵浦 A', min: 2.0, max: 6.5 },
+    { code: 'P-102B', name: '2號備用泵浦 B', min: 0.5, max: 2.5 }
+  ],
   materials: [
     { name: '異丙醇 (IPA)', sg: '0.79' },
     { name: '醋酸 (GAA)', sg: '1.05' },
@@ -202,6 +208,7 @@ async function syncCloudData(silent = true, force = false) {
       masterOptions = {
         tanks: Array.isArray(oRes.options.tanks) ? oRes.options.tanks : masterOptions.tanks,
         pumps: Array.isArray(oRes.options.pumps) ? oRes.options.pumps : masterOptions.pumps,
+        pumpLimits: Array.isArray(oRes.options.pumpLimits) ? oRes.options.pumpLimits : masterOptions.pumpLimits,
         materials: Array.isArray(oRes.options.materials) ? oRes.options.materials : masterOptions.materials
       };
     }
@@ -268,6 +275,7 @@ async function bootData() {
       masterOptions = {
         tanks: Array.isArray(cachedOpts.tanks) ? cachedOpts.tanks : DEFAULT_MASTER_OPTIONS.tanks,
         pumps: Array.isArray(cachedOpts.pumps) ? cachedOpts.pumps : DEFAULT_MASTER_OPTIONS.pumps,
+        pumpLimits: Array.isArray(cachedOpts.pumpLimits) ? cachedOpts.pumpLimits : JSON.parse(JSON.stringify(DEFAULT_MASTER_OPTIONS.pumpLimits)),
         materials: Array.isArray(cachedOpts.materials) ? cachedOpts.materials : DEFAULT_MASTER_OPTIONS.materials
       };
     }
@@ -317,6 +325,7 @@ async function bootData() {
         masterOptions = {
           tanks: Array.isArray(oRes.options.tanks) ? oRes.options.tanks : masterOptions.tanks,
           pumps: Array.isArray(oRes.options.pumps) ? oRes.options.pumps : masterOptions.pumps,
+          pumpLimits: Array.isArray(oRes.options.pumpLimits) ? oRes.options.pumpLimits : masterOptions.pumpLimits,
           materials: Array.isArray(oRes.options.materials) ? oRes.options.materials : masterOptions.materials
         };
       }
@@ -984,14 +993,108 @@ function openTemplateEditor(tplId) {
 }
 
 // -------------------- TAB 1: DYNAMIC CHECKLIST ENGINE --------------------
+function isNumericItemMode(it) {
+  return it && (it.mode === 'yn_num' || it.mode === 'num_only' || it.mode === 'num');
+}
+
+function isPumpPressureItem(it) {
+  if (!it || !isNumericItemMode(it)) return false;
+  if (it.pumpRelated) return true;
+  const n = String(it.name || '');
+  return /pump|泵浦|馬達/i.test(n) && n.includes('壓力');
+}
+
+function toOptionalNum(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  const n = parseFloat(v);
+  return isNaN(n) ? null : n;
+}
+
+function getEffectiveNumericLimit(it, pumpNo) {
+  const targetPump = String(pumpNo !== undefined ? pumpNo : (currentMeta.pumpNo || '')).trim();
+  if (isPumpPressureItem(it) && targetPump && targetPump !== '＼') {
+    const list = masterOptions.pumpLimits || [];
+    const key = targetPump.toLowerCase();
+    const matched = list.find(p => p && String(p.code || '').trim().toLowerCase() === key);
+    if (matched) {
+      const min = toOptionalNum(matched.min);
+      const max = toOptionalNum(matched.max);
+      if (min !== null || max !== null) {
+        return { min, max, isCustom: true, sourceLabel: `${matched.code} 專屬` };
+      }
+    }
+  }
+  return {
+    min: toOptionalNum(it?.minOk),
+    max: toOptionalNum(it?.maxOk),
+    isCustom: false,
+    sourceLabel: ''
+  };
+}
+
+function isNumericOutOfRange(val, lim) {
+  if (val === '' || val === null || val === undefined || val === '＼') return false;
+  const n = parseFloat(val);
+  if (isNaN(n)) return false;
+  if (lim.min !== null && n < lim.min) return true;
+  if (lim.max !== null && n > lim.max) return true;
+  return false;
+}
+
+function formatLimitRangeText(lim, unit) {
+  const u = unit ? ` ${unit}` : '';
+  if (lim.min !== null && lim.max !== null) return `${lim.min} ~ ${lim.max}${u}`;
+  if (lim.max !== null) return `≤ ${lim.max}${u}`;
+  if (lim.min !== null) return `≥ ${lim.min}${u}`;
+  return '';
+}
+
+function formatLimitBadgeHtml(it, pumpNo) {
+  if (!isNumericItemMode(it)) return '';
+  const lim = getEffectiveNumericLimit(it, pumpNo);
+  const rangeText = formatLimitRangeText(lim, it.unit || '');
+  if (!rangeText) return `<span id="limit-badge-${it.id}" class="hidden print:hidden"></span>`;
+  const cls = lim.isCustom
+    ? 'border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-blue-400'
+    : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]';
+  const prefix = lim.isCustom ? `${lim.sourceLabel}・` : '標準：';
+  return `<span id="limit-badge-${it.id}" class="print:hidden inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-mono tabular-nums whitespace-nowrap ${cls}" title="僅供現場填寫輔助，列印與匯出表單時不會顯示">${prefix}${rangeText}</span>`;
+}
+
+function onPumpNoInput(val) {
+  currentMeta.pumpNo = val;
+  const tpl = getLatestTemplate(activeGroupKey);
+  if (!tpl) return;
+  (tpl.items || []).filter(isPumpPressureItem).forEach(it => {
+    const badge = document.getElementById('limit-badge-' + it.id);
+    if (badge) {
+      badge.outerHTML = formatLimitBadgeHtml(it, val);
+    }
+    const a = currentAnswers[it.id];
+    if (a && a.num !== '' && a.num !== undefined && a.num !== '＼') {
+      const lim = getEffectiveNumericLimit(it, val);
+      if (lim.min !== null || lim.max !== null) {
+        const out = isNumericOutOfRange(a.num, lim);
+        if (tpl.layoutType === 'single_stage' && it.mode === 'yn_num') {
+          currentAnswers[it.id].choice = out ? '否' : '是';
+        } else if (tpl.layoutType === 'dual_compare' && it.mode === 'yn_num') {
+          currentAnswers[it.id].right = out ? '否' : '是';
+        }
+      }
+    }
+    syncRowState(it.id);
+  });
+}
+
 function isItemFail(tpl, it, a) {
   if (!a) return false;
+  const lim = getEffectiveNumericLimit(it);
   if (tpl.layoutType === 'single_stage') {
     if (a.choice === '＼') return false;
     const normal = it.normalChoice || '是';
     const abnormal = normal === '是' ? '否' : '是';
     if (it.mode !== 'num_only' && a.choice === abnormal) return true;
-    if (it.maxOk && a.num !== '' && !isNaN(parseFloat(a.num)) && parseFloat(a.num) > it.maxOk) return true;
+    if (isNumericOutOfRange(a.num, lim)) return true;
     return false;
   }
   if (tpl.layoutType === 'dual_compare') {
@@ -1001,22 +1104,14 @@ function isItemFail(tpl, it, a) {
       if (!it.leftDisabled && a.left === abnormal) return true;
       if (a.right === abnormal) return true;
     }
-    if (it.maxOk && a.num !== '' && !isNaN(parseFloat(a.num)) && parseFloat(a.num) > it.maxOk) return true;
+    if (isNumericOutOfRange(a.num, lim)) return true;
     return false;
   }
   if (tpl.layoutType === 'before_after') {
     if (a.before === 'X' || a.after === 'X') return true;
     if (it.mode === 'num') {
-      const checkNum = v => {
-        if (v === '' || v === undefined) return false;
-        const n = parseFloat(v);
-        if (isNaN(n)) return false;
-        if (it.maxOk !== undefined && n > it.maxOk) return true;
-        if (it.minOk !== undefined && n < it.minOk) return true;
-        return false;
-      };
-      if (!it.beforeDisabled && checkNum(a.before)) return true;
-      if (checkNum(a.after)) return true;
+      if (!it.beforeDisabled && isNumericOutOfRange(a.before, lim)) return true;
+      if (isNumericOutOfRange(a.after, lim)) return true;
     }
     return false;
   }
@@ -1151,7 +1246,12 @@ function renderCheckTab() {
   }
 
   const dlTanks = `<datalist id="dl-tanks">${(masterOptions.tanks || []).map(v => `<option value="${v.replace(/"/g, '&quot;')}"></option>`).join('')}</datalist>`;
-  const dlPumps = `<datalist id="dl-pumps">${(masterOptions.pumps || []).map(v => `<option value="${v.replace(/"/g, '&quot;')}"></option>`).join('')}</datalist>`;
+  const pumpCodeSet = new Set([...(masterOptions.pumps || []), ...(masterOptions.pumpLimits || []).map(p => p.code).filter(Boolean)]);
+  const dlPumps = `<datalist id="dl-pumps">${Array.from(pumpCodeSet).map(v => {
+    const pl = (masterOptions.pumpLimits || []).find(p => p && String(p.code || '').trim().toLowerCase() === String(v).trim().toLowerCase());
+    const label = pl ? `${pl.name ? pl.name + ' ' : ''}${formatLimitRangeText({ min: toOptionalNum(pl.min), max: toOptionalNum(pl.max) }, 'Kg/cm²')}`.trim() : '';
+    return `<option value="${String(v).replace(/"/g, '&quot;')}">${label.replace(/"/g, '&quot;')}</option>`;
+  }).join('')}</datalist>`;
   const dlMaterials = `<datalist id="dl-materials">${(masterOptions.materials || []).map(m => `<option value="${(m.name || '').replace(/"/g, '&quot;')}">${m.sg ? '比重 ' + m.sg : ''}</option>`).join('')}</datalist>`;
 
   if (tpl.layoutType === 'single_stage') {
@@ -1163,7 +1263,7 @@ function renderCheckTab() {
       <label class="space-y-1">
         <span class="text-[var(--muted-foreground)] block font-semibold">卸貨泵浦編號</span>
         <div class="flex gap-1.5">
-          <input id="m-pump" list="dl-pumps" value="${currentMeta.pumpNo || ''}" placeholder="點選或輸入泵浦編號" oninput="currentMeta.pumpNo=this.value" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] font-mono" />
+          <input id="m-pump" list="dl-pumps" value="${currentMeta.pumpNo || ''}" placeholder="點選或輸入泵浦編號" oninput="onPumpNoInput(this.value)" onchange="onPumpNoInput(this.value)" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] font-mono" />
           <button type="button" onclick="setPumpNA()" class="shrink-0 px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] hover:opacity-80 font-semibold text-[11px]">＼ 無此項</button>
         </div>
       </label>
@@ -1453,13 +1553,14 @@ function renderSingleRow(tpl, it, idx) {
   const isNumNA = a.num === '＼';
   const numDisabled = (it.mode === 'num_only' && isNA) || (it.mode === 'yn_num' && isNumNA);
   const numHtml = (it.mode === 'yn_num' || it.mode === 'num_only') ? `
-    <div class="flex items-center gap-1">
+    <div class="flex flex-wrap items-center gap-1.5">
       <input id="num-${it.id}" type="number" step="0.1" value="${isNumNA ? '' : a.num}" placeholder="${isNumNA ? '不適用' : '實測值'}"
         ${numDisabled ? 'disabled' : ''}
         oninput="onSingleNum('${it.id}', this.value)"
         class="w-20 px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-mono text-xs ${numDisabled ? 'opacity-50 cursor-not-allowed' : ''}" />
       <span class="text-[11px] text-[var(--muted-foreground)]">${it.unit || ''}</span>
-      ${it.mode === 'yn_num' ? `<button id="numna-${it.id}" type="button" onclick="onToggleNumNA('${it.id}')" title="如使用接地系統無法測量數值，可點此標記數值不適用（不影響右側是/否判定）" class="px-2 py-1 rounded border text-[11px] font-bold ${isNumNA ? 'border-slate-500 bg-slate-600 text-white' : 'border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]'}">數值不適用</button>` : ''}
+      ${formatLimitBadgeHtml(it)}
+      ${it.mode === 'yn_num' ? `<button id="numna-${it.id}" type="button" onclick="onToggleNumNA('${it.id}')" title="如使用接地系統無法測量數值，可點此標記數值不適用（不影響右側是/否判定）" class="print:hidden px-2 py-1 rounded border text-[11px] font-bold ${isNumNA ? 'border-slate-500 bg-slate-600 text-white' : 'border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]'}">數值不適用</button>` : ''}
     </div>` : '';
   const singleOpts = it.mode === 'num_only'
     ? (it.allowNA ? ['＼'] : [])
@@ -1519,7 +1620,7 @@ function renderDualRow(tpl, it) {
         if (act && o === '無此項') cls = 'border-slate-500 bg-slate-600 text-white';
         return `<button type="button" data-opt="${o}" onclick="onDualChoice('${it.id}','${side}','${o}')" class="px-2 py-1 rounded border text-[11px] font-bold ${cls}">${o}</button>`;
       }).join('')}
-      ${side === 'right' && it.mode === 'yn_num' ? `<input id="num-${it.id}" type="number" step="0.1" value="${a.num === '＼' ? '' : (a.num || '')}" placeholder="${a.num === '＼' ? '不適用' : it.unit}" ${a.num === '＼' ? 'disabled' : ''} oninput="onDualNum('${it.id}', this.value)" class="w-16 px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-xs ${a.num === '＼' ? 'opacity-50 cursor-not-allowed' : ''}" /><button id="numna-${it.id}" type="button" onclick="onToggleNumNA('${it.id}')" class="px-1.5 py-0.5 rounded border text-[10px] font-bold whitespace-nowrap ${a.num === '＼' ? 'border-slate-500 bg-slate-600 text-white' : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]'}">數值不適用</button>` : ''}
+      ${side === 'right' && it.mode === 'yn_num' ? `<input id="num-${it.id}" type="number" step="0.1" value="${a.num === '＼' ? '' : (a.num || '')}" placeholder="${a.num === '＼' ? '不適用' : it.unit}" ${a.num === '＼' ? 'disabled' : ''} oninput="onDualNum('${it.id}', this.value)" class="w-16 px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-xs ${a.num === '＼' ? 'opacity-50 cursor-not-allowed' : ''}" />${formatLimitBadgeHtml(it)}<button id="numna-${it.id}" type="button" onclick="onToggleNumNA('${it.id}')" class="print:hidden px-1.5 py-0.5 rounded border text-[10px] font-bold whitespace-nowrap ${a.num === '＼' ? 'border-slate-500 bg-slate-600 text-white' : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]'}">數值不適用</button>` : ''}
     </div>`;
   };
 
@@ -1558,7 +1659,7 @@ function renderBeforeAfterRow(tpl, it) {
   return `
     <div id="row-${it.id}" class="p-2.5 rounded-lg border transition ${fail ? 'border-red-500/60 bg-red-500/5' : 'border-[var(--border)] bg-[var(--background)]'}">
       <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs">
-        <div class="sm:col-span-5 font-medium">${it.name} <span class="text-[11px] text-[var(--muted-foreground)]">[${it.stateLabel}]</span></div>
+        <div class="sm:col-span-5 font-medium flex flex-wrap items-center gap-1.5"><span>${it.name} <span class="text-[11px] text-[var(--muted-foreground)]">[${it.stateLabel}]</span></span>${it.mode === 'num' ? formatLimitBadgeHtml(it) : ''}</div>
         <div class="sm:col-span-2 flex items-center gap-1"><span class="sm:hidden text-[11px]">前:</span>${mkPhase('before', it.beforeDisabled)}</div>
         <div class="sm:col-span-2 flex items-center gap-1"><span class="sm:hidden text-[11px]">後:</span>${mkPhase('after', false)}</div>
         <div class="sm:col-span-3"><input value="${a.note || ''}" placeholder="備註" oninput="currentAnswers['${it.id}'].note=this.value; validateCheckForm();" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-xs" /></div>
@@ -1662,9 +1763,10 @@ function onSingleNum(id, val) {
     currentAnswers[id].choice = '';
   }
   currentAnswers[id].num = val;
-  if (val !== '' && it.maxOk) {
+  const lim = getEffectiveNumericLimit(it);
+  if (val !== '' && (lim.min !== null || lim.max !== null)) {
     const n = parseFloat(val);
-    if (!isNaN(n)) currentAnswers[id].choice = n <= it.maxOk ? '是' : '否';
+    if (!isNaN(n)) currentAnswers[id].choice = isNumericOutOfRange(n, lim) ? '否' : '是';
   }
   syncRowState(id);
 }
@@ -1673,9 +1775,10 @@ function onDualNum(id, val) {
   const tpl = getLatestTemplate(activeGroupKey);
   const it = tpl.items.find(x => x.id === id);
   currentAnswers[id].num = val;
-  if (val !== '' && it.maxOk) {
+  const lim = getEffectiveNumericLimit(it);
+  if (val !== '' && (lim.min !== null || lim.max !== null)) {
     const n = parseFloat(val);
-    if (!isNaN(n)) currentAnswers[id].right = n <= it.maxOk ? '是' : '否';
+    if (!isNaN(n)) currentAnswers[id].right = isNumericOutOfRange(n, lim) ? '否' : '是';
   }
   syncRowState(id);
 }
@@ -1812,9 +1915,10 @@ async function submitChecklist() {
     selectedReviewId = rec.id;
     updateBadges();
     showToast(`已送出 ${rec.id}（鎖定版面 ${tpl.formCode}），已通知主管補簽`, '✅');
-    // 現場人員無權進主管頁，送出後導向匯出預覽或回大廳
+    selectedExportId = rec.id;
+    // 現場人員無權進主管頁，送出後直接返回檢點大廳（方便接續檢點，不跳去匯出頁）
     if (hasAccess('review')) switchTab('review');
-    else openExport(rec.id);
+    else switchTab('lobby');
   } else {
     offlineQueue.push(rec);
     saveLocal();
@@ -2325,6 +2429,7 @@ function renderMasterOptionsEditor() {
   const tEl = document.getElementById('opt-tanks');
   const pEl = document.getElementById('opt-pumps');
   const mBox = document.getElementById('opt-materials-list');
+  const plBox = document.getElementById('opt-pump-limits-list');
   if (!tEl || !pEl || !mBox) return;
   tEl.value = (masterOptions.tanks || []).join(', ');
   pEl.value = (masterOptions.pumps || []).join(', ');
@@ -2339,6 +2444,49 @@ function renderMasterOptionsEditor() {
       <button type="button" onclick="removeMasterMaterialRow(${idx})" class="px-1.5 py-1 text-red-500 font-bold">✕</button>
     </div>
   `).join('');
+
+  if (plBox) {
+    const list = masterOptions.pumpLimits || [];
+    plBox.innerHTML = list.length ? list.map((p, idx) => `
+      <div class="grid grid-cols-12 items-center gap-1.5 p-1.5 rounded border border-[var(--border)] bg-[var(--background)]">
+        <input value="${String(p.code || '').replace(/"/g, '&quot;')}" placeholder="編號 (如 P-101A)"
+          onchange="updateMasterPumpLimit(${idx}, 'code', this.value)"
+          class="col-span-3 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-xs" />
+        <input value="${String(p.name || '').replace(/"/g, '&quot;')}" placeholder="設備名稱（選填）"
+          onchange="updateMasterPumpLimit(${idx}, 'name', this.value)"
+          class="col-span-4 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-xs" />
+        <input type="number" step="0.1" value="${p.min ?? ''}" placeholder="下限"
+          onchange="updateMasterPumpLimit(${idx}, 'min', this.value)"
+          class="col-span-2 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-xs" />
+        <input type="number" step="0.1" value="${p.max ?? ''}" placeholder="上限"
+          onchange="updateMasterPumpLimit(${idx}, 'max', this.value)"
+          class="col-span-2 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-xs" />
+        <button type="button" onclick="removeMasterPumpLimitRow(${idx})" class="col-span-1 px-1 py-1 text-red-500 font-bold text-center">✕</button>
+      </div>
+    `).join('') : `<div class="text-[11px] text-[var(--muted-foreground)] p-2 rounded border border-dashed border-[var(--border)]">尚未設定個別泵浦／馬達作業壓力上下限，點擊右上角「+ 新增泵浦上下限」開始建立。</div>`;
+  }
+}
+
+function addMasterPumpLimitRow() {
+  masterOptions.pumpLimits = masterOptions.pumpLimits || [];
+  masterOptions.pumpLimits.push({ code: '', name: '', min: '', max: '' });
+  renderMasterOptionsEditor();
+}
+
+function removeMasterPumpLimitRow(idx) {
+  masterOptions.pumpLimits = masterOptions.pumpLimits || [];
+  masterOptions.pumpLimits.splice(idx, 1);
+  renderMasterOptionsEditor();
+}
+
+function updateMasterPumpLimit(idx, field, val) {
+  masterOptions.pumpLimits = masterOptions.pumpLimits || [];
+  if (!masterOptions.pumpLimits[idx]) return;
+  if (field === 'min' || field === 'max') {
+    masterOptions.pumpLimits[idx][field] = val === '' ? '' : parseFloat(val);
+  } else {
+    masterOptions.pumpLimits[idx][field] = String(val || '').trim();
+  }
 }
 
 function addMasterMaterialRow() {
@@ -2355,7 +2503,17 @@ function removeMasterMaterialRow(idx) {
 async function saveMasterOptions() {
   const splitList = s => (s || '').split(/[,，\n\r]+/).map(x => x.trim()).filter(Boolean);
   masterOptions.tanks = splitList(document.getElementById('opt-tanks')?.value);
-  masterOptions.pumps = splitList(document.getElementById('opt-pumps')?.value);
+  const rawPumps = splitList(document.getElementById('opt-pumps')?.value);
+  masterOptions.pumpLimits = (masterOptions.pumpLimits || [])
+    .filter(p => p && p.code && String(p.code).trim())
+    .map(p => ({
+      code: String(p.code).trim(),
+      name: String(p.name || '').trim(),
+      min: toOptionalNum(p.min),
+      max: toOptionalNum(p.max)
+    }));
+  const mergedPumps = Array.from(new Set([...rawPumps, ...masterOptions.pumpLimits.map(p => p.code)]));
+  masterOptions.pumps = mergedPumps;
   masterOptions.materials = (masterOptions.materials || []).filter(m => m && m.name && m.name.trim());
   saveLocal();
   if (isCloudEnabled() && isOnline) {
@@ -2366,7 +2524,7 @@ async function saveMasterOptions() {
     }
   }
   renderMasterOptionsEditor();
-  showToast('已儲存常用儲槽、泵浦與料品比重設定！（全裝置同步）', '💾');
+  showToast('已儲存常用儲槽、泵浦上下限與料品比重設定！（全裝置同步）', '💾');
 }
 
 function renderTemplateTab() {
@@ -2386,25 +2544,36 @@ function renderTemplateTab() {
 
   document.getElementById('ed-items').innerHTML = tpl.items.map((it, idx) => {
     const naChecked = Boolean(it.allowNA || it.mode === 'yn_na');
+    const isNum = isNumericItemMode(it);
     return `
-    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2 rounded border border-[var(--border)] bg-[var(--background)] text-xs">
-      <input value="${it.section || it.stateLabel || ''}" onchange="updateTplField(${idx},'${it.section !== undefined ? 'section' : 'stateLabel'}',this.value)" class="sm:col-span-2 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]" placeholder="分類/狀態" />
-      <input value="${it.name}" onchange="updateTplField(${idx},'name',this.value)" class="sm:col-span-4 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]" />
-      <select onchange="updateTplField(${idx},'normalChoice',this.value)" class="sm:col-span-2 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]">
-        <option value="是" ${(it.normalChoice || '是') === '是' ? 'selected' : ''}>正常=是 / V</option>
-        <option value="否" ${it.normalChoice === '否' ? 'selected' : ''}>正常=否 (反向)</option>
-      </select>
-      <div class="sm:col-span-3 flex items-center gap-1.5">
-        <label class="flex-1 flex items-center gap-1 cursor-pointer select-none justify-center px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] whitespace-nowrap">
-          <input type="checkbox" ${it.requirePhoto ? 'checked' : ''} onchange="updateTplField(${idx},'requirePhoto',this.checked)" />
-          <span>📷 必拍</span>
-        </label>
-        <label class="flex-1 flex items-center gap-1 cursor-pointer select-none justify-center px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] whitespace-nowrap" title="勾選後此檢點項會顯示「不適用」按鈕">
-          <input type="checkbox" ${naChecked ? 'checked' : ''} onchange="updateTplField(${idx},'allowNA',this.checked)" />
-          <span>＼ 不適用</span>
-        </label>
+    <div class="p-2 rounded border border-[var(--border)] bg-[var(--background)] text-xs space-y-1.5">
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+        <input value="${it.section || it.stateLabel || ''}" onchange="updateTplField(${idx},'${it.section !== undefined ? 'section' : 'stateLabel'}',this.value)" class="sm:col-span-2 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]" placeholder="分類/狀態" />
+        <input value="${it.name}" onchange="updateTplField(${idx},'name',this.value)" class="sm:col-span-4 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]" />
+        <select onchange="updateTplField(${idx},'normalChoice',this.value)" class="sm:col-span-2 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]">
+          <option value="是" ${(it.normalChoice || '是') === '是' ? 'selected' : ''}>正常=是 / V</option>
+          <option value="否" ${it.normalChoice === '否' ? 'selected' : ''}>正常=否 (反向)</option>
+        </select>
+        <div class="sm:col-span-3 flex items-center gap-1.5">
+          <label class="flex-1 flex items-center gap-1 cursor-pointer select-none justify-center px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] whitespace-nowrap">
+            <input type="checkbox" ${it.requirePhoto ? 'checked' : ''} onchange="updateTplField(${idx},'requirePhoto',this.checked)" />
+            <span>📷 必拍</span>
+          </label>
+          <label class="flex-1 flex items-center gap-1 cursor-pointer select-none justify-center px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] whitespace-nowrap" title="勾選後此檢點項會顯示「不適用」按鈕">
+            <input type="checkbox" ${naChecked ? 'checked' : ''} onchange="updateTplField(${idx},'allowNA',this.checked)" />
+            <span>＼ 不適用</span>
+          </label>
+        </div>
+        <button onclick="removeTplItem(${idx})" class="sm:col-span-1 text-red-500 font-bold">✕</button>
       </div>
-      <button onclick="removeTplItem(${idx})" class="sm:col-span-1 text-red-500 font-bold">✕</button>
+      ${isNum ? `
+      <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-dashed border-[var(--border)] text-[11px] text-[var(--muted-foreground)]">
+        <span class="font-semibold text-[var(--primary)]">📏 數值預設上下限：</span>
+        <label class="flex items-center gap-1">下限 <input type="number" step="0.1" value="${it.minOk ?? ''}" placeholder="無" onchange="updateTplNumField(${idx},'minOk',this.value)" class="w-16 px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-[var(--foreground)]" /></label>
+        <label class="flex items-center gap-1">上限 <input type="number" step="0.1" value="${it.maxOk ?? ''}" placeholder="無" onchange="updateTplNumField(${idx},'maxOk',this.value)" class="w-16 px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-[var(--foreground)]" /></label>
+        <label class="flex items-center gap-1">單位 <input type="text" value="${it.unit || ''}" placeholder="例 Kg/cm²" onchange="updateTplField(${idx},'unit',this.value.trim())" class="w-20 px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-[var(--foreground)]" /></label>
+        ${isPumpPressureItem(it) ? '<span class="text-blue-500">（若表頭有選泵浦且已設專屬上下限，會優先套用個別泵浦標準）</span>' : ''}
+      </div>` : ''}
     </div>
   `;
   }).join('');
@@ -2461,6 +2630,16 @@ function renderTemplateTab() {
 function updateTplField(idx, field, val) {
   const tpl = templates.find(t => t.id === editingTplId);
   if (tpl && tpl.items[idx]) tpl.items[idx][field] = val;
+}
+function updateTplNumField(idx, field, val) {
+  const tpl = templates.find(t => t.id === editingTplId);
+  if (!tpl || !tpl.items[idx]) return;
+  if (val === '' || val === null || val === undefined) {
+    delete tpl.items[idx][field];
+  } else {
+    const n = parseFloat(val);
+    if (!isNaN(n)) tpl.items[idx][field] = n;
+  }
 }
 function addTplItem() {
   const tpl = templates.find(t => t.id === editingTplId);

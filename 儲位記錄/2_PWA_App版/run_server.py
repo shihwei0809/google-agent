@@ -200,6 +200,8 @@ class WarehouseItemSetting(BaseModel):
 class WarehouseSettingsPayload(BaseModel):
     items: list[WarehouseItemSetting]
     packages: list[str]
+    alert_days: int = 60
+    show_aging: bool = True
 
 
 def build_daily_stats(
@@ -637,6 +639,11 @@ def api_warehouse_data(wh_id: str):
             data["catalog"] = enabled_items
             if wh_cfg.get("packages"):
                 data["packages"] = wh_cfg["packages"]
+            data["alert_days"] = max(16, min(3650, int(wh_cfg.get("alert_days", 60) or 60)))
+            data["show_aging"] = bool(wh_cfg.get("show_aging", True))
+        else:
+            data["alert_days"] = 60
+            data["show_aging"] = True
         return data
     except FileNotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -649,7 +656,10 @@ def api_get_warehouse_settings(wh_id: str, reset: bool = False):
         raise HTTPException(status_code=404, detail="找不到指定倉庫")
     all_settings = load_all_settings()
     if not reset and wh_id in all_settings:
-        return {"wh_id": wh_id, **all_settings[wh_id]}
+        cfg = dict(all_settings[wh_id])
+        cfg.setdefault("alert_days", 60)
+        cfg.setdefault("show_aging", True)
+        return {"wh_id": wh_id, **cfg}
     data = engine.read_warehouse_data(wh_id)
     seeded = {
         "items": [
@@ -662,6 +672,8 @@ def api_get_warehouse_settings(wh_id: str, reset: bool = False):
             for c in data["catalog"]
         ],
         "packages": data["packages"],
+        "alert_days": 60,
+        "show_aging": True,
     }
     all_settings[wh_id] = seeded
     save_all_settings(all_settings)
@@ -674,12 +686,21 @@ def api_save_warehouse_settings(wh_id: str, payload: WarehouseSettingsPayload):
     if wh_id not in whs:
         raise HTTPException(status_code=404, detail="找不到指定倉庫")
     all_settings = load_all_settings()
+    alert_days = max(16, min(3650, int(payload.alert_days or 60)))
+    show_aging = bool(payload.show_aging)
     all_settings[wh_id] = {
         "items": [it.model_dump() for it in payload.items],
         "packages": [p.strip() for p in payload.packages if p.strip()],
+        "alert_days": alert_days,
+        "show_aging": show_aging,
     }
     save_all_settings(all_settings)
-    return {"ok": True, "message": f"已儲存 {whs[wh_id]['name']} 的品名與包材設定"}
+    return {
+        "ok": True,
+        "alert_days": alert_days,
+        "show_aging": show_aging,
+        "message": f"已儲存 {whs[wh_id]['name']} 的品名、包材與久置警示設定",
+    }
 
 
 @app.get("/api/warehouse/{wh_id}/download")

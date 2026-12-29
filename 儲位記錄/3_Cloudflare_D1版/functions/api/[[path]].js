@@ -145,6 +145,9 @@ export async function onRequest(context) {
     try {
       await db.prepare("ALTER TABLE warehouse_settings ADD COLUMN alert_days INTEGER NOT NULL DEFAULT 60").run();
     } catch (_) {}
+    try {
+      await db.prepare("ALTER TABLE warehouse_settings ADD COLUMN show_aging INTEGER NOT NULL DEFAULT 1").run();
+    } catch (_) {}
   };
 
   const hashPw = async (pw) => {
@@ -312,29 +315,32 @@ export async function onRequest(context) {
     await ensureAgingColumns();
     const whId = path.split("/")[3];
     if (request.method === "GET") {
-      const row = await db.prepare("SELECT items_json, packages_json, alert_days FROM warehouse_settings WHERE wh_id = ?").bind(whId).first();
+      const row = await db.prepare("SELECT items_json, packages_json, alert_days, show_aging FROM warehouse_settings WHERE wh_id = ?").bind(whId).first();
       if (row) {
         const alertDays = Math.max(16, Math.min(3650, Number(row.alert_days || 60)));
+        const showAging = row.show_aging === undefined || row.show_aging === null ? true : Boolean(Number(row.show_aging));
         return json({
           wh_id: whId,
           items: JSON.parse(row.items_json || "[]"),
           packages: JSON.parse(row.packages_json || "[]"),
           alert_days: alertDays,
-          warn_days: Math.max(1, alertDays - 15)
+          warn_days: Math.max(1, alertDays - 15),
+          show_aging: showAging
         });
       }
-      return json({ wh_id: whId, items: [], packages: ["200L", "20L", "GAL", "1M", "pallet"], alert_days: 60, warn_days: 45 });
+      return json({ wh_id: whId, items: [], packages: ["200L", "20L", "GAL", "1M", "pallet"], alert_days: 60, warn_days: 45, show_aging: true });
     }
     if (request.method === "POST") {
       const p = await request.json();
       const alertDays = Math.max(16, Math.min(3650, parseInt(p.alert_days, 10) || 60));
+      const showAging = p.show_aging === undefined ? 1 : (p.show_aging ? 1 : 0);
       await db.prepare(
-        `INSERT INTO warehouse_settings (wh_id, items_json, packages_json, alert_days, updated_at)
-         VALUES (?, ?, ?, ?, datetime('now'))
+        `INSERT INTO warehouse_settings (wh_id, items_json, packages_json, alert_days, show_aging, updated_at)
+         VALUES (?, ?, ?, ?, ?, datetime('now'))
          ON CONFLICT(wh_id) DO UPDATE SET
-           items_json=excluded.items_json, packages_json=excluded.packages_json, alert_days=excluded.alert_days, updated_at=datetime('now')`
-      ).bind(whId, JSON.stringify(p.items || []), JSON.stringify(p.packages || []), alertDays).run();
-      return json({ ok: true, alert_days: alertDays, warn_days: Math.max(1, alertDays - 15), message: `已儲存 ${whId === "lunwei" ? "崙尾倉儲" : "鴻勝倉庫"} 的品名、包材與久置警示設定` });
+           items_json=excluded.items_json, packages_json=excluded.packages_json, alert_days=excluded.alert_days, show_aging=excluded.show_aging, updated_at=datetime('now')`
+      ).bind(whId, JSON.stringify(p.items || []), JSON.stringify(p.packages || []), alertDays, showAging).run();
+      return json({ ok: true, alert_days: alertDays, warn_days: Math.max(1, alertDays - 15), show_aging: Boolean(showAging), message: `已儲存 ${whId === "lunwei" ? "崙尾倉儲" : "鴻勝倉庫"} 的品名、包材與久置警示設定` });
     }
   }
 
@@ -342,9 +348,10 @@ export async function onRequest(context) {
     await ensureAgingColumns();
     const whId = path.split("/")[3];
     const twNow = getTaiwanNowParts();
-    const cfgRow = await db.prepare("SELECT items_json, packages_json, alert_days FROM warehouse_settings WHERE wh_id = ?").bind(whId).first();
+    const cfgRow = await db.prepare("SELECT items_json, packages_json, alert_days, show_aging FROM warehouse_settings WHERE wh_id = ?").bind(whId).first();
     const alertDays = Math.max(16, Math.min(3650, Number(cfgRow?.alert_days || 60)));
     const warnDays = Math.max(1, alertDays - 15);
+    const showAging = cfgRow?.show_aging === undefined || cfgRow?.show_aging === null ? true : Boolean(Number(cfgRow.show_aging));
 
     const rows = await db.prepare("SELECT * FROM locations WHERE wh_id = ? ORDER BY location").bind(whId).all();
     const natCmp = (a, b) => String(a || "").localeCompare(String(b || ""), "zh-Hant", { numeric: true });
@@ -443,6 +450,7 @@ export async function onRequest(context) {
       existing_lots: lots,
       alert_days: alertDays,
       warn_days: warnDays,
+      show_aging: showAging,
       server_date: twNow.date,
       aging_summary: {
         alert_days: alertDays,
