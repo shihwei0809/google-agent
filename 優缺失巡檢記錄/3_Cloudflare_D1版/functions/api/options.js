@@ -1,10 +1,10 @@
 // Cloudflare Pages Function: /api/options
-// 雲端同步自訂區域、人員、分類與常用片語（單列原子 UPSERT）
+// 雲端同步自訂區域、人員、分類、常用片語、人員角色（組長/組員）與計點規則（單列原子 UPSERT）
 
 const DEFAULT_OPTIONS = {
   locations: ['地磅區', '廠區大門', '倉儲區', '作業現場', '停車場', '辦公區'],
   staff: ['早班地磅組', '晚班地磅組', '現場班長', '倉管組', '維修組', '外包司機'],
-  categories: ['5S整理整頓', '工安環保', '設備保養', '作業流程', '服務態度'],
+  categories: ['工安環保', '作業流程', '設備保養', '5S整理整頓', '服務態度與紀律'],
   phrases_deficiency: [
     '地面有油漬需立即清理',
     '動線堆放雜物影響通行',
@@ -13,19 +13,27 @@ const DEFAULT_OPTIONS = {
     '設備異常異音待檢修',
   ],
   phrases_strength: [
-    '作業區域整潔工具歸位確實',
+    '區域 5S 維持優異、工具歸位確實',
     '主動協助司機引導動線順暢',
-    '安全護具配戴完整標準',
+    '主動發現潛在設備洩漏/工安隱患並即時排除',
+    '提出有效改善提案並附方案計劃',
     '表單填寫詳實無缺漏',
   ],
 };
 
 const DEFAULT_SCORING_CONFIG = {
   base_points: 90,
-  max_points: 100,
+  max_points: 0,
   multi_person_mode: 'full', // 'full' | 'primary_half' | 'split'
-  deficiency_points: { '輕微': 1, '一般': 2, '嚴重': 5, '重大紅線': 10 },
+  deficiency_points: { '輕微': 1, '一般': 2, '中度': 3, '嚴重': 5, '重大紅線': 10 },
+  bonus_points: {
+    '一般優點表揚': 1,
+    '積極異常排除': 2,
+    '改善提案': 3,
+    '全月零缺失獎勵': 2,
+  },
   strength_points: 1,
+  auto_zero_deficiency_bonus: true,
 };
 
 function isAdmin(request, env) {
@@ -65,9 +73,14 @@ export async function onRequestGet({ request, env }) {
     const { results } = await env.DB.prepare('SELECT group_key, items_json FROM insp_options').all();
     const merged = { ...DEFAULT_OPTIONS };
     let locationCustodians = {};
+    let staffRoles = {};
+    let leaderAliases = {};
+    let leaderPasswords = {};
+    let zeroDefOverrides = {};
     let scoringConfig = {
       ...DEFAULT_SCORING_CONFIG,
       deficiency_points: { ...DEFAULT_SCORING_CONFIG.deficiency_points },
+      bonus_points: { ...DEFAULT_SCORING_CONFIG.bonus_points },
     };
 
     for (const row of results || []) {
@@ -83,7 +96,35 @@ export async function onRequestGet({ request, env }) {
             locationCustodians = obj;
           }
         } catch {}
-      } else if (admin && row.group_key === 'scoring_config') {
+      } else if (row.group_key === 'staff_roles') {
+        try {
+          const obj = JSON.parse(row.items_json);
+          if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+            staffRoles = obj;
+          }
+        } catch {}
+      } else if (row.group_key === 'leader_aliases') {
+        try {
+          const obj = JSON.parse(row.items_json);
+          if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+            leaderAliases = obj;
+          }
+        } catch {}
+      } else if (admin && row.group_key === 'leader_passwords') {
+        try {
+          const obj = JSON.parse(row.items_json);
+          if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+            leaderPasswords = obj;
+          }
+        } catch {}
+      } else if (admin && row.group_key === 'zero_def_overrides') {
+        try {
+          const obj = JSON.parse(row.items_json);
+          if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+            zeroDefOverrides = obj;
+          }
+        } catch {}
+      } else if (row.group_key === 'scoring_config') {
         try {
           const obj = JSON.parse(row.items_json);
           if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
@@ -94,15 +135,38 @@ export async function onRequestGet({ request, env }) {
                 ...DEFAULT_SCORING_CONFIG.deficiency_points,
                 ...(obj.deficiency_points || {}),
               },
+              bonus_points: {
+                ...DEFAULT_SCORING_CONFIG.bonus_points,
+                ...(obj.bonus_points || {}),
+              },
             };
           }
         } catch {}
       }
     }
 
-    const resp = { ok: true, options: merged, location_custodians: locationCustodians };
+    const leaders = Object.entries(staffRoles)
+      .filter(([, r]) => r === 'leader')
+      .map(([n]) => n);
+    const leaderAccounts = leaders.map((n) => ({
+      id: leaderAliases[n] ? leaderAliases[n] : n,
+      label: leaderAliases[n] ? leaderAliases[n] : n,
+    }));
+
+    const resp = {
+      ok: true,
+      options: merged,
+      location_custodians: locationCustodians,
+      staff_roles: staffRoles,
+      leaders,
+      leader_accounts: leaderAccounts,
+      bonus_points: scoringConfig.bonus_points,
+    };
     if (admin) {
       resp.scoring_config = scoringConfig;
+      resp.leader_passwords = leaderPasswords;
+      resp.leader_aliases = leaderAliases;
+      resp.zero_def_overrides = zeroDefOverrides;
     }
     return jsonResp(resp);
   } catch (err) {
@@ -110,13 +174,65 @@ export async function onRequestGet({ request, env }) {
   }
 }
 
+async function isValidLeader(request, env) {
+  const rawName = request.headers.get('X-Leader-Name') || '';
+  const rawPwd = request.headers.get('X-Leader-Password') || '';
+  let loginId = '';
+  let password = '';
+  try { loginId = decodeURIComponent(rawName).trim(); } catch { loginId = String(rawName).trim(); }
+  try { password = decodeURIComponent(rawPwd).trim(); } catch { password = String(rawPwd).trim(); }
+  if (!loginId || !password) return false;
+  const { results } = await env.DB.prepare(
+    "SELECT group_key, items_json FROM insp_options WHERE group_key IN ('staff_roles', 'leader_passwords', 'leader_aliases')"
+  ).all();
+  let staffRoles = {};
+  let leaderPasswords = {};
+  let leaderAliases = {};
+  for (const row of results || []) {
+    try {
+      const obj = JSON.parse(row.items_json);
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+        if (row.group_key === 'staff_roles') staffRoles = obj;
+        if (row.group_key === 'leader_passwords') leaderPasswords = obj;
+        if (row.group_key === 'leader_aliases') leaderAliases = obj;
+      }
+    } catch {}
+  }
+  let realName = '';
+  if (staffRoles[loginId] === 'leader') realName = loginId;
+  else {
+    for (const [rn, al] of Object.entries(leaderAliases)) {
+      if (al === loginId && staffRoles[rn] === 'leader') { realName = rn; break; }
+    }
+  }
+  if (!realName) return false;
+  const expected = String(leaderPasswords[realName] || '1234').trim();
+  return password === expected;
+}
+
 export async function onRequestPut({ request, env }) {
   try {
     const admin = isAdmin(request, env);
     const body = await request.json();
     const groupKey = String(body.group_key || '').trim();
-    if (!admin && groupKey !== 'location_custodians') {
-      return jsonResp({ ok: false, error: '需要管理員權限才能修改此設定' }, 403);
+    const leaderEditableKeys = new Set([
+      'location_custodians',
+      'locations',
+      'staff',
+      'categories',
+      'phrases_deficiency',
+      'phrases_strength',
+    ]);
+    if (!admin) {
+      if (!leaderEditableKeys.has(groupKey)) {
+        return jsonResp({ ok: false, error: '需要管理員權限才能修改此設定' }, 403);
+      }
+      if (groupKey !== 'location_custodians') {
+        const leaderOk = await isValidLeader(request, env);
+        if (!leaderOk) {
+          return jsonResp({ ok: false, error: '請先登入組長帳號後再編輯區域、人員或事項' }, 401);
+        }
+      }
     }
     const items = body.items;
     const nowTw = getTaiwanTimeStr();
@@ -134,6 +250,63 @@ export async function onRequestPut({ request, env }) {
         if (cleanList.length) cleanMap[cleanLoc] = cleanList;
       }
       payloadToSave = cleanMap;
+    } else if (groupKey === 'staff_roles') {
+      if (!items || typeof items !== 'object' || Array.isArray(items)) {
+        return jsonResp({ ok: false, error: 'staff_roles 格式錯誤' }, 400);
+      }
+      const cleanRoles = {};
+      for (const [name, role] of Object.entries(items)) {
+        const cleanName = String(name).trim();
+        if (!cleanName) continue;
+        cleanRoles[cleanName] = role === 'leader' ? 'leader' : 'member';
+      }
+      payloadToSave = cleanRoles;
+    } else if (groupKey === 'leader_aliases') {
+      if (!items || typeof items !== 'object' || Array.isArray(items)) {
+        return jsonResp({ ok: false, error: 'leader_aliases 格式錯誤' }, 400);
+      }
+      const cleanAliases = {};
+      const used = new Set();
+      for (const [name, alias] of Object.entries(items)) {
+        const cleanName = String(name).trim();
+        const cleanAlias = String(alias ?? '').trim();
+        if (!cleanName || !cleanAlias) continue;
+        if (used.has(cleanAlias)) {
+          return jsonResp({ ok: false, error: `組長代號「${cleanAlias}」重複，請每位組長使用不同代號` }, 400);
+        }
+        used.add(cleanAlias);
+        cleanAliases[cleanName] = cleanAlias;
+      }
+      payloadToSave = cleanAliases;
+    } else if (groupKey === 'zero_def_overrides') {
+      if (!items || typeof items !== 'object' || Array.isArray(items)) {
+        return jsonResp({ ok: false, error: 'zero_def_overrides 格式錯誤' }, 400);
+      }
+      const clean = {};
+      for (const [periodKey, map] of Object.entries(items)) {
+        const pk = String(periodKey).trim();
+        if (!pk || !map || typeof map !== 'object' || Array.isArray(map)) continue;
+        const inner = {};
+        for (const [person, val] of Object.entries(map)) {
+          const pn = String(person).trim();
+          if (!pn || typeof val !== 'boolean') continue;
+          inner[pn] = val;
+        }
+        if (Object.keys(inner).length) clean[pk] = inner;
+      }
+      payloadToSave = clean;
+    } else if (groupKey === 'leader_passwords') {
+      if (!items || typeof items !== 'object' || Array.isArray(items)) {
+        return jsonResp({ ok: false, error: 'leader_passwords 格式錯誤' }, 400);
+      }
+      const cleanPwds = {};
+      for (const [name, pwd] of Object.entries(items)) {
+        const cleanName = String(name).trim();
+        const cleanPwd = String(pwd ?? '').trim();
+        if (!cleanName || !cleanPwd) continue;
+        cleanPwds[cleanName] = cleanPwd;
+      }
+      payloadToSave = cleanPwds;
     } else if (groupKey === 'scoring_config') {
       if (!items || typeof items !== 'object' || Array.isArray(items)) {
         return jsonResp({ ok: false, error: 'scoring_config 格式錯誤' }, 400);
@@ -142,6 +315,7 @@ export async function onRequestPut({ request, env }) {
         ? items.multi_person_mode
         : DEFAULT_SCORING_CONFIG.multi_person_mode;
       const defPts = items.deficiency_points || {};
+      const bonPts = items.bonus_points || {};
       payloadToSave = {
         base_points: Number.isFinite(Number(items.base_points)) ? Number(items.base_points) : DEFAULT_SCORING_CONFIG.base_points,
         max_points: Number.isFinite(Number(items.max_points)) ? Number(items.max_points) : DEFAULT_SCORING_CONFIG.max_points,
@@ -149,10 +323,18 @@ export async function onRequestPut({ request, env }) {
         deficiency_points: {
           '輕微': Number.isFinite(Number(defPts['輕微'])) ? Math.max(0, Number(defPts['輕微'])) : 1,
           '一般': Number.isFinite(Number(defPts['一般'])) ? Math.max(0, Number(defPts['一般'])) : 2,
+          '中度': Number.isFinite(Number(defPts['中度'])) ? Math.max(0, Number(defPts['中度'])) : 3,
           '嚴重': Number.isFinite(Number(defPts['嚴重'])) ? Math.max(0, Number(defPts['嚴重'])) : 5,
           '重大紅線': Number.isFinite(Number(defPts['重大紅線'])) ? Math.max(0, Number(defPts['重大紅線'])) : 10,
         },
+        bonus_points: {
+          '一般優點表揚': Number.isFinite(Number(bonPts['一般優點表揚'])) ? Math.max(0, Number(bonPts['一般優點表揚'])) : 1,
+          '積極異常排除': Number.isFinite(Number(bonPts['積極異常排除'])) ? Math.max(0, Number(bonPts['積極異常排除'])) : 2,
+          '改善提案': Number.isFinite(Number(bonPts['改善提案'])) ? Math.max(0, Number(bonPts['改善提案'])) : 3,
+          '全月零缺失獎勵': Number.isFinite(Number(bonPts['全月零缺失獎勵'])) ? Math.max(0, Number(bonPts['全月零缺失獎勵'])) : 2,
+        },
         strength_points: Number.isFinite(Number(items.strength_points)) ? Math.max(0, Number(items.strength_points)) : 1,
+        auto_zero_deficiency_bonus: items.auto_zero_deficiency_bonus !== false,
       };
     } else if ((groupKey in DEFAULT_OPTIONS) && Array.isArray(items)) {
       payloadToSave = items.map((s) => String(s).trim()).filter(Boolean);

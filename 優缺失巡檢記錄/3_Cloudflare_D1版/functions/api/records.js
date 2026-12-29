@@ -1,5 +1,5 @@
 // Cloudflare Pages Function: /api/records
-// 高併發單列原子寫入 + 台灣時區 (Asia/Taipei) + 冪等防重送 (client_uid)
+// 高併發單列原子寫入 + 台灣時區 (Asia/Taipei) + 冪等防重送 (client_uid) + 組長/組員個別加分
 
 function getTaiwanNow() {
   const now = new Date();
@@ -37,6 +37,8 @@ async function ensureSchemaColumns(env) {
   const alterSqls = [
     "ALTER TABLE insp_records ADD COLUMN closed_by TEXT DEFAULT ''",
     "ALTER TABLE insp_records ADD COLUMN points REAL DEFAULT NULL",
+    "ALTER TABLE insp_records ADD COLUMN item_code TEXT DEFAULT ''",
+    "ALTER TABLE insp_records ADD COLUMN person_points_json TEXT DEFAULT ''",
   ];
   for (const sql of alterSqls) {
     try {
@@ -55,11 +57,79 @@ function isAdmin(request, env) {
   return Boolean(expected) && provided === expected;
 }
 
+async function loadLeaderAuthData(env) {
+  let staffRoles = {};
+  let leaderPasswords = {};
+  let leaderAliases = {};
+  try {
+    const { results } = await env.DB.prepare(
+      "SELECT group_key, items_json FROM insp_options WHERE group_key IN ('staff_roles', 'leader_passwords', 'leader_aliases')"
+    ).all();
+    for (const row of results || []) {
+      try {
+        const obj = JSON.parse(row.items_json);
+        if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+          if (row.group_key === 'staff_roles') staffRoles = obj;
+          if (row.group_key === 'leader_passwords') leaderPasswords = obj;
+          if (row.group_key === 'leader_aliases') leaderAliases = obj;
+        }
+      } catch {}
+    }
+  } catch {}
+  return { staffRoles, leaderPasswords, leaderAliases };
+}
+
+async function verifyLeaderAuth(request, env) {
+  const rawName = request.headers.get('X-Leader-Name') || '';
+  const rawPwd = request.headers.get('X-Leader-Password') || '';
+  let loginId = '';
+  let password = '';
+  try { loginId = decodeURIComponent(rawName).trim(); } catch { loginId = String(rawName).trim(); }
+  try { password = decodeURIComponent(rawPwd).trim(); } catch { password = String(rawPwd).trim(); }
+  const { staffRoles, leaderPasswords, leaderAliases } = await loadLeaderAuthData(env);
+  if (!loginId || !password) return { ok: false, name: '', displayName: '', staffRoles };
+  let realName = '';
+  if (staffRoles[loginId] === 'leader') {
+    realName = loginId;
+  } else {
+    for (const [rn, al] of Object.entries(leaderAliases)) {
+      if (al === loginId && staffRoles[rn] === 'leader') {
+        realName = rn;
+        break;
+      }
+    }
+  }
+  if (!realName) return { ok: false, name: '', displayName: '', staffRoles };
+  const expected = String(leaderPasswords[realName] || '1234').trim();
+  if (password !== expected) return { ok: false, name: '', displayName: '', staffRoles };
+  const displayName = String(leaderAliases[realName] || '').trim() || realName;
+  return { ok: true, name: realName, displayName, staffRoles };
+}
+
+function sanitizePersonPoints(raw, allowNegative = true) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const clean = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const name = String(k).trim();
+    const num = Number(v);
+    if (!name || !Number.isFinite(num)) continue;
+    clean[name] = allowNegative ? num : Math.max(0, num);
+  }
+  return Object.keys(clean).length ? clean : null;
+}
+
 function normalizeRow(row, hideDeficiencyPerson = false) {
   let photos = [];
   let audio = null;
+  let personPoints = null;
   try { photos = JSON.parse(row.photos_json || '[]'); } catch { photos = []; }
   try { audio = row.audio_json ? JSON.parse(row.audio_json) : null; } catch { audio = null; }
+  try {
+    if (row.person_points_json) {
+      const parsed = JSON.parse(row.person_points_json);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) personPoints = parsed;
+    }
+  } catch { personPoints = null; }
   const maskPerson = hideDeficiencyPerson && row.type === 'deficiency';
   return {
     id: row.id,
@@ -72,7 +142,9 @@ function normalizeRow(row, hideDeficiencyPerson = false) {
     target_person: maskPerson ? '' : row.target_person,
     category: row.category,
     severity: row.severity,
-    points: row.points !== undefined && row.points !== null ? Number(row.points) : null,
+    item_code: row.item_code || '',
+    points: maskPerson ? null : (row.points !== undefined && row.points !== null ? Number(row.points) : null),
+    person_points: maskPerson ? null : personPoints,
     due_date: row.due_date,
     praise_action: row.praise_action,
     description: row.description,
@@ -138,11 +210,11 @@ export async function onRequestGet({ request, env }) {
     if (q) {
       const like = `%${q}%`;
       if (admin) {
-        where.push('(description LIKE ? OR location LIKE ? OR target_person LIKE ? OR category LIKE ? OR record_no LIKE ?)');
-        binds.push(like, like, like, like, like);
+        where.push('(description LIKE ? OR location LIKE ? OR target_person LIKE ? OR category LIKE ? OR record_no LIKE ? OR item_code LIKE ?)');
+        binds.push(like, like, like, like, like, like);
       } else {
-        where.push("(description LIKE ? OR location LIKE ? OR category LIKE ? OR record_no LIKE ? OR (type = 'strength' AND target_person LIKE ?))");
-        binds.push(like, like, like, like, like);
+        where.push("(description LIKE ? OR location LIKE ? OR category LIKE ? OR record_no LIKE ? OR item_code LIKE ? OR (type = 'strength' AND target_person LIKE ?))");
+        binds.push(like, like, like, like, like, like);
       }
     }
 
@@ -172,26 +244,78 @@ export async function onRequestPost({ request, env }) {
     const { dateTw, timeTw, dateCompact, serverTimeMs } = getTaiwanNow();
 
     const type = body.type === 'strength' ? 'strength' : 'deficiency';
-    const inspector = String(body.inspector || (admin ? 'shihwei' : '')).trim();
+    let inspector = String(body.inspector || (admin ? 'shihwei' : '')).trim();
+    let leaderRealName = '';
+    let staffRoles = {};
+    if (!admin) {
+      const auth = await verifyLeaderAuth(request, env);
+      if (!auth.ok) {
+        return jsonResp({ ok: false, error: '請先登入組長帳號後再送出記錄' }, 401);
+      }
+      inspector = auth.displayName;
+      leaderRealName = auth.name;
+      staffRoles = auth.staffRoles;
+    }
     const location = String(body.location || '').trim();
     const targetPerson = String(body.target_person || '').trim();
     const category = String(body.category || '5S整理整頓').trim();
     const severity = type === 'deficiency' ? String(body.severity || '一般').trim() : '';
-    const points = (admin && body.points !== undefined && body.points !== null && body.points !== '' && Number.isFinite(Number(body.points)))
-      ? Number(body.points)
-      : null;
+    const itemCode = String(body.item_code || '').trim();
     const dueDate = type === 'deficiency' ? String(body.due_date || '').trim() : '';
     const praiseAction = type === 'strength' ? String(body.praise_action || '').trim() : '';
     const description = String(body.description || '').trim();
     const clientUid = body.client_uid ? String(body.client_uid).trim() : null;
 
     if (!inspector) {
-      return jsonResp({ ok: false, error: '請填寫記錄人姓名' }, 400);
+      return jsonResp({ ok: false, error: '請先登入組長帳號' }, 400);
     }
     if (!location || !targetPerson || !description) {
       return jsonResp({ ok: false, error: '區域、相關人員與事項內容為必填欄位' }, 400);
     }
 
+    let points = null;
+    let personPoints = null;
+
+    if (admin) {
+      if (body.points !== undefined && body.points !== null && body.points !== '' && Number.isFinite(Number(body.points))) {
+        points = Number(body.points);
+      }
+      personPoints = sanitizePersonPoints(body.person_points, true);
+    } else if (type === 'strength') {
+      // 組長模式僅允許對「組員」給正數加分，不可幫自己或標記為組長者加分
+      const rawMap = sanitizePersonPoints(body.person_points, false);
+      if (rawMap) {
+        const filtered = {};
+        for (const [name, pts] of Object.entries(rawMap)) {
+          if (name === inspector || name === leaderRealName) {
+            return jsonResp({ ok: false, error: '組長模式不可幫自己加分，請由管理員核定' }, 403);
+          }
+          if (staffRoles[name] === 'leader' && pts > 0) {
+            return jsonResp({ ok: false, error: `「${name}」為組長，組長加分請由管理員操作` }, 403);
+          }
+          if (pts > 0) filtered[name] = Math.min(pts, 10);
+        }
+        if (Object.keys(filtered).length) personPoints = filtered;
+      }
+      if (body.points !== undefined && body.points !== null && body.points !== '' && Number.isFinite(Number(body.points))) {
+        const pVal = Math.max(0, Math.min(Number(body.points), 10));
+        // 若未給 person_points，檢查 targetPerson 是否含自己或組長
+        if (!personPoints) {
+          const people = targetPerson.split(/[、,，\s]+/).map((s) => s.trim()).filter(Boolean);
+          for (const p of people) {
+            if (p === inspector || p === leaderRealName) {
+              return jsonResp({ ok: false, error: '組長模式不可幫自己加分，請由管理員核定' }, 403);
+            }
+            if (staffRoles[p] === 'leader' && pVal > 0) {
+              return jsonResp({ ok: false, error: `「${p}」為組長，組長加分請由管理員操作` }, 403);
+            }
+          }
+        }
+        points = pVal;
+      }
+    }
+
+    const personPointsJson = personPoints ? JSON.stringify(personPoints) : '';
     const photos = Array.isArray(body.photos) ? body.photos.slice(0, 4) : [];
     const photosJson = JSON.stringify(photos);
     const audioJson = body.audio ? JSON.stringify(body.audio) : null;
@@ -202,31 +326,31 @@ export async function onRequestPost({ request, env }) {
         'SELECT * FROM insp_records WHERE client_uid = ?'
       ).bind(clientUid).first();
       if (existing) {
-          return jsonResp({
-            ok: true,
-            deduped: true,
-            serverTimeMs,
-            serverTimeTw: timeTw,
-            record: normalizeRow(existing, !admin),
-          });
+        return jsonResp({
+          ok: true,
+          deduped: true,
+          serverTimeMs,
+          serverTimeTw: timeTw,
+          record: normalizeRow(existing, !admin),
+        });
       }
     }
 
     // 單列原子配號寫入（高併發防撞號重試機制）
     let inserted = null;
     let lastErr = null;
-    for (let attempt = 0; attempt < 5; attempt++) {
+    for (let attempt = 0; attempt < 15; attempt++) {
       try {
         const sql = `
           INSERT INTO insp_records (
             seq, record_no, client_uid, type, inspector, location, target_person,
-            category, severity, points, due_date, praise_action, description,
+            category, severity, item_code, points, person_points_json, due_date, praise_action, description,
             photos_json, audio_json, status, record_date_tw, created_at_tw, updated_at_tw
           )
           VALUES (
             (SELECT COALESCE(MAX(seq), 0) + 1 FROM insp_records),
             'INSP-' || ? || '-' || printf('%04d', (SELECT COALESCE(MAX(seq), 0) + 1 FROM insp_records)),
-            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
           )
           RETURNING *
         `;
@@ -239,7 +363,9 @@ export async function onRequestPost({ request, env }) {
           targetPerson,
           category,
           severity,
+          itemCode,
           points,
+          personPointsJson,
           dueDate,
           praiseAction,
           description,
@@ -253,8 +379,8 @@ export async function onRequestPost({ request, env }) {
         if (inserted) break;
       } catch (e) {
         lastErr = e;
-        const msg = String(e?.message || e);
-        if (msg.includes('UNIQUE') && clientUid) {
+        const msg = String(e?.message || e).toLowerCase();
+        if (msg.includes('unique') && clientUid) {
           const existing = await env.DB.prepare(
             'SELECT * FROM insp_records WHERE client_uid = ?'
           ).bind(clientUid).first();
@@ -268,7 +394,7 @@ export async function onRequestPost({ request, env }) {
             });
           }
         }
-        if (!msg.includes('UNIQUE') && !msg.includes('SQLITE_BUSY')) {
+        if (!msg.includes('unique') && !msg.includes('busy') && !msg.includes('locked')) {
           throw e;
         }
       }
@@ -303,9 +429,16 @@ export async function onRequestPut({ request, env }) {
     if (body.action === 'close') {
       const closeNote = String(body.close_note || '').trim();
       const closePhoto = String(body.close_photo || '');
-      const closedBy = String(body.closed_by || '').trim();
+      let closedBy = String(body.closed_by || '').trim();
+      if (!admin) {
+        const auth = await verifyLeaderAuth(request, env);
+        if (!auth.ok) {
+          return jsonResp({ ok: false, error: '請先登入組長帳號後再執行結案' }, 401);
+        }
+        closedBy = auth.displayName;
+      }
       if (!closedBy) {
-        return jsonResp({ ok: false, error: '請填寫結案人（組長姓名）' }, 400);
+        return jsonResp({ ok: false, error: '請填寫結案人姓名' }, 400);
       }
       const updated = await env.DB.prepare(`
         UPDATE insp_records
@@ -337,13 +470,19 @@ export async function onRequestPut({ request, env }) {
     const putPoints = (body.points !== undefined && body.points !== null && body.points !== '' && Number.isFinite(Number(body.points)))
       ? Number(body.points)
       : null;
+    const putPersonPoints = body.person_points !== undefined
+      ? (sanitizePersonPoints(body.person_points, true) ? JSON.stringify(sanitizePersonPoints(body.person_points, true)) : '')
+      : null;
+
     const updated = await env.DB.prepare(`
       UPDATE insp_records
       SET location = COALESCE(?, location),
           target_person = COALESCE(?, target_person),
           category = COALESCE(?, category),
           severity = COALESCE(?, severity),
+          item_code = COALESCE(?, item_code),
           points = COALESCE(?, points),
+          person_points_json = COALESCE(?, person_points_json),
           due_date = COALESCE(?, due_date),
           praise_action = COALESCE(?, praise_action),
           description = COALESCE(?, description),
@@ -355,7 +494,9 @@ export async function onRequestPut({ request, env }) {
       body.target_person ?? null,
       body.category ?? null,
       body.severity ?? null,
+      body.item_code ?? null,
       putPoints,
+      putPersonPoints,
       body.due_date ?? null,
       body.praise_action ?? null,
       body.description ?? null,
@@ -386,6 +527,15 @@ export async function onRequestDelete({ request, env }) {
 
     if (!isAdmin(request, env)) {
       return jsonResp({ ok: false, error: '需要管理員權限才能刪除記錄' }, 403);
+    }
+
+    const beforeDate = (url.searchParams.get('before_date') || '').trim();
+    if (beforeDate) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(beforeDate)) {
+        return jsonResp({ ok: false, error: '日期格式錯誤（需 YYYY-MM-DD）' }, 400);
+      }
+      const res = await env.DB.prepare('DELETE FROM insp_records WHERE record_date_tw <= ?').bind(beforeDate).run();
+      return jsonResp({ ok: true, deleted: res.meta?.changes ?? 0, before_date: beforeDate });
     }
 
     if (!id) return jsonResp({ ok: false, error: '缺少有效的 id' }, 400);
