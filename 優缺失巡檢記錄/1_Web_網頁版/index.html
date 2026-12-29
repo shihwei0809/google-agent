@@ -92,8 +92,163 @@
     🎉 系統已發布新版本！點擊此處立即更新 🔄
   </div>
 
-  <!-- 頂部導覽列 -->
-  <header class="sticky top-0 z-30 surface border-b px-4 py-3 backdrop-blur">
+  <!-- ==================== 統一入口登入頁（未登入 / 登出後預設畫面） ==================== -->
+  <section id="loginGateView" class="flex-1 flex items-center justify-center px-4 py-8">
+    <div class="max-w-md w-full space-y-5">
+      <div class="text-center space-y-2 relative">
+        <button type="button" onclick="toggleTheme()" title="切換深色/淺色" class="absolute right-0 top-0 w-8 h-8 rounded-lg surface-sub border flex items-center justify-center text-sm cursor-pointer">
+          <span class="theme-icon-sync">☀️</span>
+        </button>
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-blue-600 text-white font-extrabold text-2xl flex items-center justify-center shadow-lg">查</div>
+        <h1 class="text-xl font-extrabold tracking-tight">優缺失巡檢記錄系統</h1>
+        <p class="text-xs txt-muted">請選擇您的身分登入使用（登出後將自動返回此畫面）</p>
+      </div>
+
+      <div class="surface border rounded-2xl p-5 shadow-xl space-y-4">
+        <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl surface-sub border">
+          <button type="button" id="gateTab-staff" onclick="setGateTab('staff')" class="py-2 rounded-lg text-xs font-bold bg-cyan-600 text-white transition cursor-pointer">👤 同仁查詢</button>
+          <button type="button" id="gateTab-leader" onclick="setGateTab('leader')" class="py-2 rounded-lg text-xs font-bold txt-muted hover:text-[var(--text)] transition cursor-pointer">👷 組長登入</button>
+          <button type="button" id="gateTab-admin" onclick="setGateTab('admin')" class="py-2 rounded-lg text-xs font-bold txt-muted hover:text-[var(--text)] transition cursor-pointer">🔐 管理員</button>
+        </div>
+
+        <!-- 入口 1：一般同仁個人年度查詢 -->
+        <div id="gateForm-staff" class="space-y-3">
+          <div class="rounded-xl bg-cyan-500/10 border border-cyan-500/30 px-3 py-2 text-xs text-cyan-400">
+            🔍 同仁登入後將直接進入「個人年度優缺失與計點查詢」畫面，僅檢視本人紀錄。
+          </div>
+          <div>
+            <label for="gateEmpId" class="block text-xs txt-muted mb-1">員工工號 <span class="text-red-500">*</span></label>
+            <input id="gateEmpId" type="text" placeholder="例：C0731" autocomplete="username"
+              onkeydown="if(event.key==='Enter')document.getElementById('gateEmpPwd').focus()"
+              class="w-full px-3 py-2.5 rounded-xl surface-sub border text-sm font-mono uppercase focus:outline-none focus:border-cyan-500" />
+          </div>
+          <div>
+            <label for="gateEmpPwd" class="block text-xs txt-muted mb-1">個人查詢密碼（首次預設為本人大寫工號）</label>
+            <input id="gateEmpPwd" type="password" placeholder="預設為本人大寫工號" autocomplete="current-password"
+              onkeydown="if(event.key==='Enter')submitGateStaffLogin()"
+              class="w-full px-3 py-2.5 rounded-xl surface-sub border text-sm font-mono focus:outline-none focus:border-cyan-500" />
+          </div>
+          <div id="gateStaffErr" class="hidden text-xs text-red-400 font-semibold"></div>
+          <button type="button" id="btnGateStaffSubmit" onclick="submitGateStaffLogin()"
+            class="w-full py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-bold shadow transition cursor-pointer disabled:opacity-50">
+            🔍 登入查詢個人年度紀錄
+          </button>
+        </div>
+
+        <!-- 入口 2：組長登入 -->
+        <div id="gateForm-leader" class="hidden space-y-3">
+          <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-xs text-amber-400">
+            👷 組長登入後可進行現場優缺失填報、改善結案、設定保管人與查詢個人紀錄。
+          </div>
+          <div>
+            <label for="gateLeaderSelect" class="block text-xs txt-muted mb-1">組長帳號 / 代號 <span class="text-red-500">*</span></label>
+            <select id="gateLeaderSelect" class="w-full px-3 py-2.5 rounded-xl surface-sub border text-sm focus:outline-none focus:border-amber-500">
+              <option value="">載入組長名單中...</option>
+            </select>
+          </div>
+          <div>
+            <label for="gateLeaderPwd" class="block text-xs txt-muted mb-1">組長密碼 <span class="text-red-500">*</span></label>
+            <input id="gateLeaderPwd" type="password" placeholder="請輸入組長密碼"
+              onkeydown="if(event.key==='Enter')submitGateLeaderLogin()"
+              class="w-full px-3 py-2.5 rounded-xl surface-sub border text-sm font-mono focus:outline-none focus:border-amber-500" />
+          </div>
+          <div id="gateLeaderErr" class="hidden text-xs text-red-400 font-semibold"></div>
+          <button type="button" id="btnGateLeaderSubmit" onclick="submitGateLeaderLogin()"
+            class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-bold shadow transition cursor-pointer disabled:opacity-50">
+            👷 組長登入系統
+          </button>
+        </div>
+
+        <!-- 入口 3：管理員登入 -->
+        <div id="gateForm-admin" class="hidden space-y-3">
+          <div class="rounded-xl bg-blue-500/10 border border-blue-500/30 px-3 py-2 text-xs text-blue-400">
+            🔐 管理員登入後可存取完整系統：人員計點總表、規則設定、工號密碼管理與全部紀錄。
+          </div>
+          <div>
+            <label for="gateAdminPwd" class="block text-xs txt-muted mb-1">管理員密碼 <span class="text-red-500">*</span></label>
+            <input id="gateAdminPwd" type="password" placeholder="請輸入管理員密碼"
+              onkeydown="if(event.key==='Enter')submitGateAdminLogin()"
+              class="w-full px-3 py-2.5 rounded-xl surface-sub border text-sm font-mono focus:outline-none focus:border-blue-500" />
+          </div>
+          <div id="gateAdminErr" class="hidden text-xs text-red-400 font-semibold"></div>
+          <button type="button" id="btnGateAdminSubmit" onclick="submitGateAdminLogin()"
+            class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold shadow transition cursor-pointer disabled:opacity-50">
+            🔐 管理員登入系統
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 一般同仁專屬全頁查詢畫面（無其他分頁與管理功能） ==================== -->
+  <section id="staffPortalView" class="hidden flex-1 px-3 sm:px-6 py-5">
+    <div class="max-w-3xl mx-auto space-y-4">
+      <header class="surface border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-cyan-600 text-white font-bold text-base flex items-center justify-center shrink-0 shadow">查</div>
+          <div id="spProfileInfo" class="text-xs space-y-0.5 min-w-0"></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <select id="spYearSelect" onchange="fetchMyRecords(Number(this.value))" class="px-2.5 py-1.5 rounded-lg surface-sub border text-xs font-mono font-bold cursor-pointer"></select>
+          <button type="button" onclick="toggleStaffPortalPwdBox()" class="px-2.5 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 text-cyan-400 text-xs font-bold hover:bg-cyan-500/20 cursor-pointer">🔑 修改密碼</button>
+          <button type="button" onclick="toggleTheme()" title="切換深色/淺色" class="w-8 h-8 rounded-lg surface-sub border flex items-center justify-center text-sm cursor-pointer">
+            <span class="theme-icon-sync">☀️</span>
+          </button>
+          <button type="button" onclick="logoutStaffPortal()" class="px-3 py-1.5 rounded-lg border border-red-500/40 bg-red-500/10 text-red-400 text-xs font-bold hover:bg-red-500 hover:text-white transition cursor-pointer">🚪 登出</button>
+        </div>
+      </header>
+
+      <div id="spDefaultPwdTip" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/40 px-3.5 py-2.5 text-xs text-amber-300 flex flex-wrap items-center justify-between gap-2">
+        <span>🔒 目前使用預設工號密碼，建議點擊「修改密碼」設定專屬密碼以保護個人隱私。</span>
+        <button type="button" onclick="toggleStaffPortalPwdBox(true)" class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-bold shrink-0 cursor-pointer">立即修改</button>
+      </div>
+
+      <div id="spPwdChangeBox" class="hidden surface border border-cyan-500/40 rounded-2xl p-4 space-y-2.5">
+        <div class="text-xs font-bold text-cyan-400">🔑 修改個人查詢密碼（至少 3 字元）</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input id="spNewPwdInput" type="password" placeholder="輸入新密碼" class="px-3 py-2 rounded-lg surface-sub border text-xs font-mono" />
+          <input id="spNewPwdConfirm" type="password" placeholder="再次確認新密碼" class="px-3 py-2 rounded-lg surface-sub border text-xs font-mono" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="toggleStaffPortalPwdBox(false)" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs cursor-pointer">取消</button>
+          <button type="button" onclick="submitStaffPortalPwdChange()" class="px-3.5 py-1.5 rounded-lg bg-cyan-600 text-white text-xs font-bold hover:bg-cyan-500 cursor-pointer">💾 儲存新密碼</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="surface border rounded-xl p-3">
+          <div class="text-xs txt-muted">起始基準點</div>
+          <div id="spStatBase" class="text-xl font-bold font-mono mt-0.5">90</div>
+        </div>
+        <div class="surface border rounded-xl p-3">
+          <div class="text-xs txt-muted">⚠️ 年度缺失 / 扣點</div>
+          <div id="spStatDef" class="text-xl font-bold font-mono text-red-400 mt-0.5">0 筆 (0)</div>
+        </div>
+        <div class="surface border rounded-xl p-3">
+          <div class="text-xs txt-muted">✅ 表現優良 / 加點</div>
+          <div id="spStatStr" class="text-xl font-bold font-mono text-emerald-400 mt-0.5">0 筆 (+0)</div>
+        </div>
+        <div class="surface border border-cyan-500/40 rounded-xl p-3">
+          <div class="text-xs txt-muted">📊 年度目前點數</div>
+          <div id="spStatCurrent" class="text-xl font-extrabold font-mono text-cyan-400 mt-0.5">90</div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-my-filter="all" onclick="setMyRecFilter('all')" class="my-rec-filter-btn px-3 py-1.5 rounded-lg bg-cyan-600 text-white text-xs font-bold cursor-pointer">全部紀錄</button>
+          <button type="button" data-my-filter="deficiency" onclick="setMyRecFilter('deficiency')" class="my-rec-filter-btn px-3 py-1.5 rounded-lg border border-[var(--border)] surface-sub text-xs font-semibold cursor-pointer">⚠️ 僅缺失</button>
+          <button type="button" data-my-filter="strength" onclick="setMyRecFilter('strength')" class="my-rec-filter-btn px-3 py-1.5 rounded-lg border border-[var(--border)] surface-sub text-xs font-semibold cursor-pointer">✅ 僅表現優良</button>
+        </div>
+        <span id="spCountLabel" class="text-xs txt-muted font-mono">共 0 筆</span>
+      </div>
+
+      <div id="spRecList" class="space-y-2.5"></div>
+    </div>
+  </section>
+
+  <!-- 頂部導覽列（僅組長與管理員登入後顯示） -->
+  <header id="appHeader" class="hidden sticky top-0 z-30 surface border-b px-4 py-3 backdrop-blur">
     <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="w-9 h-9 rounded-xl bg-blue-600 text-white font-bold text-base flex items-center justify-center shrink-0 shadow">查</div>
@@ -130,7 +285,11 @@
           ⏳ 待補傳 <span id="pendingCount">0</span>
         </button>
         <button type="button" onclick="toggleTheme()" title="切換深色/淺色" class="w-8 h-8 rounded-lg surface-sub border flex items-center justify-center text-sm cursor-pointer">
-          <span id="themeIcon">☀️</span>
+          <span id="themeIcon" class="theme-icon-sync">☀️</span>
+        </button>
+        <button id="btnAppLogout" type="button" onclick="logoutAllToGate()" title="登出並返回登入首頁" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-red-500/15 text-red-400 border border-red-500/40 hover:bg-red-500 hover:text-white cursor-pointer transition">
+          <span>🚪</span>
+          <span>登出</span>
         </button>
       </div>
     </div>
@@ -152,7 +311,7 @@
     </div>
   </header>
 
-  <main class="flex-1 px-3 sm:px-6 py-4">
+  <main id="appMain" class="hidden flex-1 px-3 sm:px-6 py-4">
     <div class="max-w-4xl mx-auto">
 
       <!-- ==================== TAB 1: 新增表單 ==================== -->
@@ -912,12 +1071,12 @@
   <footer class="mt-8 border-t border-[var(--border)] py-3 px-4 text-xs txt-muted">
     <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <span id="envBadge">☁️ Cloudflare D1 雲端正式版</span>
-      <span class="font-mono">v1.7.0 ｜ 製作人 shihwei0809</span>
+      <span class="font-mono">v1.8.0 ｜ 製作人 shihwei0809</span>
     </div>
   </footer>
 
   <script>
-    const APP_VERSION = 'v1.7.0';
+    const APP_VERSION = 'v1.8.0';
     const OFFICIAL_START_DATE = '2027-01-01';
     const RECORDER = 'shihwei';
     const STORAGE_OPT_KEY = 'insp_custom_options_v1';
@@ -1160,6 +1319,240 @@
       renderStandardItems();
       renderBonusTypeChips();
       renderPersonPointsPanel();
+      updateAuthShell();
+    }
+
+    let staffPortalActive = false;
+
+    function updateAuthShell() {
+      const hasFullAccess = Boolean(isAdmin || (leaderName && leaderPassword));
+      const gate = document.getElementById('loginGateView');
+      const sp = document.getElementById('staffPortalView');
+      const hdr = document.getElementById('appHeader');
+      const main = document.getElementById('appMain');
+      if (hasFullAccess) {
+        staffPortalActive = false;
+        gate?.classList.add('hidden');
+        sp?.classList.add('hidden');
+        hdr?.classList.remove('hidden');
+        main?.classList.remove('hidden');
+      } else if (staffPortalActive && myRecSession.data) {
+        gate?.classList.add('hidden');
+        sp?.classList.remove('hidden');
+        hdr?.classList.add('hidden');
+        main?.classList.add('hidden');
+      } else {
+        gate?.classList.remove('hidden');
+        sp?.classList.add('hidden');
+        hdr?.classList.add('hidden');
+        main?.classList.add('hidden');
+        populateGateLeaderSelect();
+      }
+    }
+
+    function setGateTab(tab) {
+      ['staff', 'leader', 'admin'].forEach(k => {
+        document.getElementById('gateForm-' + k)?.classList.toggle('hidden', k !== tab);
+        const btn = document.getElementById('gateTab-' + k);
+        if (!btn) return;
+        const active = k === tab;
+        const activeCls = k === 'staff' ? 'bg-cyan-600 text-white' : k === 'leader' ? 'bg-amber-600 text-white' : 'bg-blue-600 text-white';
+        btn.className = active
+          ? `py-2 rounded-lg text-xs font-bold transition cursor-pointer ${activeCls}`
+          : 'py-2 rounded-lg text-xs font-bold txt-muted hover:text-[var(--text)] transition cursor-pointer';
+      });
+      if (tab === 'leader') populateGateLeaderSelect();
+    }
+
+    function populateGateLeaderSelect() {
+      const sel = document.getElementById('gateLeaderSelect');
+      if (!sel) return;
+      const cur = sel.value;
+      const accounts = (leaderAccounts && leaderAccounts.length)
+        ? leaderAccounts
+        : (leadersList || []).map(n => ({ id: n, label: n }));
+      if (!accounts.length) {
+        sel.innerHTML = '<option value="">尚未設定組長（請由管理員登入設定）</option>';
+        return;
+      }
+      sel.innerHTML = accounts.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.label)}</option>`).join('');
+      if (cur && accounts.some(a => a.id === cur)) sel.value = cur;
+    }
+
+    async function submitGateStaffLogin() {
+      const empId = (document.getElementById('gateEmpId')?.value || '').trim().toUpperCase();
+      const password = (document.getElementById('gateEmpPwd')?.value || '').trim();
+      const errEl = document.getElementById('gateStaffErr');
+      if (!empId || !password) {
+        errEl.textContent = '請輸入員工工號與個人密碼';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      const btn = document.getElementById('btnGateStaffSubmit');
+      if (btn) btn.disabled = true;
+      myRecSession.empId = empId;
+      myRecSession.password = password;
+      try { sessionStorage.setItem('insp_my_emp_id', empId); } catch {}
+      try {
+        const res = await fetch('/api/my-records', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ emp_id: empId, password }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          errEl.textContent = data.error || '工號或密碼錯誤';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        myRecSession.year = data.year;
+        myRecSession.data = data;
+        myRecSession.filter = 'all';
+        staffPortalActive = true;
+        updateAuthShell();
+        renderMyRecordsResult();
+      } catch (err) {
+        errEl.textContent = '無法連線至雲端伺服器：' + (err.message || err);
+        errEl.classList.remove('hidden');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function submitGateLeaderLogin() {
+      const name = (document.getElementById('gateLeaderSelect')?.value || '').trim();
+      const password = (document.getElementById('gateLeaderPwd')?.value || '').trim();
+      const errEl = document.getElementById('gateLeaderErr');
+      if (!name || !password) {
+        errEl.textContent = '請選擇組長帳號並輸入密碼';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      const btn = document.getElementById('btnGateLeaderSubmit');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, password }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          errEl.textContent = data.error || '組長密碼錯誤';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        leaderName = data.display_name || name;
+        leaderPassword = password;
+        localStorage.setItem(STORAGE_LEADER_NAME_KEY, leaderName);
+        localStorage.setItem(STORAGE_LEADER_PWD_KEY, leaderPassword);
+        document.getElementById('gateLeaderPwd').value = '';
+        applyRoleUI();
+        await syncOptionsFromCloud();
+        await loadRecords();
+        switchTab('form');
+        showToast(`✅ 歡迎 ${leaderName} 組長登入`);
+      } catch (err) {
+        errEl.textContent = '無法連線至雲端驗證：' + (err.message || err);
+        errEl.classList.remove('hidden');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function submitGateAdminLogin() {
+      const pass = (document.getElementById('gateAdminPwd')?.value || '').trim();
+      const errEl = document.getElementById('gateAdminErr');
+      if (!pass) {
+        errEl.textContent = '請輸入管理員密碼';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      const btn = document.getElementById('btnGateAdminSubmit');
+      if (btn) btn.disabled = true;
+      try {
+        localStorage.setItem(STORAGE_ADMIN_PASSCODE_KEY, pass);
+        await loadRecords();
+        if (isAdmin) {
+          await syncOptionsFromCloud();
+          document.getElementById('gateAdminPwd').value = '';
+          applyRoleUI();
+          switchTab('list');
+          showToast('🛡️ 管理員模式已登入');
+        } else {
+          localStorage.removeItem(STORAGE_ADMIN_PASSCODE_KEY);
+          errEl.textContent = '管理員密碼錯誤，請重新輸入';
+          errEl.classList.remove('hidden');
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function logoutAllToGate() {
+      isAdmin = false;
+      leaderName = '';
+      leaderPassword = '';
+      staffPortalActive = false;
+      myRecSession = { empId: '', password: '', year: 0, filter: 'all', data: null };
+      localStorage.removeItem(STORAGE_ADMIN_PASSCODE_KEY);
+      localStorage.removeItem(STORAGE_LEADER_NAME_KEY);
+      localStorage.removeItem(STORAGE_LEADER_PWD_KEY);
+      localStorage.removeItem(STORAGE_CACHE_RECORDS_KEY);
+      state.records = [];
+      closeLeaderModal();
+      closeAdminModal();
+      closeMyRecordsModal();
+      applyRoleUI();
+      showToast('🚪 已登出並返回登入首頁');
+    }
+
+    function logoutStaffPortal() {
+      staffPortalActive = false;
+      myRecSession = { empId: '', password: '', year: 0, filter: 'all', data: null };
+      const pwdEl = document.getElementById('gateEmpPwd');
+      if (pwdEl) pwdEl.value = '';
+      document.getElementById('spPwdChangeBox')?.classList.add('hidden');
+      updateAuthShell();
+      showToast('🚪 已登出個人查詢');
+    }
+
+    function toggleStaffPortalPwdBox(forceOpen) {
+      const box = document.getElementById('spPwdChangeBox');
+      if (!box) return;
+      if (typeof forceOpen === 'boolean') box.classList.toggle('hidden', !forceOpen);
+      else box.classList.toggle('hidden');
+      if (!box.classList.contains('hidden')) {
+        document.getElementById('spNewPwdInput').value = '';
+        document.getElementById('spNewPwdConfirm').value = '';
+        document.getElementById('spNewPwdInput').focus();
+      }
+    }
+
+    async function submitStaffPortalPwdChange() {
+      const np = (document.getElementById('spNewPwdInput')?.value || '').trim();
+      const cp = (document.getElementById('spNewPwdConfirm')?.value || '').trim();
+      if (np.length < 3) { showToast('新密碼至少需 3 個字元', true); return; }
+      if (np !== cp) { showToast('兩次輸入的新密碼不一致', true); return; }
+      try {
+        const res = await fetch('/api/my-records', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ emp_id: myRecSession.empId, old_password: myRecSession.password, new_password: np }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || '修改失敗');
+        myRecSession.password = np;
+        if (myRecSession.data) myRecSession.data.is_default_password = false;
+        toggleStaffPortalPwdBox(false);
+        renderMyRecordsResult();
+        showToast('✅ 個人查詢密碼已更新，下次請使用新密碼登入');
+      } catch (err) {
+        showToast('修改失敗：' + err.message, true);
+      }
     }
 
     function handleHeaderUserClick() {
@@ -1379,13 +1772,13 @@
     function toggleTheme() {
       const isDark = document.documentElement.classList.toggle('dark');
       localStorage.setItem('insp_theme', isDark ? 'dark' : 'light');
-      document.getElementById('themeIcon').textContent = isDark ? '☀️' : '🌙';
+      document.querySelectorAll('.theme-icon-sync').forEach(el => { el.textContent = isDark ? '☀️' : '🌙'; });
     }
     (function initTheme() {
       const saved = localStorage.getItem('insp_theme');
       if (saved === 'light') {
         document.documentElement.classList.remove('dark');
-        document.getElementById('themeIcon').textContent = '🌙';
+        document.querySelectorAll('.theme-icon-sync').forEach(el => { el.textContent = '🌙'; });
       }
     })();
 
@@ -1528,6 +1921,7 @@
           if (Array.isArray(data.leader_accounts)) {
             leaderAccounts = data.leader_accounts;
             try { localStorage.setItem(STORAGE_LEADER_ACCOUNTS_KEY, JSON.stringify(leaderAccounts)); } catch {}
+            populateGateLeaderSelect();
           }
           if (data.leader_aliases && typeof data.leader_aliases === 'object') {
             leaderAliases = data.leader_aliases;
@@ -3576,39 +3970,47 @@
       const roleTag = st.role === 'leader'
         ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400">👷 組長</span>'
         : '<span class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400">👤 組員</span>';
-      document.getElementById('myRecProfileInfo').innerHTML = `
+      const profileHtml = `
         <div class="font-bold flex flex-wrap items-center gap-1.5">
           <span>${escapeHtml(st.name || '')}</span>
           <span class="font-mono text-cyan-400">(${escapeHtml(st.emp_id || '')})</span>
           ${roleTag}
         </div>
-        <div class="text-[11px] txt-muted">保管區域：${escapeHtml((st.locations || []).join('、') || '無指定')}</div>
+        <div class="text-[11px] txt-muted">保管區域：${escapeHtml((st.locations || []).join('、') || '無指定')} · 僅顯示本人紀錄</div>
       `;
+      const yearOptsHtml = (d.available_years || [d.year]).map(y =>
+        `<option value="${y}" ${y === d.year ? 'selected' : ''}>${y} 年度</option>`
+      ).join('');
+      const curColorCls = (sm.current_points ?? 90) < 80 ? 'text-red-400' : (sm.current_points ?? 90) >= 90 ? 'text-emerald-400' : 'text-cyan-400';
 
-      const yrSel = document.getElementById('myRecYearSelect');
-      if (yrSel) {
-        yrSel.innerHTML = (d.available_years || [d.year]).map(y =>
-          `<option value="${y}" ${y === d.year ? 'selected' : ''}>${y} 年度</option>`
-        ).join('');
-      }
+      const myProf = document.getElementById('myRecProfileInfo');
+      if (myProf) myProf.innerHTML = profileHtml;
+      const spProf = document.getElementById('spProfileInfo');
+      if (spProf) spProf.innerHTML = profileHtml;
+
+      ['myRecYearSelect', 'spYearSelect'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = yearOptsHtml;
+      });
 
       document.getElementById('myRecDefaultPwdTip')?.classList.toggle('hidden', !d.is_default_password);
-      document.getElementById('myStatBase').textContent = sm.base_points ?? 90;
-      document.getElementById('myStatDef').textContent = `${sm.def_count || 0} 筆 (${sm.deduct || 0})`;
-      document.getElementById('myStatStr').textContent = `${sm.str_count || 0} 筆 (+${sm.bonus || 0})`;
-      const curEl = document.getElementById('myStatCurrent');
-      curEl.textContent = sm.current_points ?? 90;
-      curEl.className = `text-lg font-extrabold font-mono mt-0.5 ${(sm.current_points ?? 90) < 80 ? 'text-red-400' : (sm.current_points ?? 90) >= 90 ? 'text-emerald-400' : 'text-cyan-400'}`;
+      document.getElementById('spDefaultPwdTip')?.classList.toggle('hidden', !d.is_default_password);
+
+      ['myStatBase', 'spStatBase'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = sm.base_points ?? 90; });
+      ['myStatDef', 'spStatDef'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = `${sm.def_count || 0} 筆 (${sm.deduct || 0})`; });
+      ['myStatStr', 'spStatStr'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = `${sm.str_count || 0} 筆 (+${sm.bonus || 0})`; });
+      ['myStatCurrent', 'spStatCurrent'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = sm.current_points ?? 90;
+        el.className = `${id === 'spStatCurrent' ? 'text-xl' : 'text-lg'} font-extrabold font-mono mt-0.5 ${curColorCls}`;
+      });
 
       const list = (d.records || []).filter(r => myRecSession.filter === 'all' || r.type === myRecSession.filter);
-      document.getElementById('myRecCountLabel').textContent = `${d.year} 年度 · 共 ${list.length} 筆`;
-      const box = document.getElementById('myRecList');
-      if (!list.length) {
-        box.innerHTML = `<div class="rounded-xl surface-sub border p-6 text-center text-xs txt-muted">🎉 ${d.year} 年度目前無符合條件的紀錄</div>`;
-        return;
-      }
-
-      box.innerHTML = list.map(r => {
+      ['myRecCountLabel', 'spCountLabel'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = `${d.year} 年度 · 共 ${list.length} 筆`; });
+      const htmlList = !list.length
+        ? `<div class="rounded-xl surface-sub border p-6 text-center text-xs txt-muted">🎉 ${d.year} 年度目前無符合條件的紀錄</div>`
+        : list.map(r => {
         const isDef = r.type === 'deficiency';
         const ptsTxt = r.my_points > 0 ? `+${r.my_points}` : `${r.my_points}`;
         const ptsCls = isDef ? 'bg-red-500/15 text-red-400 border-red-500/30' : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
@@ -3647,6 +4049,10 @@
           </div>
         `;
       }).join('');
+      ['myRecList', 'spRecList'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = htmlList;
+      });
     }
 
     function toggleMyPwdChangeBox(forceOpen) {
