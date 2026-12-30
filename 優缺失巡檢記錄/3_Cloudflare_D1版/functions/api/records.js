@@ -316,7 +316,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     const personPointsJson = personPoints ? JSON.stringify(personPoints) : '';
-    const photos = Array.isArray(body.photos) ? body.photos.slice(0, 4) : [];
+    const photos = Array.isArray(body.photos) ? body.photos.slice(0, 8) : [];
     const photosJson = JSON.stringify(photos);
     const audioJson = body.audio ? JSON.stringify(body.audio) : null;
 
