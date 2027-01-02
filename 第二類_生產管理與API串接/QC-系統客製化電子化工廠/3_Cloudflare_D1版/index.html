@@ -542,7 +542,7 @@
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
         <span>進出貨樣品登錄</span>
         <span id="sysVersionBadge" class="mode-badge" style="background:#2563eb; color:white; font-size:0.75rem; padding:3px 9px; border-radius:12px; cursor:pointer; font-weight:bold; letter-spacing:0.5px; box-shadow:0 1px 3px rgba(37,99,235,0.3);" title="點擊強制重新整理並檢查雲端版本" onclick="forceCheckAppUpdate()">
-          🚀 v3.3.11 (回收液全狀態同步·含已完成車次·TSC 90x60mm 雙軌直印版)
+          🚀 v3.3.13 (手動排程異動刪除線紅字標示 · 快速修改車輛櫃號 · TSC 雙軌直印版)
         </span>
       </div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -828,7 +828,7 @@
 
   <!-- 系統版本與運行資訊頁尾 (點擊可立即檢查更新) -->
   <div style="text-align:center; padding:22px 10px 10px; color:#64748b; font-size:0.82rem; line-height:1.7;">
-    鴻勝化學 QC 檢驗即時看板系統 · 雲端部署版本：<strong id="footerVersionTag" style="color:#2563eb; background:#eff6ff; padding:3px 9px; border-radius:6px; cursor:pointer; border:1px solid #bfdbfe;" onclick="forceCheckAppUpdate()" title="點擊強制檢查雲端更新">🚀 v3.3.11 (回收液全狀態同步·含已完成車次·TSC 90x60mm 雙軌直印·Cloudflare D1 旗艦版)</strong><br>
+    鴻勝化學 QC 檢驗即時看板系統 · 雲端部署版本：<strong id="footerVersionTag" style="color:#2563eb; background:#eff6ff; padding:3px 9px; border-radius:6px; cursor:pointer; border:1px solid #bfdbfe;" onclick="forceCheckAppUpdate()" title="點擊強制檢查雲端更新">🚀 v3.3.13 (手動排程異動刪除線紅字標示 · 回收液全狀態同步 · Cloudflare D1 旗艦版)</strong><br>
     <span style="font-size:0.76rem; color:#94a3b8;">✨ 包含：D1 讀取瘦身防超額 · 背景頁籤暫停輪詢 · 員工與設定分頻快取 · 單號字首嚴格對齊 (ESPM 進料 / ESXM 出貨) · TSC 雙軌直印</span>
   </div>
 </div>
@@ -879,19 +879,19 @@
   </div>
 </div>
 
-<!-- 清除槽車排程 Modal -->
+<!-- 排程管理與智慧清除 Modal -->
 <div id="clearOrdersModal" class="modal" style="display:none; z-index:9998;">
-  <div class="modal-content" style="max-width:640px; width:95%; max-height:90vh; display:flex; flex-direction:column; text-align:left;">
+  <div class="modal-content" style="max-width:740px; width:96%; max-height:90vh; display:flex; flex-direction:column; text-align:left;">
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
-      <h3 style="margin:0; color:#dc2626; display:flex; align-items:center; gap:8px; font-size:1.15rem;">
-        <span style="font-size:1.3rem;">🗑️</span> 排程管理與智慧清除
+      <h3 style="margin:0; color:#1e293b; display:flex; align-items:center; gap:8px; font-size:1.15rem;">
+        <span style="font-size:1.3rem;">📋</span> 排程管理（快速修改 / 智慧清除）
       </h3>
       <button type="button" onclick="closeClearOrdersModal()" style="background:none; border:none; font-size:1.3rem; color:#94a3b8; cursor:pointer;" title="關閉">✕</button>
     </div>
     
     <!-- 智慧防呆說明 -->
     <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:0.85rem; color:#1e40af; line-height:1.45;">
-      🛡️ <b>智慧保護防呆機制：</b>系統已自動排除並<b>保護「已送樣 / 檢驗中 / 已判定」</b>的排程記錄，下方<b>僅會列出「無送樣（尚未送檢）」</b>的排程，確保已留存之檢驗紀錄與歷史報告絕不被誤刪！
+      🛡️ <b>智慧保護與快速異動：</b>可點選各筆排程旁的 <b>✏️ 修改</b> 直接更正車號、櫃號、槽號、預計時間與數量（免重匯 Excel）；<b>「已送樣 / 檢驗中 / 已判定」</b>的排程仍受保護禁止刪除。
     </div>
 
     <!-- 日期選擇區 -->
@@ -918,7 +918,11 @@
       <span style="font-size:0.86rem; font-weight:700; color:#334155;" id="clearOrderListTitle">
         📋 無送樣排程清單（可勾選或單獨刪除）
       </span>
-      <div style="display:flex; gap:6px; align-items:center;">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.78rem; color:#334155; cursor:pointer; background:#f8fafc; border:1px solid #cbd5e1; border-radius:4px; padding:3px 8px;">
+          <input type="checkbox" id="chkShowSubmittedOrders" onchange="renderClearOrdersList()" style="cursor:pointer;">
+          顯示已送樣（僅供修改）
+        </label>
         <button type="button" onclick="toggleSelectAllUnsubmittedOrders(true)" style="padding:3px 8px; font-size:0.75rem; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:4px; cursor:pointer; font-weight:600;">
           全選
         </button>
@@ -2015,18 +2019,26 @@
             else mark = `✅[已送樣待驗${tTag}] `;
           }
           
+          const diffMeta = parseOrderDiffMeta(o);
+          const orig = diffMeta ? diffMeta.orig : null;
+          const diffMark = orig ? '🔄[異動] ' : '';
+
+          const timeLabel = (orig && orig.time && orig.time !== o.time) ? `${orig.time}→${o.time}` : o.time;
           let dtStr = o.date || '';
-          if (o.time && o.time !== '排程') {
-            dtStr = dtStr ? `${dtStr} ${o.time}` : o.time;
-          } else if (o.time === '排程') {
+          if (timeLabel && timeLabel !== '排程') {
+            dtStr = dtStr ? `${dtStr} ${timeLabel}` : timeLabel;
+          } else if (timeLabel === '排程') {
             dtStr = dtStr ? `${dtStr} 排程` : '排程';
           }
           const dtBadge = dtStr ? `[${dtStr}] ` : '';
 
-          const tankBadge = o.tankNo ? ` [槽:${o.tankNo}]` : '';
-          const boxBadge = o.container ? ` [車/櫃:${o.container}]` : '';
+          const tankLabel = (orig && orig.tankNo && orig.tankNo !== o.tankNo) ? `${orig.tankNo}→${o.tankNo}` : o.tankNo;
+          const contLabel = (orig && orig.container && orig.container !== o.container) ? `${orig.container}→${o.container}` : o.container;
+          const qtyLabel = (orig && orig.quantity && orig.quantity !== o.quantity) ? `${orig.quantity}→${o.quantity}` : o.quantity;
+          const tankBadge = tankLabel ? ` [槽:${tankLabel}]` : '';
+          const boxBadge = contLabel ? ` [車/櫃:${contLabel}]` : '';
           const optVal = o.doc_no ? `${o.doc_no}___${globalIdx}` : `${globalIdx}`;
-          html += `<option value="${optVal}">${mark}${dtBadge}${o.doc_no} | ${o.productName}${tankBadge}${boxBadge} (${o.customer} ${o.quantity})</option>`;
+          html += `<option value="${optVal}">${mark}${diffMark}${dtBadge}${o.doc_no} | ${o.productName}${tankBadge}${boxBadge} (${o.customer} ${qtyLabel})</option>`;
         });
         html += `</optgroup>`;
       }
@@ -2047,18 +2059,26 @@
             else mark = `✅[已送樣待驗${tTag}] `;
           }
           
+          const diffMeta = parseOrderDiffMeta(o);
+          const orig = diffMeta ? diffMeta.orig : null;
+          const diffMark = orig ? '🔄[異動] ' : '';
+
+          const timeLabel = (orig && orig.time && orig.time !== o.time) ? `${orig.time}→${o.time}` : o.time;
           let dtStr = o.date || '';
-          if (o.time && o.time !== '排程') {
-            dtStr = dtStr ? `${dtStr} ${o.time}` : o.time;
-          } else if (o.time === '排程') {
+          if (timeLabel && timeLabel !== '排程') {
+            dtStr = dtStr ? `${dtStr} ${timeLabel}` : timeLabel;
+          } else if (timeLabel === '排程') {
             dtStr = dtStr ? `${dtStr} 排程` : '排程';
           }
           const dtBadge = dtStr ? `[${dtStr}] ` : '';
 
-          const tankBadge = o.tankNo ? ` [槽:${o.tankNo}]` : '';
-          const boxBadge = o.container ? ` [車:${o.container}]` : '';
+          const tankLabel = (orig && orig.tankNo && orig.tankNo !== o.tankNo) ? `${orig.tankNo}→${o.tankNo}` : o.tankNo;
+          const contLabel = (orig && orig.container && orig.container !== o.container) ? `${orig.container}→${o.container}` : o.container;
+          const qtyLabel = (orig && orig.quantity && orig.quantity !== o.quantity) ? `${orig.quantity}→${o.quantity}` : o.quantity;
+          const tankBadge = tankLabel ? ` [槽:${tankLabel}]` : '';
+          const boxBadge = contLabel ? ` [車:${contLabel}]` : '';
           const optVal = o.doc_no ? `${o.doc_no}___${globalIdx}` : `${globalIdx}`;
-          html += `<option value="${optVal}">${mark}${dtBadge}${o.doc_no} | ${o.productName}${tankBadge}${boxBadge} (${o.customer} ${o.quantity})</option>`;
+          html += `<option value="${optVal}">${mark}${diffMark}${dtBadge}${o.doc_no} | ${o.productName}${tankBadge}${boxBadge} (${o.customer} ${qtyLabel})</option>`;
         });
         html += `</optgroup>`;
       }
@@ -2884,14 +2904,25 @@
       }
     });
 
+    const showSubmitted = !!(document.getElementById('chkShowSubmittedOrders')?.checked);
+
     if (protectBadge) {
       protectBadge.innerHTML = `🛡️ 已保護 <b>${submittedOrders.length}</b> 筆已送樣排程`;
       protectBadge.style.display = submittedOrders.length > 0 ? 'inline-block' : 'none';
     }
 
     if (listTitle) {
-      listTitle.innerHTML = `📋 【${targetDate}】無送樣排程清單（共 <b style="color:#dc2626;">${unsubmittedOrders.length}</b> 筆可刪除）`;
+      listTitle.innerHTML = showSubmitted
+        ? `📋 【${targetDate}】全部排程清單（未送樣 <b style="color:#dc2626;">${unsubmittedOrders.length}</b> 筆 / 已送樣 <b style="color:#16a34a;">${submittedOrders.length}</b> 筆）`
+        : `📋 【${targetDate}】無送樣排程清單（共 <b style="color:#dc2626;">${unsubmittedOrders.length}</b> 筆可修改/刪除）`;
     }
+
+    const displayList = showSubmitted
+      ? [
+          ...unsubmittedOrders.map(o => ({ order: o, submitted: false })),
+          ...submittedOrders.map(x => ({ order: x.order, submitted: true }))
+        ]
+      : unsubmittedOrders.map(o => ({ order: o, submitted: false }));
 
     if (unsubmittedOrders.length === 0) {
       if (btnText) btnText.textContent = `無可清除之未送樣排程`;
@@ -2900,7 +2931,9 @@
         btnBatch.style.opacity = '0.5';
         btnBatch.style.cursor = 'not-allowed';
       }
+    }
 
+    if (displayList.length === 0) {
       if (dayOrders.length === 0) {
         container.innerHTML = `
           <div style="text-align:center; padding:25px 15px; color:#94a3b8; font-size:0.88rem;">
@@ -2912,7 +2945,7 @@
           <div style="text-align:center; padding:25px 15px; background:#f0fdf4; border:1px dashed #86efac; border-radius:8px; color:#166534; font-size:0.88rem;">
             🎉 <b>此日期的所有排程（共 ${submittedOrders.length} 筆）皆已完成送樣或檢驗！</b><br>
             <span style="font-size:0.8rem; color:#15803d; margin-top:4px; display:inline-block;">
-              🛡️ 智慧保護已生效：已自動隱藏保護，不會被誤刪，確保歷史報告與檢驗進度完整安全。
+              🛡️ 智慧保護已生效：不可刪除；如需修改車號/櫃號，請勾選上方「顯示已送樣（僅供修改）」。
             </span>
           </div>
         `;
@@ -2920,9 +2953,17 @@
       return;
     }
 
-    // 渲染各筆未送樣排程卡片 (包含 Checkbox 勾選框)
+    // 拆解「車號 (櫃:XXXX)」供快速編輯列使用
+    const parseTruckAndCabinet = (raw) => {
+      const s = String(raw || '').trim();
+      const m = s.match(/^(.+?)\s*\(\s*櫃\s*[:：]\s*([^)]+)\s*\)$/);
+      if (m) return { truck: m[1].trim(), cabinet: m[2].trim() };
+      return { truck: s, cabinet: '' };
+    };
+
+    // 渲染各筆排程卡片 (支援行內 ✏️ 快速編輯 + 未送樣勾選刪除)
     let html = '';
-    unsubmittedOrders.forEach((o, idx) => {
+    displayList.forEach(({ order: o, submitted }, idx) => {
       const isOut = (o.flowType === '出貨');
       const flowBadgeColor = isOut ? '#dbeafe' : '#fce7f3';
       const flowTextColor = isOut ? '#1e40af' : '#9d174d';
@@ -2930,36 +2971,88 @@
       
       const docNoStr = String(o.doc_no || '無單號');
       const prodStr = String(o.productName || '未指定品名');
-      const tankStr = String(o.tankNo || '-');
-      const contStr = String(o.container || o.customer || '-');
-      const qtyStr = String(o.quantity || '-');
-      const timeStr = String(o.time || '--:--');
+      const tankStr = String(o.tankNo || '');
+      const contStr = String(o.container || '');
+      const qtyStr = String(o.quantity || '');
+      const timeStr = String(o.time || '');
       const orderId = String(o.id || '');
+      const rowKey = `ord_edit_${idx}_${orderId || idx}`;
+      const { truck, cabinet } = parseTruckAndCabinet(contStr);
+
+      const safeAttr = (v) => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      const diffMeta = parseOrderDiffMeta(o);
+      const orig = diffMeta ? diffMeta.orig : null;
+      const hasDiff = !!(orig && Object.keys(orig).length > 0);
+      const timeDispHtml = formatOrderDiffHtml(orig?.time, timeStr || '--:--');
+      const tankDispHtml = formatOrderDiffHtml(orig?.tankNo, tankStr || '-');
+      const contDispHtml = formatOrderDiffHtml(orig?.container, contStr || o.customer || '-');
+      const qtyDispHtml = formatOrderDiffHtml(orig?.quantity, qtyStr || '-');
 
       html += `
-        <div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:8px 12px; gap:10px; transition:0.2s;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='#f8fafc'">
-          <div style="display:flex; align-items:center; gap:10px; flex:1; min-width:0;">
-            <input type="checkbox" class="unsubmitted-order-chk" data-id="${orderId}" data-doc="${encodeURIComponent(docNoStr)}" data-prod="${encodeURIComponent(prodStr)}" data-tank="${encodeURIComponent(tankStr)}" data-date="${o.date || o.targetDate || ''}" checked onchange="updateCheckedUnsubmittedOrdersCount()" style="width:17px; height:17px; cursor:pointer;">
-            <div style="display:flex; flex-direction:column; gap:3px; flex:1; min-width:0;">
-              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <span style="font-size:0.75rem; font-weight:bold; background:${flowBadgeColor}; color:${flowTextColor}; padding:2px 6px; border-radius:4px;">
-                  ${flowIcon} ${o.flowType || '排程'}
-                </span>
-                <span style="font-weight:700; color:#0f172a; font-size:0.88rem; font-family:monospace;">${docNoStr}</span>
-                <span style="font-size:0.78rem; color:#64748b; background:#e2e8f0; padding:1px 5px; border-radius:3px;">⏰ ${timeStr}</span>
-              </div>
-              <div style="font-size:0.82rem; color:#334155; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <span style="font-weight:600; color:#1e293b;">🧪 ${prodStr}</span>
-                <span style="color:#0284c7; font-weight:600;">🛢️ 槽: ${tankStr}</span>
-                <span style="color:#475569;">🚛 ${contStr}</span>
-                <span style="color:#64748b; font-size:0.78rem;">(${qtyStr})</span>
+        <div style="background:${submitted ? '#f0fdf4' : (hasDiff ? '#fffbeb' : '#f8fafc')}; border:1px solid ${submitted ? '#bbf7d0' : (hasDiff ? '#fcd34d' : '#e2e8f0')}; border-radius:6px; padding:8px 12px; transition:0.2s;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+            <div style="display:flex; align-items:center; gap:10px; flex:1; min-width:0;">
+              ${submitted
+                ? `<span title="已送樣受保護，不可刪除" style="font-size:0.95rem; width:17px; text-align:center;">🛡️</span>`
+                : `<input type="checkbox" class="unsubmitted-order-chk" data-id="${orderId}" data-doc="${encodeURIComponent(docNoStr)}" data-prod="${encodeURIComponent(prodStr)}" data-tank="${encodeURIComponent(tankStr)}" data-date="${o.date || o.targetDate || ''}" checked onchange="updateCheckedUnsubmittedOrdersCount()" style="width:17px; height:17px; cursor:pointer;">`
+              }
+              <div style="display:flex; flex-direction:column; gap:3px; flex:1; min-width:0;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span style="font-size:0.75rem; font-weight:bold; background:${flowBadgeColor}; color:${flowTextColor}; padding:2px 6px; border-radius:4px;">
+                    ${flowIcon} ${o.flowType || '排程'}
+                  </span>
+                  ${submitted ? `<span style="font-size:0.72rem; font-weight:700; background:#dcfce7; color:#15803d; padding:1px 6px; border-radius:4px;">✅ 已送樣</span>` : ''}
+                  ${hasDiff ? `<span style="font-size:0.72rem; font-weight:700; background:#fee2e2; color:#dc2626; padding:1px 6px; border-radius:4px;">🔄 手動異動</span>` : ''}
+                  <span style="font-weight:700; color:#0f172a; font-size:0.88rem; font-family:monospace;">${docNoStr}</span>
+                  <span style="font-size:0.78rem; color:#64748b; background:#e2e8f0; padding:1px 5px; border-radius:3px;">⏰ ${timeDispHtml}</span>
+                </div>
+                <div style="font-size:0.82rem; color:#334155; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span style="font-weight:600; color:#1e293b;">🧪 ${prodStr}</span>
+                  <span style="color:#0284c7; font-weight:600;">🛢️ 槽: ${tankDispHtml}</span>
+                  <span style="color:#475569;">🚛 ${contDispHtml}</span>
+                  <span style="color:#64748b; font-size:0.78rem;">(${qtyDispHtml})</span>
+                </div>
               </div>
             </div>
+            <div style="flex-shrink:0; display:flex; gap:6px; align-items:center;">
+              <button type="button" onclick="toggleOrderInlineEdit('${rowKey}')" style="padding:5px 9px; background:#eff6ff; color:#1d4ed8; border:1px solid #93c5fd; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:3px;" onmouseover="this.style.background='#2563eb'; this.style.color='white';" onmouseout="this.style.background='#eff6ff'; this.style.color='#1d4ed8';">
+                ✏️ 修改
+              </button>
+              ${submitted ? '' : `
+              <button type="button" onclick="deleteSingleOrder('${orderId}', '${encodeURIComponent(docNoStr)}', '${encodeURIComponent(prodStr)}', '${encodeURIComponent(tankStr)}', '${o.date || o.targetDate || ''}')" style="padding:5px 9px; background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:3px;" onmouseover="this.style.background='#ef4444'; this.style.color='white';" onmouseout="this.style.background='#fee2e2'; this.style.color='#b91c1c';">
+                🗑️ 刪除此筆
+              </button>`}
+            </div>
           </div>
-          <div style="flex-shrink:0;">
-            <button type="button" onclick="deleteSingleOrder('${orderId}', '${encodeURIComponent(docNoStr)}', '${encodeURIComponent(prodStr)}', '${encodeURIComponent(tankStr)}', '${o.date || o.targetDate || ''}')" style="padding:5px 9px; background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:5px; font-size:0.78rem; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:3px;" onmouseover="this.style.background='#ef4444'; this.style.color='white';" onmouseout="this.style.background='#fee2e2'; this.style.color='#b91c1c';">
-              🗑️ 刪除此筆
-            </button>
+
+          <!-- ✏️ 快速編輯列 (預設折疊) -->
+          <div id="${rowKey}" style="display:none; margin-top:8px; padding:10px; background:#ffffff; border:1.5px solid #93c5fd; border-radius:6px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(115px, 1fr)); gap:8px; margin-bottom:8px;">
+              <div>
+                <label style="display:block; font-size:0.72rem; color:#475569; font-weight:600; margin-bottom:2px;">車號</label>
+                <input type="text" id="${rowKey}_truck" value="${safeAttr(truck)}" placeholder="如 KEQ-3656" style="width:100%; box-sizing:border-box; padding:5px 7px; border:1px solid #cbd5e1; border-radius:4px; font-size:0.82rem;">
+              </div>
+              <div>
+                <label style="display:block; font-size:0.72rem; color:#475569; font-weight:600; margin-bottom:2px;">櫃號</label>
+                <input type="text" id="${rowKey}_cabinet" value="${safeAttr(cabinet)}" placeholder="如 3977" style="width:100%; box-sizing:border-box; padding:5px 7px; border:1px solid #cbd5e1; border-radius:4px; font-size:0.82rem;">
+              </div>
+              <div>
+                <label style="display:block; font-size:0.72rem; color:#475569; font-weight:600; margin-bottom:2px;">槽號</label>
+                <input type="text" id="${rowKey}_tank" value="${safeAttr(tankStr)}" placeholder="如 TKC07" style="width:100%; box-sizing:border-box; padding:5px 7px; border:1px solid #cbd5e1; border-radius:4px; font-size:0.82rem;">
+              </div>
+              <div>
+                <label style="display:block; font-size:0.72rem; color:#475569; font-weight:600; margin-bottom:2px;">預計時間</label>
+                <input type="text" id="${rowKey}_time" value="${safeAttr(timeStr)}" placeholder="如 22:00" style="width:100%; box-sizing:border-box; padding:5px 7px; border:1px solid #cbd5e1; border-radius:4px; font-size:0.82rem;">
+              </div>
+              <div>
+                <label style="display:block; font-size:0.72rem; color:#475569; font-weight:600; margin-bottom:2px;">數量</label>
+                <input type="text" id="${rowKey}_qty" value="${safeAttr(qtyStr)}" placeholder="如 8000 KG" style="width:100%; box-sizing:border-box; padding:5px 7px; border:1px solid #cbd5e1; border-radius:4px; font-size:0.82rem;">
+              </div>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:6px;">
+              <button type="button" onclick="toggleOrderInlineEdit('${rowKey}')" style="padding:4px 10px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:4px; font-size:0.78rem; cursor:pointer;">取消</button>
+              <button type="button" onclick="saveOrderInlineEdit('${rowKey}', '${orderId}', '${encodeURIComponent(docNoStr)}', '${encodeURIComponent(prodStr)}', '${encodeURIComponent(tankStr)}')" style="padding:4px 12px; background:#2563eb; color:white; border:none; border-radius:4px; font-size:0.78rem; font-weight:600; cursor:pointer;">💾 儲存變更</button>
+            </div>
           </div>
         </div>
       `;
@@ -2967,6 +3060,127 @@
 
     container.innerHTML = html;
     updateCheckedUnsubmittedOrdersCount();
+  }
+
+  // 🔄 解析排程手動異動原始值（僅手動修改會寫入 note JSON；T100 Excel 匯入不會產生）
+  function parseOrderDiffMeta(order) {
+    if (!order || !order.note) return null;
+    const raw = String(order.note).trim();
+    if (!raw.startsWith('{')) return null;
+    try {
+      const obj = JSON.parse(raw);
+      if (obj && obj.orig && typeof obj.orig === 'object' && Object.keys(obj.orig).length > 0) return obj;
+    } catch (e) {}
+    return null;
+  }
+
+  function formatOrderDiffHtml(oldVal, newVal) {
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const oStr = String(oldVal || '').trim();
+    const nStr = String(newVal || '').trim();
+    if (!oStr || oStr === nStr) return esc(nStr || '-');
+    return `<span style="color:#94a3b8; text-decoration:line-through; font-weight:500;">${esc(oStr)}</span> <span style="color:#94a3b8;">→</span> <span style="color:#dc2626; font-weight:700;">${esc(nStr || '-')}</span>`;
+  }
+
+  // ✏️ 展開/收合排程行內快速編輯列
+  function toggleOrderInlineEdit(rowKey) {
+    const el = document.getElementById(rowKey);
+    if (!el) return;
+    const isOpen = (el.style.display !== 'none');
+    el.style.display = isOpen ? 'none' : 'block';
+    if (!isOpen) {
+      const inp = document.getElementById(`${rowKey}_cabinet`) || document.getElementById(`${rowKey}_truck`);
+      if (inp) inp.focus();
+    }
+  }
+
+  // 💾 儲存排程修改（更新本機 + 雲端 T100_Orders，並記錄最初原值以顯示刪除線→紅字異動）
+  async function saveOrderInlineEdit(rowKey, orderId, encodedDocNo, encodedProd, encodedOldTank) {
+    const docNo = decodeURIComponent(encodedDocNo || '');
+    const prod = decodeURIComponent(encodedProd || '');
+    const oldTank = decodeURIComponent(encodedOldTank || '');
+
+    const truck = (document.getElementById(`${rowKey}_truck`)?.value || '').trim();
+    const cabinet = (document.getElementById(`${rowKey}_cabinet`)?.value || '').trim();
+    const newTank = (document.getElementById(`${rowKey}_tank`)?.value || '').trim();
+    const newTime = (document.getElementById(`${rowKey}_time`)?.value || '').trim();
+    const newQty = (document.getElementById(`${rowKey}_qty`)?.value || '').trim();
+
+    let newContainer = truck;
+    if (truck && cabinet) newContainer = `${truck} (櫃:${cabinet})`;
+    else if (!truck && cabinet) newContainer = `(櫃:${cabinet})`;
+
+    // 1. 尋找並更新本機 t100Orders 對應排程
+    const target = (t100Orders || []).find(o => {
+      if (orderId && o.id && String(o.id) === String(orderId)) return true;
+      return docNo && o.doc_no === docNo && (!prod || o.productName === prod) && (!oldTank || o.tankNo === oldTank);
+    });
+    if (!target) {
+      showToast('⚠️ 找不到對應排程，請重新整理後再試', 3000);
+      return;
+    }
+
+    // 保留最初原始值，供畫面顯示「灰色刪除線 → 紅字新值」
+    const prevMeta = parseOrderDiffMeta(target);
+    const orig = prevMeta ? { ...prevMeta.orig } : {};
+    const fieldPairs = [
+      ['container', String(target.container || '').trim(), newContainer],
+      ['tankNo', String(target.tankNo || '').trim(), newTank],
+      ['time', String(target.time || '').trim(), newTime],
+      ['quantity', String(target.quantity || '').trim(), newQty]
+    ];
+    fieldPairs.forEach(([key, curVal, nextVal]) => {
+      if (nextVal !== curVal) {
+        if (orig[key] === undefined) orig[key] = curVal;
+        if (orig[key] === nextVal) delete orig[key];
+      } else if (orig[key] !== undefined && orig[key] === nextVal) {
+        delete orig[key];
+      }
+    });
+    const newNote = Object.keys(orig).length > 0
+      ? JSON.stringify({ orig, editedAt: new Date().toLocaleString('zh-TW', { hour12: false }) })
+      : '';
+
+    target.container = newContainer;
+    target.tankNo = newTank;
+    target.time = newTime;
+    target.quantity = newQty;
+    target.note = newNote;
+
+    localStorage.setItem('HS_QC_T100_ORDERS', JSON.stringify(t100Orders));
+    renderT100Dropdown();
+    updateT100ButtonCounts();
+    renderClearOrdersList();
+
+    // 2. 雲端同步更新 T100_Orders
+    if (GAS_API_URL && target.id) {
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'updateOrder',
+            id: target.id,
+            container: newContainer,
+            tankNo: newTank,
+            time: newTime,
+            quantity: newQty,
+            note: newNote
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data && data.success) {
+          showToast(`✅ 已更新排程【${docNo || prod}】並標記異動同步雲端！`, 3000);
+        } else {
+          showToast(`⚠️ 本機已更新，但雲端回應異常：${data?.error || '未知錯誤'}`, 3500);
+        }
+      } catch (err) {
+        console.warn('雲端更新排程失敗：', err);
+        showToast(`⚠️ 本機已更新排程【${docNo || prod}】(雲端同步失敗)`, 3500);
+      }
+    } else {
+      showToast(`✅ 已更新排程【${docNo || prod}】！`, 2500);
+    }
   }
 
   // 勾選計數與按鈕更新

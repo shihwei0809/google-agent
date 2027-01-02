@@ -525,6 +525,32 @@ export async function onRequest(context) {
       }
     }
 
+    if (action === "updateOrder" && request.method === "POST") {
+      const id = payload && payload.id;
+      if (!id) {
+        return new Response(JSON.stringify({ success: false, error: "Missing order id" }), { status: 400, headers: h });
+      }
+      const container = payload.container !== undefined ? String(payload.container).trim() : null;
+      const tankNo = payload.tankNo !== undefined ? String(payload.tankNo).trim() : null;
+      const time = payload.time !== undefined ? String(payload.time).trim() : null;
+      const quantity = payload.quantity !== undefined ? String(payload.quantity).trim() : null;
+      const note = payload.note !== undefined ? String(payload.note) : null;
+      const res = await env.DB.prepare(`
+        UPDATE T100_Orders
+        SET container = COALESCE(?, container),
+            tankNo = COALESCE(?, tankNo),
+            time = COALESCE(?, time),
+            quantity = COALESCE(?, quantity),
+            note = COALESCE(?, note)
+        WHERE id = ?
+      `).bind(container, tankNo, time, quantity, note, id).run();
+      return new Response(JSON.stringify({
+        success: true,
+        id,
+        changes: res?.meta?.changes || 0
+      }), { headers: h });
+    }
+
     if (action === "getOrders") {
       // 取得近 45 天排程，利用 idx_t100_date_time 索引避免全表掃描
       const { results } = await env.DB.prepare(`

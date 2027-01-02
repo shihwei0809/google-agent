@@ -1,4 +1,4 @@
-const CACHE_NAME = 'recycle-d1-v25.8';
+const CACHE_NAME = 'recycle-d1-v25.10';
 const urlsToCache = [
   './',
   './index.html',

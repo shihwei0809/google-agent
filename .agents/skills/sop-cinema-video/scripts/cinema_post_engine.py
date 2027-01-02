@@ -258,14 +258,70 @@ def export_voice_jobs_json(
     return out_path
 
 
+def extract_first_url(text: str) -> Optional[str]:
+    """Extract the first http(s) URL from text for automatic QR code generation."""
+    if not text:
+        return None
+    m = re.search(r"https?://[^\s\u4e00-\u9fff）)》」』】、，。]+", text)
+    return m.group(0).rstrip(".,;:") if m else None
+
+
+def make_qr_card(
+    url: str,
+    qr_size: int = 210,
+    caption: str = "手機掃碼立即連線",
+    accent: Tuple[int, int, int] = (45, 212, 191),
+) -> Image.Image:
+    """Render a crisp high-contrast RGBA QR code card with white quiet zone and caption."""
+    import qrcode
+
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=8,
+        border=2,
+    )
+    qr.add_data(url)
+    qr.make(fit=True)
+    qr_img = qr.make_image(fill_color="#0f172a", back_color="#ffffff").convert("RGBA")
+    qr_img = qr_img.resize((qr_size, qr_size), Image.Resampling.NEAREST)
+
+    pad = 16
+    cap_h = 38 if caption else 0
+    card_w = qr_size + pad * 2
+    card_h = qr_size + pad * 2 + cap_h
+    card = Image.new("RGBA", (card_w, card_h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(card)
+    d.rounded_rectangle(
+        [0, 0, card_w - 1, card_h - 1],
+        radius=18,
+        fill=(15, 23, 42, 238),
+        outline=accent + (235,),
+        width=3,
+    )
+    # White rounded backing for reliable phone camera scanning
+    d.rounded_rectangle(
+        [pad - 4, pad - 4, pad + qr_size + 4, pad + qr_size + 4],
+        radius=12,
+        fill=(255, 255, 255, 255),
+    )
+    card.paste(qr_img, (pad, pad), qr_img)
+    if caption:
+        c_font = _get_font(20, bold=True)
+        cw = d.textlength(caption, font=c_font)
+        d.text(((card_w - cw) / 2, pad + qr_size + 10), caption, fill=(248, 250, 252, 255), font=c_font)
+    return card
+
+
 def _generate_cinema_poster_image(
     out_png: Path,
     title: str,
     subtitle: str = "",
     badge: str = "ENTERPRISE CINEMA SOP",
     is_ending: bool = False,
+    qr_url: Optional[str] = None,
 ) -> Path:
-    """Create a sleek 1920x1080 dark cinema title/ending card using Pillow."""
+    """Create a sleek 1920x1080 dark cinema title/ending card using Pillow (auto-adds QR code if URL present)."""
     img = Image.new("RGB", (VIDEO_W, VIDEO_H), (9, 14, 26))
     draw = ImageDraw.Draw(img)
 
@@ -282,31 +338,46 @@ def _generate_cinema_poster_image(
     draw.rectangle([160, 130, VIDEO_W - 160, 133], fill=accent)
     draw.rectangle([160, VIDEO_H - 133, VIDEO_W - 160, VIDEO_H - 130], fill=(56, 189, 248))
 
+    resolved_qr = qr_url or extract_first_url(subtitle) or extract_first_url(title)
+
     # Top badge
     b_font = _get_font(24, bold=True)
     bw = int(draw.textlength(badge, font=b_font)) + 52
     bx1 = (VIDEO_W - bw) // 2
-    draw.rounded_rectangle([bx1, 250, bx1 + bw, 302], radius=26, fill=(20, 32, 54), outline=accent, width=2)
-    draw.text(((VIDEO_W - draw.textlength(badge, font=b_font)) / 2, 261), badge, fill=accent, font=b_font)
+    badge_y = 185 if resolved_qr else 250
+    draw.rounded_rectangle([bx1, badge_y, bx1 + bw, badge_y + 52], radius=26, fill=(20, 32, 54), outline=accent, width=2)
+    draw.text(((VIDEO_W - draw.textlength(badge, font=b_font)) / 2, badge_y + 11), badge, fill=accent, font=b_font)
 
     # Main Title
-    t_font = _get_font(76, bold=True)
+    t_font = _get_font(72 if resolved_qr else 76, bold=True)
     title_lines = _wrap_text(draw, title, t_font, VIDEO_W - 320)
-    ty = 390 if len(title_lines) > 1 else 435
+    if resolved_qr:
+        ty = 285 if len(title_lines) > 1 else 305
+    else:
+        ty = 390 if len(title_lines) > 1 else 435
     for ln in title_lines[:3]:
         tw = draw.textlength(ln, font=t_font)
         draw.text(((VIDEO_W - tw) / 2, ty), ln, fill=(248, 250, 252), font=t_font)
-        ty += 96
+        ty += 92
 
     # Subtitle
+    sy = ty + 24
     if subtitle:
         s_font = _get_font(34, bold=False)
         sub_lines = _wrap_text(draw, subtitle, s_font, VIDEO_W - 380)
-        sy = ty + 34
         for ln in sub_lines[:2]:
             sw = draw.textlength(ln, font=s_font)
             draw.text(((VIDEO_W - sw) / 2, sy), ln, fill=(186, 230, 253), font=s_font)
             sy += 48
+
+    # Auto QR Code card whenever a link is shown
+    if resolved_qr:
+        qr_card = make_qr_card(resolved_qr, qr_size=240, caption="手機掃碼立即連線", accent=accent)
+        qx = (VIDEO_W - qr_card.width) // 2
+        qy = min(VIDEO_H - 155 - qr_card.height, sy + 28)
+        img_rgba = img.convert("RGBA")
+        img_rgba.paste(qr_card, (qx, qy), qr_card)
+        img = img_rgba.convert("RGB")
 
     out_png.parent.mkdir(parents=True, exist_ok=True)
     img.save(out_png)
@@ -382,6 +453,7 @@ def render_cover_clip(
     cover_img: Optional[Path] = None,
     duration: float = 3.0,
     fps: int = FPS,
+    qr_url: Optional[str] = None,
 ) -> Path:
     """Render 3s push-in cinema cover clip (uses cover_img if present, else generates poster)."""
     tmp_poster = None
@@ -394,6 +466,7 @@ def render_cover_clip(
             subtitle=subtitle,
             badge="SOP 微電影實務指南",
             is_ending=False,
+            qr_url=qr_url,
         )
     try:
         return _render_still_push_clip(
@@ -418,6 +491,7 @@ def render_ending_clip(
     end_img: Optional[Path] = None,
     duration: float = 3.0,
     fps: int = FPS,
+    qr_url: Optional[str] = None,
 ) -> Path:
     """Render 3s push-in cinema ending clip (uses end_img if present, else generates card)."""
     tmp_poster = None
@@ -430,6 +504,7 @@ def render_ending_clip(
             subtitle=subtitle,
             badge="THANK YOU FOR WATCHING",
             is_ending=True,
+            qr_url=qr_url,
         )
     try:
         return _render_still_push_clip(
